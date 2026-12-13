@@ -246,13 +246,18 @@ class ScreenplayEditorController extends ChangeNotifier {
 
     switch (current.type) {
       case ScreenplayElementType.action:
-        if (isEmpty) {
-          _elements[index] = current.copyWith(type: ScreenplayElementType.character);
-          _focusedIndex = index;
-          notifyListeners();
-          return EditorStepOutcome(focusedIndex: index, openAutocomplete: true);
-        }
-        return EditorStepOutcome(focusedIndex: index);
+        final upper = current.text.toUpperCase();
+        _elements[index] = current.copyWith(
+          type: ScreenplayElementType.character,
+          text: upper,
+        );
+        _focusedIndex = index;
+        notifyListeners();
+        return EditorStepOutcome(
+          focusedIndex: index,
+          cursorOffset: upper.length,
+          openAutocomplete: isEmpty,
+        );
 
       case ScreenplayElementType.character:
         _elements[index] = current.copyWith(
@@ -390,6 +395,77 @@ class ScreenplayEditorController extends ChangeNotifier {
     return EditorStepOutcome(
       focusedIndex: nextFocus,
       cursorOffset: _elements[nextFocus].text.length,
+    );
+  }
+
+  /// Backspace at offset 0 of a non-empty block merges it into the block above.
+  EditorStepOutcome mergeWithPrevious(int index) {
+    if (index <= 0 || index >= _elements.length) {
+      return EditorStepOutcome(focusedIndex: focusedIndex, cursorOffset: 0);
+    }
+    _pushUndoSnapshot();
+    final prev = _elements[index - 1];
+    final curr = _elements[index];
+    final joinCursor = prev.text.length;
+    final needsSpace = prev.text.isNotEmpty &&
+        curr.text.isNotEmpty &&
+        !prev.text.endsWith(' ') &&
+        !curr.text.startsWith(' ');
+    final mergedText = '${prev.text}${needsSpace ? ' ' : ''}${curr.text}';
+    _elements[index - 1] = prev.copyWith(text: mergedText);
+    _elements.removeAt(index);
+    final nextFocus = index - 1;
+    _focusedIndex = nextFocus;
+    notifyListeners();
+    return EditorStepOutcome(
+      focusedIndex: nextFocus,
+      cursorOffset: joinCursor,
+    );
+  }
+
+  /// Forward Delete at the end of a block pulls the next block up into it.
+  EditorStepOutcome deleteForwardAtEnd(int index) {
+    if (index < 0 || index >= _elements.length - 1) {
+      return EditorStepOutcome(
+        focusedIndex: focusedIndex,
+        cursorOffset: index >= 0 && index < _elements.length
+            ? _elements[index].text.length
+            : 0,
+      );
+    }
+    _pushUndoSnapshot();
+    final curr = _elements[index];
+    final next = _elements[index + 1];
+    final stayCursor = curr.text.length;
+    final needsSpace = curr.text.isNotEmpty &&
+        next.text.isNotEmpty &&
+        !curr.text.endsWith(' ') &&
+        !next.text.startsWith(' ');
+    final mergedText = '${curr.text}${needsSpace ? ' ' : ''}${next.text}';
+    _elements[index] = curr.copyWith(text: mergedText);
+    _elements.removeAt(index + 1);
+    _focusedIndex = index;
+    notifyListeners();
+    return EditorStepOutcome(
+      focusedIndex: index,
+      cursorOffset: stayCursor,
+    );
+  }
+
+  /// Move cursor vertically across screenplay blocks while preserving column.
+  EditorStepOutcome moveFocusVertical(int index, int delta, int columnOffset) {
+    final target = (index + delta).clamp(0, _elements.length - 1);
+    if (target == index) {
+      return EditorStepOutcome(
+        focusedIndex: index,
+        cursorOffset: delta < 0 ? 0 : _elements[index].text.length,
+      );
+    }
+    _focusedIndex = target;
+    notifyListeners();
+    return EditorStepOutcome(
+      focusedIndex: target,
+      cursorOffset: columnOffset.clamp(0, _elements[target].text.length),
     );
   }
 

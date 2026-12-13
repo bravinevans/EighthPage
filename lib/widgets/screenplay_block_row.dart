@@ -26,6 +26,9 @@ class ScreenplayBlockRow extends StatelessWidget {
     required this.onEnterPressed,
     required this.onTabPressed,
     required this.onBackspaceEmpty,
+    required this.onBackspaceAtStart,
+    required this.onDeleteAtEnd,
+    required this.onMoveVertical,
     required this.onSelectSuggestion,
     required this.onMoveSuggestion,
     required this.onDismissSuggestions,
@@ -48,6 +51,9 @@ class ScreenplayBlockRow extends StatelessWidget {
   final VoidCallback onEnterPressed;
   final ValueChanged<int> onTabPressed;
   final VoidCallback onBackspaceEmpty;
+  final VoidCallback onBackspaceAtStart;
+  final VoidCallback onDeleteAtEnd;
+  final void Function(int delta, int columnOffset) onMoveVertical;
   final ValueChanged<String> onSelectSuggestion;
   final ValueChanged<int> onMoveSuggestion;
   final VoidCallback onDismissSuggestions;
@@ -93,9 +99,45 @@ class ScreenplayBlockRow extends StatelessWidget {
       return KeyEventResult.handled;
     }
 
-    if (key == LogicalKeyboardKey.backspace && controller.text.isEmpty) {
-      onBackspaceEmpty();
+    final sel = controller.selection;
+    final isCollapsed = sel.isValid && sel.isCollapsed;
+
+    if (key == LogicalKeyboardKey.backspace) {
+      if (controller.text.isEmpty) {
+        onBackspaceEmpty();
+        return KeyEventResult.handled;
+      }
+      if (isCollapsed && sel.baseOffset == 0) {
+        onBackspaceAtStart();
+        return KeyEventResult.handled;
+      }
+    }
+
+    if (key == LogicalKeyboardKey.delete &&
+        isCollapsed &&
+        sel.baseOffset == controller.text.length) {
+      onDeleteAtEnd();
       return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.arrowUp && !shift) {
+      final before = isCollapsed
+          ? controller.text.substring(0, sel.baseOffset.clamp(0, controller.text.length))
+          : '';
+      if (!before.contains('\n')) {
+        onMoveVertical(-1, isCollapsed ? sel.baseOffset : 0);
+        return KeyEventResult.handled;
+      }
+    }
+
+    if (key == LogicalKeyboardKey.arrowDown && !shift) {
+      final after = isCollapsed
+          ? controller.text.substring(sel.baseOffset.clamp(0, controller.text.length))
+          : '';
+      if (!after.contains('\n')) {
+        onMoveVertical(1, isCollapsed ? sel.baseOffset : controller.text.length);
+        return KeyEventResult.handled;
+      }
     }
 
     return KeyEventResult.ignored;

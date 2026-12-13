@@ -335,6 +335,19 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
           final outcome = widget.controller.deleteEmptyElement(i);
           _applyOutcome(outcome);
         },
+        onBackspaceAtStart: () {
+          final outcome = widget.controller.mergeWithPrevious(i);
+          _applyOutcome(outcome);
+        },
+        onDeleteAtEnd: () {
+          final outcome = widget.controller.deleteForwardAtEnd(i);
+          _applyOutcome(outcome);
+        },
+        onMoveVertical: (delta, columnOffset) {
+          final outcome =
+              widget.controller.moveFocusVertical(i, delta, columnOffset);
+          _applyOutcome(outcome, keepVisible: true);
+        },
         onMoveSuggestion: (delta) {
           if (_suggestions.isEmpty) return;
           setState(() {

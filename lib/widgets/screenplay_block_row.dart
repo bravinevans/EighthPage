@@ -1,0 +1,337 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../models/screenplay_element.dart';
+import '../theme/app_theme.dart';
+import 'element_autocomplete.dart';
+
+class ScreenplayBlockRow extends StatelessWidget {
+  const ScreenplayBlockRow({
+    super.key,
+    required this.element,
+    required this.isFocused,
+    required this.controller,
+    required this.focusNode,
+    required this.zoom,
+    required this.nightPaperMode,
+    required this.topGapLines,
+    required this.showSceneNumbers,
+    this.sceneNumberLabel,
+    this.compactColumn = false,
+    this.suggestions = const [],
+    this.selectedSuggestionIndex = 0,
+    required this.onFocused,
+    required this.onChanged,
+    required this.onEnterPressed,
+    required this.onTabPressed,
+    required this.onBackspaceEmpty,
+    required this.onSelectSuggestion,
+    required this.onMoveSuggestion,
+    required this.onDismissSuggestions,
+  });
+
+  final ScreenplayElement element;
+  final bool isFocused;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final double zoom;
+  final bool nightPaperMode;
+  final double topGapLines;
+  final bool showSceneNumbers;
+  final String? sceneNumberLabel;
+  final bool compactColumn;
+  final List<String> suggestions;
+  final int selectedSuggestionIndex;
+  final VoidCallback onFocused;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onEnterPressed;
+  final ValueChanged<int> onTabPressed;
+  final VoidCallback onBackspaceEmpty;
+  final ValueChanged<String> onSelectSuggestion;
+  final ValueChanged<int> onMoveSuggestion;
+  final VoidCallback onDismissSuggestions;
+
+  KeyEventResult _handleKeyEvent(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+
+    if (suggestions.isNotEmpty) {
+      if (key == LogicalKeyboardKey.arrowDown) {
+        onMoveSuggestion(1);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowUp) {
+        onMoveSuggestion(-1);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.escape) {
+        onDismissSuggestions();
+        return KeyEventResult.handled;
+      }
+      if ((key == LogicalKeyboardKey.enter ||
+              key == LogicalKeyboardKey.numpadEnter ||
+              key == LogicalKeyboardKey.tab) &&
+          !shift) {
+        final chosen = suggestions[
+            selectedSuggestionIndex.clamp(0, suggestions.length - 1)];
+        onSelectSuggestion(chosen);
+        return KeyEventResult.handled;
+      }
+    }
+
+    if ((key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter) &&
+        !shift) {
+      onEnterPressed();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.tab && !shift) {
+      onTabPressed(controller.selection.baseOffset);
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.backspace && controller.text.isEmpty) {
+      onBackspaceEmpty();
+      return KeyEventResult.handled;
+    }
+
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final geom = _BlockGeometry.forElement(element, compact: compactColumn);
+    final lineHeightPt = 12.0 * zoom;
+    final inkColor = nightPaperMode
+        ? DraftLineColors.inkNight
+        : DraftLineColors.inkLight;
+
+    final textStyle = DraftLineTheme.screenplayTextStyle(
+      nightMode: nightPaperMode,
+      zoom: zoom,
+      bold: geom.bold,
+      italic: geom.italic,
+    );
+
+    final showNums = showSceneNumbers &&
+        element.type == ScreenplayElementType.sceneHeading &&
+        sceneNumberLabel != null &&
+        sceneNumberLabel!.isNotEmpty;
+
+    if (isFocused) {
+      focusNode.onKeyEvent = _handleKeyEvent;
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(top: topGapLines * lineHeightPt),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (showNums)
+                Positioned(
+                  left: 54.0 * zoom,
+                  top: 0,
+                  child: Text(
+                    sceneNumberLabel!,
+                    style: textStyle,
+                  ),
+                ),
+              if (showNums)
+                Positioned(
+                  right: 36.0 * zoom,
+                  top: 0,
+                  child: Text(
+                    sceneNumberLabel!,
+                    style: textStyle,
+                  ),
+                ),
+              Padding(
+                padding: EdgeInsets.only(
+                  left: geom.leftPt * zoom,
+                  right: geom.rightPt * zoom,
+                ),
+                child: isFocused
+                    ? Theme(
+                        data: Theme.of(context).copyWith(
+                          textSelectionTheme: TextSelectionThemeData(
+                            cursorColor: inkColor,
+                            selectionColor: nightPaperMode
+                                ? const Color(0xFF3B82F6).withValues(alpha: 0.42)
+                                : const Color(0xFF93C5FD),
+                            selectionHandleColor: const Color(0xFF2563EB),
+                          ),
+                        ),
+                        child: TextField(
+                        autofocus: true,
+                        controller: controller,
+                        focusNode: focusNode,
+                        maxLines: null,
+                        textAlign: geom.textAlign,
+                        cursorColor: inkColor,
+                        cursorWidth: 1.5,
+                        style: textStyle,
+                        onTap: onFocused,
+                        onChanged: onChanged,
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          isCollapsed: true,
+                          contentPadding: EdgeInsets.zero,
+                          hintText: _hintFor(element.type),
+                          hintStyle: textStyle.copyWith(
+                            color: inkColor.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        ),
+                      )
+                    : GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onFocused,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: lineHeightPt),
+                          child: Text(
+                            element.text.isEmpty
+                                ? (_hintFor(element.type) ?? '')
+                                : (element.type == ScreenplayElementType.character &&
+                                        element.isDualDialogue
+                                    ? '${element.text} ^'
+                                    : element.text),
+                            textAlign: geom.textAlign,
+                            style: element.text.isEmpty
+                                ? textStyle.copyWith(
+                                    color: inkColor.withValues(alpha: 0.25),
+                                  )
+                                : textStyle,
+                          ),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+          if (isFocused && suggestions.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(
+                left: geom.leftPt * zoom,
+                top: 4,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ElementAutocompletePopup(
+                  suggestions: suggestions,
+                  selectedIndex: selectedSuggestionIndex,
+                  onSelect: onSelectSuggestion,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String? _hintFor(ScreenplayElementType type) {
+    switch (type) {
+      case ScreenplayElementType.sceneHeading:
+        return 'INT. LOCATION - DAY';
+      case ScreenplayElementType.character:
+        return 'CHARACTER';
+      case ScreenplayElementType.parenthetical:
+        return '(beat)';
+      case ScreenplayElementType.dialogue:
+        return 'Dialogue...';
+      case ScreenplayElementType.transition:
+        return 'CUT TO:';
+      default:
+        return null;
+    }
+  }
+}
+
+class _BlockGeometry {
+  const _BlockGeometry({
+    required this.leftPt,
+    required this.rightPt,
+    this.bold = false,
+    this.italic = false,
+    this.textAlign = TextAlign.left,
+  });
+
+  final double leftPt;
+  final double rightPt;
+  final bool bold;
+  final bool italic;
+  final TextAlign textAlign;
+
+  static _BlockGeometry forElement(ScreenplayElement el, {bool compact = false}) {
+    if (compact) {
+      switch (el.type) {
+        case ScreenplayElementType.character:
+          return const _BlockGeometry(
+            leftPt: 0.0,
+            rightPt: 0.0,
+            textAlign: TextAlign.center,
+          );
+        case ScreenplayElementType.parenthetical:
+          return const _BlockGeometry(
+            leftPt: 18.0,
+            rightPt: 18.0,
+            textAlign: TextAlign.center,
+          );
+        case ScreenplayElementType.dialogue:
+        case ScreenplayElementType.lyric:
+          return _BlockGeometry(
+            leftPt: 0.0,
+            rightPt: 0.0,
+            italic: el.type == ScreenplayElementType.lyric,
+          );
+        default:
+          break;
+      }
+    }
+    switch (el.type) {
+      case ScreenplayElementType.sceneHeading:
+        return const _BlockGeometry(leftPt: 108.0, rightPt: 72.0, bold: true);
+      case ScreenplayElementType.action:
+        return const _BlockGeometry(leftPt: 108.0, rightPt: 72.0);
+      case ScreenplayElementType.character:
+        return const _BlockGeometry(leftPt: 266.4, rightPt: 72.0);
+      case ScreenplayElementType.parenthetical:
+        return const _BlockGeometry(leftPt: 223.2, rightPt: 208.8);
+      case ScreenplayElementType.dialogue:
+        return const _BlockGeometry(leftPt: 180.0, rightPt: 180.0);
+      case ScreenplayElementType.transition:
+        final isFadeIn = el.text.trim().toUpperCase() == 'FADE IN:';
+        return _BlockGeometry(
+          leftPt: isFadeIn ? 108.0 : 360.0,
+          rightPt: 72.0,
+          textAlign: isFadeIn ? TextAlign.left : TextAlign.right,
+        );
+      case ScreenplayElementType.centered:
+        return const _BlockGeometry(
+          leftPt: 108.0,
+          rightPt: 72.0,
+          textAlign: TextAlign.center,
+        );
+      case ScreenplayElementType.lyric:
+        return const _BlockGeometry(
+          leftPt: 180.0,
+          rightPt: 180.0,
+          italic: true,
+        );
+      case ScreenplayElementType.section:
+      case ScreenplayElementType.synopsis:
+      case ScreenplayElementType.pageBreak:
+        return const _BlockGeometry(
+          leftPt: 108.0,
+          rightPt: 72.0,
+          italic: true,
+        );
+    }
+  }
+}

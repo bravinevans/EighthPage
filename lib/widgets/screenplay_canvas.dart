@@ -1,0 +1,472 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/screenplay_editor_controller.dart';
+import '../models/screenplay_element.dart';
+import '../pagination/wga_paginator.dart';
+import '../theme/app_theme.dart';
+import 'element_autocomplete.dart';
+import 'page_break_marker.dart';
+import 'screenplay_block_row.dart';
+
+typedef ControllerMap = Map<String, TextEditingController>;
+typedef FocusNodeMap = Map<String, FocusNode>;
+typedef GlobalKeyMap = Map<String, GlobalKey>;
+
+class ScreenplayCanvas extends StatefulWidget {
+  const ScreenplayCanvas({
+    super.key,
+    required this.controller,
+    required this.pagination,
+    required this.zoom,
+    required this.nightPaperMode,
+    required this.showSceneNumbers,
+    this.scrollController,
+  });
+
+  final ScreenplayEditorController controller;
+  final PaginationResult pagination;
+  final double zoom;
+  final bool nightPaperMode;
+  final bool showSceneNumbers;
+  final ScrollController? scrollController;
+
+  @override
+  State<ScreenplayCanvas> createState() => ScreenplayCanvasState();
+}
+
+class ScreenplayCanvasState extends State<ScreenplayCanvas> {
+  final ControllerMap _textControllers = {};
+  final FocusNodeMap _focusNodes = {};
+  final GlobalKeyMap _itemKeys = {};
+
+  List<String> _suggestions = const [];
+  int _selectedSuggestion = 0;
+  String? _autocompleteElementId;
+  int _lastStructureVersion = -1;
+  int _lastFocusedIndex = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onDocumentChanged);
+    _syncControllers();
+    _lastStructureVersion = widget.controller.structureVersion;
+    _lastFocusedIndex = widget.controller.focusedIndex;
+  }
+
+  @override
+  void didUpdateWidget(covariant ScreenplayCanvas oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onDocumentChanged);
+      widget.controller.addListener(_onDocumentChanged);
+      _syncControllers();
+      _lastStructureVersion = widget.controller.structureVersion;
+      _lastFocusedIndex = widget.controller.focusedIndex;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onDocumentChanged);
+    for (final c in _textControllers.values) {
+      c.dispose();
+    }
+    for (final f in _focusNodes.values) {
+      f.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onDocumentChanged() {
+    final structVer = widget.controller.structureVersion;
+    final focusIdx = widget.controller.focusedIndex;
+    final needsRebuild = structVer != _lastStructureVersion ||
+        focusIdx != _lastFocusedIndex ||
+        _autocompleteElementId != null;
+    if (needsRebuild) {
+      _syncControllers();
+      _lastStructureVersion = structVer;
+      _lastFocusedIndex = focusIdx;
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  void _syncControllers() {
+    final activeIds = <String>{};
+    for (final el in widget.controller.elements) {
+      activeIds.add(el.id);
+      final existing = _textControllers[el.id];
+      if (existing == null) {
+        _textControllers[el.id] = TextEditingController(text: el.text);
+      } else if (existing.text != el.text) {
+        final offset = existing.selection.baseOffset.clamp(0, el.text.length);
+        existing.value = TextEditingValue(
+          text: el.text,
+          selection: TextSelection.collapsed(offset: offset),
+        );
+      }
+      _focusNodes.putIfAbsent(el.id, () => FocusNode());
+      _itemKeys.putIfAbsent(el.id, () => GlobalKey());
+    }
+
+    final staleIds =
+        _textControllers.keys.where((id) => !activeIds.contains(id)).toList();
+    for (final id in staleIds) {
+      _textControllers.remove(id)?.dispose();
+      _focusNodes.remove(id)?.dispose();
+      _itemKeys.remove(id);
+    }
+  }
+
+  void _scheduleFocusAndSelection(
+    String elementId, {
+    int? cursorOffset,
+    bool keepVisible = false,
+  }) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctrl = _textControllers[elementId];
+      final node = _focusNodes[elementId];
+      if (ctrl != null && cursorOffset != null) {
+        final safeOffset = cursorOffset.clamp(0, ctrl.text.length);
+        ctrl.selection = TextSelection.collapsed(offset: safeOffset);
+      }
+      node?.requestFocus();
+      if (keepVisible) {
+        final ctx = _itemKeys[elementId]?.currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
+        }
+      }
+    });
+  }
+
+  Future<void> scrollToElement(String elementId) async {
+    final idx =
+        widget.controller.elements.indexWhere((el) => el.id == elementId);
+    if (idx < 0) return;
+    widget.controller.setFocusedIndex(idx);
+    if (mounted) setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focusNodes[elementId]?.requestFocus();
+      final ctx = _itemKeys[elementId]?.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          alignment: 0.2,
+        );
+      }
+    });
+  }
+
+  void _applyOutcome(EditorStepOutcome outcome, {bool keepVisible = false}) {
+    final elements = widget.controller.elements;
+    if (outcome.focusedIndex < 0 || outcome.focusedIndex >= elements.length) {
+      return;
+    }
+    final target = elements[outcome.focusedIndex];
+    if (mounted) setState(() {});
+    _scheduleFocusAndSelection(
+      target.id,
+      cursorOffset: outcome.cursorOffset,
+      keepVisible: keepVisible,
+    );
+
+    if (outcome.openAutocomplete) {
+      _refreshAutocomplete(target);
+    } else {
+      _clearAutocomplete();
+    }
+  }
+
+  void _refreshAutocomplete(ScreenplayElement el) {
+    final next = ScreenplayAutocompleteExtractor.suggestionsFor(
+      elementType: el.type,
+      currentText: el.text,
+      allElements: widget.controller.elements,
+    );
+    setState(() {
+      _autocompleteElementId = next.isEmpty ? null : el.id;
+      _suggestions = next;
+      _selectedSuggestion = 0;
+    });
+  }
+
+  void _clearAutocomplete() {
+    if (_suggestions.isEmpty && _autocompleteElementId == null) return;
+    setState(() {
+      _suggestions = const [];
+      _autocompleteElementId = null;
+      _selectedSuggestion = 0;
+    });
+  }
+
+  double _topGapLines(int index, List<ScreenplayElement> elements) {
+    if (index == 0) return 0.0;
+    final curr = elements[index];
+    final prev = elements[index - 1];
+    if (curr.type == ScreenplayElementType.sceneHeading) return 2.0;
+    if ((prev.type == ScreenplayElementType.character ||
+            prev.type == ScreenplayElementType.parenthetical) &&
+        (curr.type == ScreenplayElementType.dialogue ||
+            curr.type == ScreenplayElementType.parenthetical)) {
+      return 0.0;
+    }
+    return 1.0;
+  }
+
+  String? _continuedCharacterAtPage(int pageNumber) {
+    if (pageNumber < 2 || pageNumber > widget.pagination.pages.length) {
+      return null;
+    }
+    final page = widget.pagination.pages[pageNumber - 1];
+    if (page.lines.isEmpty) return null;
+    final first = page.lines.first;
+    if (first.isContinuationMarker &&
+        first.type == ScreenplayElementType.character) {
+      return first.text.replaceAll(RegExp(r"\s*\(CONT'D\)\s*$"), '').trim();
+    }
+    return null;
+  }
+
+  int _dialogueBlockEnd(int charIndex, List<ScreenplayElement> elements) {
+    int end = charIndex + 1;
+    while (end < elements.length &&
+        (elements[end].type == ScreenplayElementType.dialogue ||
+            elements[end].type == ScreenplayElementType.parenthetical)) {
+      end++;
+    }
+    return end;
+  }
+
+  Widget _buildRowWidget(
+    int i,
+    List<ScreenplayElement> elements,
+    int focusedIndex,
+    double zoom, {
+    String? sceneLabel,
+    bool compactColumn = false,
+  }) {
+    final el = elements[i];
+    final isAutoTarget = _autocompleteElementId == el.id;
+    return KeyedSubtree(
+      key: _itemKeys[el.id],
+      child: ScreenplayBlockRow(
+        element: el,
+        isFocused: i == focusedIndex,
+        controller: _textControllers[el.id]!,
+        focusNode: _focusNodes[el.id]!,
+        zoom: zoom,
+        nightPaperMode: widget.nightPaperMode,
+        topGapLines: compactColumn && el.type == ScreenplayElementType.character
+            ? 0.0
+            : _topGapLines(i, elements),
+        showSceneNumbers: widget.showSceneNumbers,
+        sceneNumberLabel: sceneLabel,
+        compactColumn: compactColumn,
+        suggestions: isAutoTarget ? _suggestions : const [],
+        selectedSuggestionIndex: isAutoTarget ? _selectedSuggestion : 0,
+        onFocused: () {
+          if (_autocompleteElementId != el.id) _clearAutocomplete();
+          if (widget.controller.focusedIndex != i) {
+            widget.controller.setFocusedIndex(i);
+            setState(() {});
+            _scheduleFocusAndSelection(
+              el.id,
+              cursorOffset: el.text.length,
+            );
+          }
+        },
+        onChanged: (val) {
+          final outcome = widget.controller.onTextChanged(i, val);
+          if (outcome.cursorOffset != null || outcome.openAutocomplete) {
+            _applyOutcome(outcome);
+          }
+        },
+        onEnterPressed: () {
+          final outcome = widget.controller.handleEnter(i);
+          _applyOutcome(outcome, keepVisible: true);
+        },
+        onTabPressed: (cursorOffset) {
+          final outcome =
+              widget.controller.handleTab(i, cursorOffset: cursorOffset);
+          _applyOutcome(outcome);
+        },
+        onBackspaceEmpty: () {
+          final outcome = widget.controller.deleteEmptyElement(i);
+          _applyOutcome(outcome);
+        },
+        onMoveSuggestion: (delta) {
+          if (_suggestions.isEmpty) return;
+          setState(() {
+            _selectedSuggestion =
+                (_selectedSuggestion + delta) % _suggestions.length;
+          });
+        },
+        onDismissSuggestions: _clearAutocomplete,
+        onSelectSuggestion: (chosen) {
+          final outcome = widget.controller.onTextChanged(i, chosen);
+          _clearAutocomplete();
+          _applyOutcome(
+            EditorStepOutcome(
+              focusedIndex: outcome.focusedIndex,
+              cursorOffset: chosen.length,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const double pageWidthPt = 612.0;
+    const double pageMinHeightPt = 792.0;
+    final zoom = widget.zoom;
+    final elements = widget.controller.elements;
+    final focusedIndex = widget.controller.focusedIndex;
+    final pageMap = widget.pagination.elementStartPage;
+
+    final paperColor = widget.nightPaperMode
+        ? DraftLineColors.paperNight
+        : DraftLineColors.paperLight;
+
+    int sceneCounter = 0;
+    int lastRenderedPage = 1;
+
+    final children = <Widget>[];
+    int i = 0;
+    while (i < elements.length) {
+      final el = elements[i];
+      if (el.type == ScreenplayElementType.sceneHeading) {
+        sceneCounter++;
+      }
+      final elPage = pageMap[el.id] ?? lastRenderedPage;
+      if (elPage > lastRenderedPage) {
+        for (int p = lastRenderedPage + 1; p <= elPage; p++) {
+          children.add(
+            WgaPageBreakMarker(
+              nextPageNumber: p,
+              zoom: zoom,
+              nightPaperMode: widget.nightPaperMode,
+              continuedCharacter:
+                  p == elPage ? _continuedCharacterAtPage(p) : null,
+            ),
+          );
+        }
+        lastRenderedPage = elPage;
+      }
+
+      // Pair side-by-side Dual Dialogue blocks when second Character has isDualDialogue
+      if (el.type == ScreenplayElementType.character && !el.isDualDialogue) {
+        final leftEnd = _dialogueBlockEnd(i, elements);
+        if (leftEnd < elements.length &&
+            elements[leftEnd].type == ScreenplayElementType.character &&
+            elements[leftEnd].isDualDialogue) {
+          final rightEnd = _dialogueBlockEnd(leftEnd, elements);
+          final leftCol = <Widget>[
+            for (int k = i; k < leftEnd; k++)
+              _buildRowWidget(
+                k,
+                elements,
+                focusedIndex,
+                zoom,
+                compactColumn: true,
+              ),
+          ];
+          final rightCol = <Widget>[
+            for (int k = leftEnd; k < rightEnd; k++)
+              _buildRowWidget(
+                k,
+                elements,
+                focusedIndex,
+                zoom,
+                compactColumn: true,
+              ),
+          ];
+
+          children.add(
+            Padding(
+              padding: EdgeInsets.only(
+                top: (i == 0 ? 0.0 : 12.0) * zoom,
+                left: 108.0 * zoom,
+                right: 72.0 * zoom,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: leftCol,
+                    ),
+                  ),
+                  SizedBox(width: 18.0 * zoom),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: rightCol,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+          i = rightEnd;
+          continue;
+        }
+      }
+
+      final sceneLabel = el.type == ScreenplayElementType.sceneHeading
+          ? (el.sceneNumber?.trim().isNotEmpty == true
+              ? el.sceneNumber!.trim()
+              : '$sceneCounter')
+          : null;
+
+      children.add(
+        _buildRowWidget(
+          i,
+          elements,
+          focusedIndex,
+          zoom,
+          sceneLabel: sceneLabel,
+        ),
+      );
+      i++;
+    }
+
+    return SingleChildScrollView(
+      controller: widget.scrollController,
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 240),
+      child: Center(
+        child: Container(
+          width: pageWidthPt * zoom,
+          constraints: BoxConstraints(minHeight: pageMinHeightPt * zoom),
+          decoration: BoxDecoration(
+            color: paperColor,
+            border: Border.all(color: DraftLineColors.border, width: 1),
+          ),
+          padding: EdgeInsets.only(
+            top: 72.0 * zoom,
+            bottom: 72.0 * zoom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
+    );
+  }
+}

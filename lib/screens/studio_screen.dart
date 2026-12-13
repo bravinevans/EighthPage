@@ -1,0 +1,1071 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import '../codecs/fdx_codec.dart';
+import '../codecs/smart_text_importer.dart';
+import '../export/wga_pdf_exporter.dart';
+import '../licensing/license_service.dart';
+import '../models/screenplay_document.dart';
+import '../models/screenplay_editor_controller.dart';
+import '../models/screenplay_element.dart';
+import '../models/title_page_metadata.dart';
+import '../pagination/wga_paginator.dart';
+import '../parser/fountain_serializer.dart';
+import '../services/autosave_service.dart';
+import '../services/production_tools_service.dart';
+import '../services/snapshot_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/beat_board_view.dart';
+import '../widgets/draftline_logo.dart';
+import '../widgets/find_replace_bar.dart';
+import '../widgets/right_inspector.dart';
+import '../widgets/scene_navigator.dart';
+import '../widgets/screenplay_canvas.dart';
+
+class StudioScreen extends StatefulWidget {
+  const StudioScreen({
+    super.key,
+    required this.initialDocuments,
+    required this.activeIndex,
+    required this.licenseService,
+    required this.autosaveService,
+    required this.snapshotService,
+    required this.onReturnToHub,
+    required this.onDocumentSaved,
+  });
+
+  final List<ScreenplayDocument> initialDocuments;
+  final int activeIndex;
+  final LicenseService licenseService;
+  final AutosaveService autosaveService;
+  final SnapshotService snapshotService;
+  final VoidCallback onReturnToHub;
+  final ValueChanged<ScreenplayDocument> onDocumentSaved;
+
+  @override
+  State<StudioScreen> createState() => _StudioScreenState();
+}
+
+class _StudioScreenState extends State<StudioScreen> {
+  late List<ScreenplayDocument> _openDocuments;
+  late int _activeIndex;
+  late ScreenplayEditorController _editorController;
+  final GlobalKey<ScreenplayCanvasState> _canvasKey = GlobalKey();
+  final GlobalKey<FindReplaceBarState> _findBarKey = GlobalKey();
+
+  Timer? _autosaveTimer;
+  Timer? _paginationTimer;
+  late PaginationResult _pagination;
+  int _lastStructureVersion = -1;
+  LicenseStatus _licenseStatus = const LicenseStatus(
+    isPro: false,
+    daysRemaining: 30,
+    isExpired: false,
+  );
+  List<DraftSnapshot> _snapshots = const [];
+
+  double _zoom = 1.0;
+  bool _nightPaperMode = false;
+  bool _showSceneNumbers = false;
+  bool _includeTitlePageInPdf = true;
+  bool _autoContd = true;
+  bool _showSceneNavigator = true;
+  bool _showBeatBoard = false;
+  bool _showInspector = true;
+  bool _showFindBar = false;
+  bool _findBarShowReplace = false;
+  WgaRevisionColor _revisionColor = WgaRevisionColor.white;
+  String _watermarkText = '';
+  String _statusFlash = '';
+
+  ScreenplayDocument get _activeDoc => _openDocuments[_activeIndex];
+
+  @override
+  void initState() {
+    super.initState();
+    _openDocuments = List<ScreenplayDocument>.from(widget.initialDocuments);
+    _activeIndex = widget.activeIndex.clamp(0, _openDocuments.length - 1);
+    _syncActiveMetadataState();
+    _initControllerForActive();
+    _pagination = WgaPaginator.paginate(_editorController.elements);
+    _lastStructureVersion = _editorController.structureVersion;
+    _loadLicense();
+    _refreshSnapshots();
+  }
+
+  void _syncActiveMetadataState() {
+    _revisionColor = WgaRevisionColor.fromStorageKey(_activeDoc.titlePage.notes);
+    if (ProductionToolsService.areScenesLocked(_activeDoc.elements)) {
+      _showSceneNumbers = true;
+    }
+  }
+
+  Future<void> _loadLicense() async {
+    final status = await widget.licenseService.evaluate();
+    if (!mounted) return;
+    setState(() => _licenseStatus = status);
+  }
+
+  Future<void> _refreshSnapshots() async {
+    final list = await widget.snapshotService.listSnapshots(_activeDoc);
+    if (!mounted) return;
+    setState(() => _snapshots = list);
+  }
+
+  void _initControllerForActive() {
+    _editorController = ScreenplayEditorController(
+      elements: _activeDoc.elements,
+      autoContdEnabled: _autoContd,
+    )..addListener(_onEditorMutated);
+  }
+
+  @override
+  void dispose() {
+    _autosaveTimer?.cancel();
+    _paginationTimer?.cancel();
+    _editorController.removeListener(_onEditorMutated);
+    _editorController.dispose();
+    super.dispose();
+  }
+
+  void _scheduleAutosave() {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = Timer(const Duration(seconds: 2), () async {
+      if (!mounted) return;
+      final snapshotDoc = _activeDoc.copyWith(
+        elements: _editorController.elements,
+      );
+      await widget.autosaveService.writeSnapshot(snapshotDoc);
+    });
+  }
+
+  void _schedulePaginationRefresh() {
+    _paginationTimer?.cancel();
+    _paginationTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (!mounted) return;
+      setState(() {
+        _pagination = WgaPaginator.paginate(_editorController.elements);
+      });
+    });
+  }
+
+  void _onEditorMutated() {
+    final wasDirty = _activeDoc.isDirty;
+    final updated = _activeDoc.copyWith(
+      elements: _editorController.elements,
+      isDirty: true,
+    );
+    _openDocuments[_activeIndex] = updated;
+    _scheduleAutosave();
+
+    final structVer = _editorController.structureVersion;
+    if (structVer != _lastStructureVersion) {
+      _lastStructureVersion = structVer;
+      _paginationTimer?.cancel();
+      setState(() {
+        _pagination = WgaPaginator.paginate(_editorController.elements);
+      });
+    } else {
+      if (!wasDirty) {
+        setState(() {});
+      }
+      _schedulePaginationRefresh();
+    }
+  }
+
+  void _onTitlePageChanged(TitlePageMetadata nextMeta) {
+    final updated = _activeDoc.copyWith(
+      titlePage: nextMeta,
+      elements: _editorController.elements,
+      isDirty: true,
+    );
+    setState(() {
+      _openDocuments[_activeIndex] = updated;
+    });
+    _scheduleAutosave();
+  }
+
+  void _onRevisionColorChanged(WgaRevisionColor color) {
+    final tp = _activeDoc.titlePage;
+    final updatedMeta = TitlePageMetadata(
+      title: tp.title,
+      credit: tp.credit,
+      author: tp.author,
+      source: tp.source,
+      draftDate: tp.draftDate,
+      contact: tp.contact,
+      copyright: tp.copyright,
+      notes: color.name,
+    );
+    setState(() {
+      _revisionColor = color;
+      _openDocuments[_activeIndex] = _activeDoc.copyWith(
+        titlePage: updatedMeta,
+        elements: _editorController.elements,
+        isDirty: true,
+      );
+    });
+    _scheduleAutosave();
+    _flashStatus('Draft: ${color.label}');
+  }
+
+  void _switchTab(int index) {
+    if (index == _activeIndex || index < 0 || index >= _openDocuments.length) {
+      return;
+    }
+    _autosaveTimer?.cancel();
+    _editorController.removeListener(_onEditorMutated);
+    _editorController.dispose();
+    setState(() {
+      _activeIndex = index;
+      _syncActiveMetadataState();
+      _initControllerForActive();
+      _pagination = WgaPaginator.paginate(_editorController.elements);
+      _lastStructureVersion = _editorController.structureVersion;
+    });
+    _refreshSnapshots();
+  }
+
+  Future<void> _closeTab(int index) async {
+    final closing = _openDocuments[index];
+    if (!closing.isDirty) {
+      await widget.autosaveService.clearSnapshot(closing.id);
+    }
+    if (!mounted) return;
+    if (_openDocuments.length <= 1) {
+      widget.onReturnToHub();
+      return;
+    }
+    _autosaveTimer?.cancel();
+    _editorController.removeListener(_onEditorMutated);
+    _editorController.dispose();
+    setState(() {
+      _openDocuments.removeAt(index);
+      if (_activeIndex >= _openDocuments.length) {
+        _activeIndex = _openDocuments.length - 1;
+      }
+      _syncActiveMetadataState();
+      _initControllerForActive();
+      _pagination = WgaPaginator.paginate(_editorController.elements);
+      _lastStructureVersion = _editorController.structureVersion;
+    });
+    _refreshSnapshots();
+  }
+
+  void _flashStatus(String msg) {
+    setState(() => _statusFlash = msg);
+    Future<void>.delayed(const Duration(seconds: 3), () {
+      if (mounted && _statusFlash == msg) {
+        setState(() => _statusFlash = '');
+      }
+    });
+  }
+
+  void _openFindBar({bool replace = false}) {
+    if (_showFindBar) {
+      _findBarKey.currentState?.focusSearch(openReplace: replace);
+      return;
+    }
+    setState(() {
+      _showFindBar = true;
+      _findBarShowReplace = replace;
+    });
+  }
+
+  void _lockScenes() {
+    final locked = ProductionToolsService.lockSceneNumbers(
+      _editorController.elements,
+    );
+    _editorController.replaceAll(locked);
+    setState(() => _showSceneNumbers = true);
+    _flashStatus('Scene numbers locked');
+  }
+
+  void _unlockScenes() {
+    final unlocked = ProductionToolsService.unlockSceneNumbers(
+      _editorController.elements,
+    );
+    _editorController.replaceAll(unlocked);
+    setState(() => _showSceneNumbers = false);
+    _flashStatus('Scene numbers unlocked');
+  }
+
+  Future<void> _createSnapshot(String label) async {
+    final current = _activeDoc.copyWith(elements: _editorController.elements);
+    await widget.snapshotService.createSnapshot(current, label: label);
+    await _refreshSnapshots();
+    _flashStatus('Checkpoint saved');
+  }
+
+  void _restoreSnapshot(DraftSnapshot snapshot) {
+    final restored = widget.snapshotService.restoreSnapshot(
+      snapshot,
+      _activeDoc,
+    );
+    _editorController.replaceAll(restored.elements);
+    setState(() {
+      _openDocuments[_activeIndex] = restored;
+      _syncActiveMetadataState();
+      _pagination = WgaPaginator.paginate(_editorController.elements);
+      _lastStructureVersion = _editorController.structureVersion;
+    });
+    _flashStatus('Restored "${snapshot.label}"');
+  }
+
+  Future<void> _deleteSnapshot(DraftSnapshot snapshot) async {
+    await widget.snapshotService.deleteSnapshot(_activeDoc, snapshot.id);
+    await _refreshSnapshots();
+  }
+
+  String _baseFileStem() {
+    final raw = _activeDoc.displayTitle
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return raw.isEmpty ? 'screenplay' : raw;
+  }
+
+  Future<void> _saveActiveDocument() async {
+    _autosaveTimer?.cancel();
+    var doc = _activeDoc.copyWith(elements: _editorController.elements);
+    var path = doc.filePath;
+
+    if (path == null || path.isEmpty) {
+      final savedUri = await FilePicker.saveFile(
+        dialogTitle: 'Save Screenplay',
+        fileName: '${_baseFileStem()}.fountain',
+        bytes: Uint8List.fromList(utf8.encode(FountainSerializer.serialize(doc))),
+      );
+      if (savedUri == null) return;
+      path = savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+      doc = doc.copyWith(filePath: path);
+    } else {
+      final serialized = FountainSerializer.serialize(doc);
+      final tmp = File('$path.tmp');
+      await tmp.writeAsString(serialized, flush: true);
+      await tmp.rename(path);
+    }
+
+    await widget.autosaveService.clearSnapshot(doc.id);
+    final saved = doc.copyWith(
+      isDirty: false,
+      lastModified: DateTime.now(),
+    );
+    if (!mounted) return;
+    setState(() {
+      _openDocuments[_activeIndex] = saved;
+    });
+    widget.onDocumentSaved(saved);
+    _flashStatus('Saved ${p.basename(path)}');
+  }
+
+  Future<void> _exportPdf() async {
+    final doc = _activeDoc.copyWith(elements: _editorController.elements);
+    final bytes = await WgaPdfExporter.buildPdfBytes(
+      doc,
+      options: WgaPdfExportOptions(
+        includeTitlePage: _includeTitlePageInPdf,
+        showSceneNumbers: _showSceneNumbers,
+        watermarkText: _watermarkText,
+      ),
+    );
+    final savedUri = await FilePicker.saveFile(
+      dialogTitle: 'Export Hollywood PDF',
+      fileName: '${_baseFileStem()}.pdf',
+      bytes: bytes,
+    );
+    if (savedUri == null) return;
+    final outPath =
+        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+    if (outPath.isNotEmpty && !await File(outPath).exists()) {
+      await File(outPath).writeAsBytes(bytes, flush: true);
+    }
+    _flashStatus('Exported PDF');
+  }
+
+  Future<void> _exportFountain() async {
+    final doc = _activeDoc.copyWith(elements: _editorController.elements);
+    final bytes = Uint8List.fromList(
+      utf8.encode(FountainSerializer.serialize(doc)),
+    );
+    final savedUri = await FilePicker.saveFile(
+      dialogTitle: 'Export Fountain (.fountain)',
+      fileName: '${_baseFileStem()}.fountain',
+      bytes: bytes,
+    );
+    if (savedUri == null) return;
+    final outPath =
+        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+    if (outPath.isNotEmpty && !await File(outPath).exists()) {
+      await File(outPath).writeAsBytes(bytes, flush: true);
+    }
+    _flashStatus('Exported .fountain');
+  }
+
+  Future<void> _exportFdx() async {
+    final doc = _activeDoc.copyWith(elements: _editorController.elements);
+    final bytes = Uint8List.fromList(utf8.encode(FdxCodec.encode(doc)));
+    final savedUri = await FilePicker.saveFile(
+      dialogTitle: 'Export Final Draft (.fdx)',
+      fileName: '${_baseFileStem()}.fdx',
+      bytes: bytes,
+    );
+    if (savedUri == null) return;
+    final outPath =
+        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+    if (outPath.isNotEmpty && !await File(outPath).exists()) {
+      await File(outPath).writeAsBytes(bytes, flush: true);
+    }
+    _flashStatus('Exported .fdx');
+  }
+
+  Future<void> _exportTxt() async {
+    final doc = _activeDoc.copyWith(elements: _editorController.elements);
+    final bytes = Uint8List.fromList(
+      utf8.encode(SmartTextImporter.exportPlainText(doc)),
+    );
+    final savedUri = await FilePicker.saveFile(
+      dialogTitle: 'Export Plain Text (.txt)',
+      fileName: '${_baseFileStem()}.txt',
+      bytes: bytes,
+    );
+    if (savedUri == null) return;
+    final outPath =
+        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+    if (outPath.isNotEmpty && !await File(outPath).exists()) {
+      await File(outPath).writeAsBytes(bytes, flush: true);
+    }
+    _flashStatus('Exported .txt');
+  }
+
+  Future<void> _exportBreakdownReport() async {
+    final doc = _activeDoc.copyWith(elements: _editorController.elements);
+    final pagination = WgaPaginator.paginate(doc.elements);
+    final report = ProductionToolsService.formatBreakdownText(doc, pagination);
+    final bytes = Uint8List.fromList(utf8.encode(report));
+    final savedUri = await FilePicker.saveFile(
+      dialogTitle: 'Export Cast & Location Breakdown',
+      fileName: '${_baseFileStem()}_breakdown.txt',
+      bytes: bytes,
+    );
+    if (savedUri == null) return;
+    final outPath =
+        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+    if (outPath.isNotEmpty && !await File(outPath).exists()) {
+      await File(outPath).writeAsBytes(bytes, flush: true);
+    }
+    _flashStatus('Exported Breakdown');
+  }
+
+  Future<void> _openLicenseDialog() async {
+    final keyCtrl = TextEditingController();
+    String? errorMsg;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: DraftLineColors.panelSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(4),
+            side: const BorderSide(color: DraftLineColors.border, width: 1),
+          ),
+          title: const Text(
+            'DraftLine Pro License',
+            style: TextStyle(
+              color: DraftLineColors.primaryText,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _licenseStatus.badgeLabel,
+                  style: const TextStyle(
+                    color: DraftLineColors.secondaryText,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: keyCtrl,
+                  maxLines: 3,
+                  style: const TextStyle(
+                    color: DraftLineColors.primaryText,
+                    fontSize: 12,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'Paste signed Ed25519 license key...',
+                    filled: true,
+                    fillColor: DraftLineColors.elevatedSurface,
+                  ),
+                ),
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    errorMsg!,
+                    style: const TextStyle(
+                      color: DraftLineColors.primaryText,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () async {
+                final res = await widget.licenseService.activateLicenseKey(
+                  keyCtrl.text,
+                );
+                if (!ctx.mounted) return;
+                if (res.isPro) {
+                  setState(() => _licenseStatus = res);
+                  Navigator.of(ctx).pop();
+                  _flashStatus('Pro Unlocked');
+                } else {
+                  setDialogState(() {
+                    errorMsg = res.errorMessage ?? 'Invalid license key.';
+                  });
+                }
+              },
+              child: const Text('Activate'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _setFocusedElementType(ScreenplayElementType type) {
+    _editorController.setElementType(_editorController.focusedIndex, type);
+  }
+
+  void _jumpScene(int direction) {
+    final els = _editorController.elements;
+    if (els.isEmpty) return;
+    final start = _editorController.focusedIndex;
+    if (direction > 0) {
+      for (int i = start + 1; i < els.length; i++) {
+        if (els[i].type == ScreenplayElementType.sceneHeading) {
+          _canvasKey.currentState?.scrollToElement(els[i].id);
+          return;
+        }
+      }
+    } else {
+      for (int i = start - 1; i >= 0; i--) {
+        if (els[i].type == ScreenplayElementType.sceneHeading) {
+          _canvasKey.currentState?.scrollToElement(els[i].id);
+          return;
+        }
+      }
+    }
+  }
+
+  void _adjustZoom(double delta) {
+    setState(() {
+      _zoom = (_zoom + delta).clamp(0.75, 1.50);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final elements = _editorController.elements;
+    final pagination = _pagination;
+    final totalPages = pagination.totalPages;
+    final focusedId = elements.isNotEmpty
+        ? elements[_editorController.focusedIndex].id
+        : null;
+
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+            _saveActiveDocument,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+            _openFindBar(replace: false),
+        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () =>
+            _openFindBar(replace: true),
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () =>
+            _editorController.undo(),
+        const SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: true,
+          shift: true,
+        ): () => _editorController.redo(),
+        const SingleActivator(LogicalKeyboardKey.equal, control: true): () =>
+            _adjustZoom(0.10),
+        const SingleActivator(LogicalKeyboardKey.minus, control: true): () =>
+            _adjustZoom(-0.10),
+        const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
+            setState(() => _zoom = 1.0),
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+            _setFocusedElementType(ScreenplayElementType.sceneHeading),
+        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+            _setFocusedElementType(ScreenplayElementType.action),
+        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+            _setFocusedElementType(ScreenplayElementType.character),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+            _setFocusedElementType(ScreenplayElementType.parenthetical),
+        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
+            _setFocusedElementType(ScreenplayElementType.dialogue),
+        const SingleActivator(LogicalKeyboardKey.digit6, control: true): () =>
+            _setFocusedElementType(ScreenplayElementType.transition),
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
+            setState(() => _showBeatBoard = !_showBeatBoard),
+        const SingleActivator(LogicalKeyboardKey.keyD, control: true): () {
+          _editorController.toggleDualDialogue(_editorController.focusedIndex);
+          _flashStatus('Toggled Dual Dialogue');
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowDown, control: true): () =>
+            _jumpScene(1),
+        const SingleActivator(LogicalKeyboardKey.arrowUp, control: true): () =>
+            _jumpScene(-1),
+      },
+      child: Scaffold(
+        backgroundColor: DraftLineColors.deskVoid,
+        body: Column(
+          children: [
+            Container(
+              height: 40,
+              decoration: const BoxDecoration(
+                color: DraftLineColors.panelSurface,
+                border: Border(
+                  bottom: BorderSide(color: DraftLineColors.border, width: 1),
+                ),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  Tooltip(
+                    message: 'Project Hub',
+                    child: InkWell(
+                      onTap: widget.onReturnToHub,
+                      borderRadius: BorderRadius.circular(4),
+                      child: Container(
+                        height: 28,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: DraftLineColors.elevatedSurface,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: DraftLineColors.border,
+                            width: 1,
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            DraftLineLogo(size: 20, showTile: false),
+                            SizedBox(width: 6),
+                            Text(
+                              'Hub',
+                              style: TextStyle(
+                                color: DraftLineColors.primaryText,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _TopMenuButton(
+                    label: 'File',
+                    items: [
+                      _MenuEntry('Save (Ctrl+S)', _saveActiveDocument),
+                      _MenuEntry('Export Hollywood PDF...', _exportPdf),
+                      _MenuEntry(
+                        'Export Fountain (.fountain)...',
+                        _exportFountain,
+                      ),
+                      _MenuEntry(
+                        'Export Cast & Location Breakdown...',
+                        _exportBreakdownReport,
+                      ),
+                      _MenuEntry('Return to Hub', widget.onReturnToHub),
+                    ],
+                  ),
+                  _TopMenuButton(
+                    label: 'Edit',
+                    items: [
+                      _MenuEntry('Undo (Ctrl+Z)', () => _editorController.undo()),
+                      _MenuEntry(
+                        'Redo (Ctrl+Shift+Z)',
+                        () => _editorController.redo(),
+                      ),
+                      _MenuEntry(
+                        'Find in Script (Ctrl+F)',
+                        () => _openFindBar(replace: false),
+                      ),
+                      _MenuEntry(
+                        'Find & Replace (Ctrl+H)',
+                        () => _openFindBar(replace: true),
+                      ),
+                    ],
+                  ),
+                  _TopMenuButton(
+                    label: 'View',
+                    items: [
+                      _MenuEntry(
+                        _showBeatBoard
+                            ? 'Script Canvas View (Ctrl+B)'
+                            : 'Beat Board View (Ctrl+B)',
+                        () => setState(() => _showBeatBoard = !_showBeatBoard),
+                      ),
+                      _MenuEntry(
+                        _showSceneNavigator
+                            ? 'Hide Scene Navigator'
+                            : 'Show Scene Navigator',
+                        () => setState(
+                          () => _showSceneNavigator = !_showSceneNavigator,
+                        ),
+                      ),
+                      _MenuEntry(
+                        _showInspector ? 'Hide Inspector' : 'Show Inspector',
+                        () => setState(() => _showInspector = !_showInspector),
+                      ),
+                      _MenuEntry(
+                        _nightPaperMode
+                            ? 'Paper: Studio Light'
+                            : 'Paper: Night Reading',
+                        () => setState(() => _nightPaperMode = !_nightPaperMode),
+                      ),
+                      _MenuEntry(
+                        _showSceneNumbers
+                            ? 'Hide Scene Numbers'
+                            : 'Show Scene Numbers',
+                        () => setState(
+                          () => _showSceneNumbers = !_showSceneNumbers,
+                        ),
+                      ),
+                      _MenuEntry('Zoom In (Ctrl+=)', () => _adjustZoom(0.10)),
+                      _MenuEntry('Zoom Out (Ctrl+-)', () => _adjustZoom(-0.10)),
+                      _MenuEntry(
+                        'Reset Zoom 100% (Ctrl+0)',
+                        () => setState(() => _zoom = 1.0),
+                      ),
+                    ],
+                  ),
+                  _TopMenuButton(
+                    label: 'Format',
+                    items: [
+                      _MenuEntry(
+                        'Scene Heading (Ctrl+1)',
+                        () => _setFocusedElementType(
+                          ScreenplayElementType.sceneHeading,
+                        ),
+                      ),
+                      _MenuEntry(
+                        'Action (Ctrl+2)',
+                        () => _setFocusedElementType(
+                          ScreenplayElementType.action,
+                        ),
+                      ),
+                      _MenuEntry(
+                        'Character (Ctrl+3)',
+                        () => _setFocusedElementType(
+                          ScreenplayElementType.character,
+                        ),
+                      ),
+                      _MenuEntry(
+                        'Parenthetical (Ctrl+4)',
+                        () => _setFocusedElementType(
+                          ScreenplayElementType.parenthetical,
+                        ),
+                      ),
+                      _MenuEntry(
+                        'Dialogue (Ctrl+5)',
+                        () => _setFocusedElementType(
+                          ScreenplayElementType.dialogue,
+                        ),
+                      ),
+                      _MenuEntry(
+                        'Transition (Ctrl+6)',
+                        () => _setFocusedElementType(
+                          ScreenplayElementType.transition,
+                        ),
+                      ),
+                      _MenuEntry(
+                        'Toggle Dual Dialogue (Ctrl+D)',
+                        () {
+                          _editorController.toggleDualDialogue(
+                            _editorController.focusedIndex,
+                          );
+                          _flashStatus('Toggled Dual Dialogue');
+                        },
+                      ),
+                      _MenuEntry(
+                        _autoContd
+                            ? 'Auto (CONT\'D): On'
+                            : 'Auto (CONT\'D): Off',
+                        () {
+                          setState(() {
+                            _autoContd = !_autoContd;
+                            _editorController.autoContdEnabled = _autoContd;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _openDocuments.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 4),
+                      itemBuilder: (context, idx) {
+                        final doc = _openDocuments[idx];
+                        final active = idx == _activeIndex;
+                        return Center(
+                          child: InkWell(
+                            onTap: () => _switchTab(idx),
+                            borderRadius: BorderRadius.circular(4),
+                            child: Container(
+                              height: 28,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: active
+                                    ? DraftLineColors.elevatedSurface
+                                    : DraftLineColors.panelSurface,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: active
+                                      ? DraftLineColors.focusedBorder
+                                      : DraftLineColors.border,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (doc.isDirty)
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      margin: const EdgeInsets.only(right: 6),
+                                      decoration: const BoxDecoration(
+                                        color: DraftLineColors.primaryText,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  Text(
+                                    doc.displayTitle,
+                                    style: TextStyle(
+                                      color: active
+                                          ? DraftLineColors.primaryText
+                                          : DraftLineColors.secondaryText,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    onTap: () => _closeTab(idx),
+                                    child: const Text(
+                                      '×',
+                                      style: TextStyle(
+                                        color: DraftLineColors.mutedText,
+                                        fontSize: 14,
+                                        height: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: Color(_revisionColor.swatchHex),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  Text(
+                    _statusFlash.isNotEmpty
+                        ? _statusFlash
+                        : 'Pg $totalPages • ~$totalPages min • ${(_zoom * 100).round()}% • ${_activeDoc.isDirty ? 'Unsaved' : 'Saved'}',
+                    style: const TextStyle(
+                      color: DraftLineColors.mutedText,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_showFindBar)
+              FindReplaceBar(
+                key: _findBarKey,
+                elements: elements,
+                initialShowReplace: _findBarShowReplace,
+                onJumpToMatch: (match) {
+                  _canvasKey.currentState?.scrollToElement(match.elementId);
+                },
+                onReplaceElements: (nextElements) {
+                  _editorController.replaceAll(nextElements);
+                },
+                onClose: () => setState(() => _showFindBar = false),
+              ),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_showSceneNavigator)
+                    SceneNavigator(
+                      elements: elements,
+                      pagination: pagination,
+                      focusedElementId: focusedId,
+                      onSelectScene: (elementId) {
+                        _canvasKey.currentState?.scrollToElement(elementId);
+                      },
+                      onReorderScene: (oldIdx, newIdx) {
+                        final reordered = SceneNavigator.reorderSceneBlock(
+                          elements,
+                          oldIdx,
+                          newIdx,
+                        );
+                        _editorController.replaceAll(reordered);
+                      },
+                    ),
+                  Expanded(
+                    child: _showBeatBoard
+                        ? BeatBoardView(
+                            elements: elements,
+                            pagination: pagination,
+                            focusedElementId: focusedId,
+                            onSelectScene: (elementId) {
+                              setState(() => _showBeatBoard = false);
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                _canvasKey.currentState
+                                    ?.scrollToElement(elementId);
+                              });
+                            },
+                          )
+                        : ScreenplayCanvas(
+                            key: _canvasKey,
+                            controller: _editorController,
+                            pagination: pagination,
+                            zoom: _zoom,
+                            nightPaperMode: _nightPaperMode,
+                            showSceneNumbers: _showSceneNumbers,
+                          ),
+                  ),
+                  if (_showInspector)
+                    RightInspector(
+                      document: _activeDoc.copyWith(elements: elements),
+                      pagination: pagination,
+                      licenseStatus: _licenseStatus,
+                      includeTitlePageInPdf: _includeTitlePageInPdf,
+                      showSceneNumbers: _showSceneNumbers,
+                      watermarkText: _watermarkText,
+                      revisionColor: _revisionColor,
+                      snapshots: _snapshots,
+                      onTitlePageChanged: _onTitlePageChanged,
+                      onRevisionColorChanged: _onRevisionColorChanged,
+                      onToggleIncludeTitlePage: (v) =>
+                          setState(() => _includeTitlePageInPdf = v),
+                      onToggleSceneNumbers: (v) =>
+                          setState(() => _showSceneNumbers = v),
+                      onWatermarkChanged: (v) => _watermarkText = v,
+                      onLockScenes: _lockScenes,
+                      onUnlockScenes: _unlockScenes,
+                      onCreateSnapshot: _createSnapshot,
+                      onRestoreSnapshot: _restoreSnapshot,
+                      onDeleteSnapshot: _deleteSnapshot,
+                      onExportBreakdownReport: _exportBreakdownReport,
+                      onExportPdf: _exportPdf,
+                      onExportFountain: _exportFountain,
+                      onExportFdx: _exportFdx,
+                      onExportTxt: _exportTxt,
+                      onOpenLicenseDialog: _openLicenseDialog,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuEntry {
+  const _MenuEntry(this.label, this.onTap);
+  final String label;
+  final VoidCallback onTap;
+}
+
+class _TopMenuButton extends StatelessWidget {
+  const _TopMenuButton({
+    required this.label,
+    required this.items,
+  });
+
+  final String label;
+  final List<_MenuEntry> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<int>(
+      tooltip: '',
+      offset: const Offset(0, 32),
+      color: DraftLineColors.elevatedSurface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(4),
+        side: const BorderSide(color: DraftLineColors.border, width: 1),
+      ),
+      onSelected: (idx) => items[idx].onTap(),
+      itemBuilder: (context) => [
+        for (int i = 0; i < items.length; i++)
+          PopupMenuItem<int>(
+            value: i,
+            height: 30,
+            child: Text(
+              items[i].label,
+              style: const TextStyle(
+                color: DraftLineColors.primaryText,
+                fontSize: 12,
+              ),
+            ),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: DraftLineColors.secondaryText,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
+  }
+}

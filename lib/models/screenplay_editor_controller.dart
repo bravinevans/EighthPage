@@ -1,0 +1,447 @@
+import 'package:flutter/foundation.dart';
+
+import '../widgets/element_autocomplete.dart';
+import 'screenplay_element.dart';
+
+class EditorStepOutcome {
+  const EditorStepOutcome({
+    required this.focusedIndex,
+    this.cursorOffset,
+    this.openAutocomplete = false,
+  });
+
+  final int focusedIndex;
+  final int? cursorOffset;
+  final bool openAutocomplete;
+}
+
+class ScreenplayEditorController extends ChangeNotifier {
+  ScreenplayEditorController({
+    required List<ScreenplayElement> elements,
+    this.autoContdEnabled = true,
+  }) : _elements = List<ScreenplayElement>.from(
+          elements.isEmpty
+              ? const [
+                  ScreenplayElement(
+                    id: 'el_0',
+                    type: ScreenplayElementType.transition,
+                    text: 'FADE IN:',
+                  ),
+                ]
+              : elements,
+        ) {
+    _focusedIndex = _elements.length - 1;
+  }
+
+  static final RegExp _sceneStartRegex = RegExp(
+    r'^(INT\.\/EXT\.|INT\/EXT\.|I\/E\.|INT\.|EXT\.|EST\.)(\s|$)',
+    caseSensitive: false,
+  );
+
+  List<ScreenplayElement> _elements;
+  final List<List<ScreenplayElement>> _undoStack = [];
+  final List<List<ScreenplayElement>> _redoStack = [];
+  int _focusedIndex = 0;
+  int _idCounter = 1000;
+  int _structureVersion = 0;
+  bool autoContdEnabled;
+
+  List<ScreenplayElement> get elements => List.unmodifiable(_elements);
+  int get focusedIndex => _focusedIndex.clamp(0, _elements.length - 1);
+  int get structureVersion => _structureVersion;
+  bool get canUndo => _undoStack.isNotEmpty;
+  bool get canRedo => _redoStack.isNotEmpty;
+
+  String _nextId() => 'el_${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}';
+
+  void _pushUndoSnapshot() {
+    _structureVersion++;
+    _undoStack.add(List<ScreenplayElement>.from(_elements));
+    if (_undoStack.length > 100) {
+      _undoStack.removeAt(0);
+    }
+    _redoStack.clear();
+  }
+
+  void setFocusedIndex(int index) {
+    if (index < 0 || index >= _elements.length || index == _focusedIndex) return;
+    _focusedIndex = index;
+    notifyListeners();
+  }
+
+  void replaceAll(List<ScreenplayElement> nextElements, {int? focusIndex}) {
+    _pushUndoSnapshot();
+    _elements = List<ScreenplayElement>.from(nextElements);
+    if (focusIndex != null) {
+      _focusedIndex = focusIndex.clamp(0, _elements.length - 1);
+    }
+    notifyListeners();
+  }
+
+  bool undo() {
+    if (_undoStack.isEmpty) return false;
+    _structureVersion++;
+    _redoStack.add(List<ScreenplayElement>.from(_elements));
+    _elements = _undoStack.removeLast();
+    _focusedIndex = _focusedIndex.clamp(0, _elements.length - 1);
+    notifyListeners();
+    return true;
+  }
+
+  bool redo() {
+    if (_redoStack.isEmpty) return false;
+    _structureVersion++;
+    _undoStack.add(List<ScreenplayElement>.from(_elements));
+    _elements = _redoStack.removeLast();
+    _focusedIndex = _focusedIndex.clamp(0, _elements.length - 1);
+    notifyListeners();
+    return true;
+  }
+
+  void toggleDualDialogue(int index) {
+    if (index < 0 || index >= _elements.length) return;
+    int charIdx = -1;
+    for (int k = index; k >= 0; k--) {
+      final t = _elements[k].type;
+      if (t == ScreenplayElementType.character) {
+        charIdx = k;
+        break;
+      }
+      if (t != ScreenplayElementType.dialogue &&
+          t != ScreenplayElementType.parenthetical) {
+        break;
+      }
+    }
+    if (charIdx < 0) return;
+    _pushUndoSnapshot();
+    final nextVal = !_elements[charIdx].isDualDialogue;
+    _elements[charIdx] = _elements[charIdx].copyWith(isDualDialogue: nextVal);
+    _structureVersion++;
+    notifyListeners();
+  }
+
+  /// Live Fountain auto-detection while typing in block [index].
+  EditorStepOutcome onTextChanged(int index, String rawText) {
+    if (index < 0 || index >= _elements.length) {
+      return EditorStepOutcome(focusedIndex: focusedIndex);
+    }
+    final current = _elements[index];
+    var nextType = current.type;
+    var nextText = rawText;
+    int? cursor;
+
+    final trimmedLeft = rawText.trimLeft();
+    final upper = trimmedLeft.toUpperCase();
+
+    if (current.type == ScreenplayElementType.action) {
+      if (_sceneStartRegex.hasMatch(trimmedLeft)) {
+        nextType = ScreenplayElementType.sceneHeading;
+        nextText = rawText.toUpperCase();
+      } else if (trimmedLeft.startsWith('.') &&
+          !trimmedLeft.startsWith('..') &&
+          trimmedLeft.length > 1) {
+        nextType = ScreenplayElementType.sceneHeading;
+        nextText = trimmedLeft.substring(1).toUpperCase();
+      } else if (trimmedLeft.startsWith('>') && !trimmedLeft.endsWith('<')) {
+        nextType = ScreenplayElementType.transition;
+        nextText = trimmedLeft.substring(1).trimLeft().toUpperCase();
+      } else if (upper == 'FADE IN:' ||
+          upper == 'FADE OUT.' ||
+          upper == 'FADE TO BLACK.' ||
+          (trimmedLeft == upper &&
+              RegExp(r'[A-Z]').hasMatch(trimmedLeft) &&
+              upper.endsWith('TO:'))) {
+        nextType = ScreenplayElementType.transition;
+        nextText = rawText.toUpperCase();
+      } else if (trimmedLeft.startsWith('@') && trimmedLeft.length > 1) {
+        nextType = ScreenplayElementType.character;
+        nextText = trimmedLeft.substring(1).toUpperCase();
+      }
+    } else if (current.type == ScreenplayElementType.character &&
+        rawText.trimRight().endsWith('^')) {
+      final cleaned =
+          rawText.replaceFirst(RegExp(r'\s*\^\s*$'), '').toUpperCase();
+      _pushUndoSnapshot();
+      _elements[index] = current.copyWith(
+        text: cleaned,
+        isDualDialogue: true,
+      );
+      _focusedIndex = index;
+      notifyListeners();
+      return EditorStepOutcome(
+        focusedIndex: index,
+        cursorOffset: cleaned.length,
+      );
+    } else if (current.type == ScreenplayElementType.sceneHeading ||
+        current.type == ScreenplayElementType.character ||
+        current.type == ScreenplayElementType.transition) {
+      nextText = rawText.toUpperCase();
+    } else if (current.type == ScreenplayElementType.dialogue &&
+        trimmedLeft == '(') {
+      nextType = ScreenplayElementType.parenthetical;
+      nextText = '()';
+      cursor = 1;
+    }
+
+    if (nextType != current.type || nextText != current.text) {
+      if (nextType != current.type) {
+        _pushUndoSnapshot();
+      }
+      _elements[index] = current.copyWith(type: nextType, text: nextText);
+      _focusedIndex = index;
+      notifyListeners();
+    }
+
+    final showAuto = nextType == ScreenplayElementType.character ||
+        nextType == ScreenplayElementType.sceneHeading;
+    return EditorStepOutcome(
+      focusedIndex: index,
+      cursorOffset: cursor,
+      openAutocomplete: showAuto && nextText.trim().isNotEmpty,
+    );
+  }
+
+  /// Direct Ctrl+1..6 element conversion.
+  EditorStepOutcome setElementType(int index, ScreenplayElementType targetType) {
+    if (index < 0 || index >= _elements.length) {
+      return EditorStepOutcome(focusedIndex: focusedIndex);
+    }
+    _pushUndoSnapshot();
+    final current = _elements[index];
+    var text = current.text;
+    int? cursor;
+
+    if (targetType == ScreenplayElementType.sceneHeading ||
+        targetType == ScreenplayElementType.character ||
+        targetType == ScreenplayElementType.transition) {
+      text = text.toUpperCase();
+    } else if (targetType == ScreenplayElementType.parenthetical) {
+      final t = text.trim();
+      if (t.isEmpty) {
+        text = '()';
+        cursor = 1;
+      } else if (!t.startsWith('(') || !t.endsWith(')')) {
+        text = '($t)';
+      }
+    }
+
+    _elements[index] = current.copyWith(type: targetType, text: text);
+    _focusedIndex = index;
+    notifyListeners();
+    return EditorStepOutcome(
+      focusedIndex: index,
+      cursorOffset: cursor,
+      openAutocomplete: targetType == ScreenplayElementType.character && text.trim().isEmpty,
+    );
+  }
+
+  /// Smart Tab state transitions matching Highland 2 / Fade In workflow.
+  EditorStepOutcome handleTab(int index, {int cursorOffset = 0}) {
+    if (index < 0 || index >= _elements.length) {
+      return EditorStepOutcome(focusedIndex: focusedIndex);
+    }
+    _pushUndoSnapshot();
+    final current = _elements[index];
+    final isEmpty = current.text.trim().isEmpty;
+
+    switch (current.type) {
+      case ScreenplayElementType.action:
+        if (isEmpty) {
+          _elements[index] = current.copyWith(type: ScreenplayElementType.character);
+          _focusedIndex = index;
+          notifyListeners();
+          return EditorStepOutcome(focusedIndex: index, openAutocomplete: true);
+        }
+        return EditorStepOutcome(focusedIndex: index);
+
+      case ScreenplayElementType.character:
+        _elements[index] = current.copyWith(
+          type: ScreenplayElementType.transition,
+          text: current.text.toUpperCase(),
+        );
+        _focusedIndex = index;
+        notifyListeners();
+        return EditorStepOutcome(focusedIndex: index);
+
+      case ScreenplayElementType.transition:
+        _elements[index] = current.copyWith(type: ScreenplayElementType.action);
+        _focusedIndex = index;
+        notifyListeners();
+        return EditorStepOutcome(focusedIndex: index);
+
+      case ScreenplayElementType.dialogue:
+        if (isEmpty || cursorOffset == 0) {
+          final inner = current.text.trim();
+          final nextText = inner.isEmpty ? '()' : '($inner)';
+          _elements[index] = current.copyWith(
+            type: ScreenplayElementType.parenthetical,
+            text: nextText,
+          );
+          _focusedIndex = index;
+          notifyListeners();
+          return EditorStepOutcome(
+            focusedIndex: index,
+            cursorOffset: inner.isEmpty ? 1 : nextText.length - 1,
+          );
+        }
+        return EditorStepOutcome(focusedIndex: index);
+
+      case ScreenplayElementType.parenthetical:
+        final inner = current.text.trim().replaceAll(RegExp(r'^\(|\)$'), '');
+        _elements[index] = current.copyWith(
+          type: ScreenplayElementType.dialogue,
+          text: inner,
+        );
+        _focusedIndex = index;
+        notifyListeners();
+        return EditorStepOutcome(focusedIndex: index, cursorOffset: inner.length);
+
+      default:
+        return EditorStepOutcome(focusedIndex: index);
+    }
+  }
+
+  /// Smart Enter state transitions + ALL-CAPS character promotion + auto-(CONT'D).
+  EditorStepOutcome handleEnter(int index) {
+    if (index < 0 || index >= _elements.length) {
+      return EditorStepOutcome(focusedIndex: focusedIndex);
+    }
+    _pushUndoSnapshot();
+    var current = _elements[index];
+    final trimmed = current.text.trim();
+
+    // Promote ALL-CAPS Action line to Character when Enter is pressed
+    if (current.type == ScreenplayElementType.action &&
+        trimmed.isNotEmpty &&
+        _looksLikeAllCapsCharacter(trimmed)) {
+      var cue = trimmed.startsWith('@') ? trimmed.substring(1).trim() : trimmed;
+      cue = _applyAutoContdIfNeeded(index, cue.toUpperCase());
+      current = current.copyWith(
+        type: ScreenplayElementType.character,
+        text: cue,
+      );
+      _elements[index] = current;
+    }
+
+    switch (current.type) {
+      case ScreenplayElementType.sceneHeading:
+      case ScreenplayElementType.transition:
+      case ScreenplayElementType.centered:
+        return _insertAfter(index, ScreenplayElementType.action);
+
+      case ScreenplayElementType.action:
+        return _insertAfter(index, ScreenplayElementType.action);
+
+      case ScreenplayElementType.character:
+        final normalizedCue = _applyAutoContdIfNeeded(
+          index,
+          current.text.trim().toUpperCase(),
+        );
+        _elements[index] = current.copyWith(text: normalizedCue);
+        return _insertAfter(index, ScreenplayElementType.dialogue);
+
+      case ScreenplayElementType.parenthetical:
+        final raw = current.text.trim();
+        if (!raw.startsWith('(') || !raw.endsWith(')')) {
+          final cleaned = raw.replaceAll(RegExp(r'^\(|\)$'), '');
+          _elements[index] = current.copyWith(text: '($cleaned)');
+        }
+        return _insertAfter(index, ScreenplayElementType.dialogue);
+
+      case ScreenplayElementType.dialogue:
+        if (trimmed.isEmpty) {
+          _elements[index] = current.copyWith(type: ScreenplayElementType.action);
+          _focusedIndex = index;
+          notifyListeners();
+          return EditorStepOutcome(focusedIndex: index);
+        }
+        return _insertAfter(index, ScreenplayElementType.action);
+
+      default:
+        return _insertAfter(index, ScreenplayElementType.action);
+    }
+  }
+
+  EditorStepOutcome deleteEmptyElement(int index) {
+    if (index < 0 || index >= _elements.length) {
+      return EditorStepOutcome(focusedIndex: focusedIndex);
+    }
+    final current = _elements[index];
+    if (current.text.isNotEmpty) {
+      return EditorStepOutcome(focusedIndex: index);
+    }
+    // If empty line is Dialogue/Parenthetical/Character, step back to Action first
+    if (current.type != ScreenplayElementType.action &&
+        current.type != ScreenplayElementType.sceneHeading) {
+      _pushUndoSnapshot();
+      _elements[index] = current.copyWith(type: ScreenplayElementType.action);
+      _focusedIndex = index;
+      notifyListeners();
+      return EditorStepOutcome(focusedIndex: index, cursorOffset: 0);
+    }
+    if (index == 0) {
+      return EditorStepOutcome(focusedIndex: 0);
+    }
+    _pushUndoSnapshot();
+    _elements.removeAt(index);
+    final nextFocus = (index - 1).clamp(0, _elements.length - 1);
+    _focusedIndex = nextFocus;
+    notifyListeners();
+    return EditorStepOutcome(
+      focusedIndex: nextFocus,
+      cursorOffset: _elements[nextFocus].text.length,
+    );
+  }
+
+  EditorStepOutcome _insertAfter(int index, ScreenplayElementType nextType) {
+    final newEl = ScreenplayElement(
+      id: _nextId(),
+      type: nextType,
+      text: '',
+    );
+    final insertIdx = index + 1;
+    _elements.insert(insertIdx, newEl);
+    _focusedIndex = insertIdx;
+    notifyListeners();
+    return EditorStepOutcome(focusedIndex: insertIdx, cursorOffset: 0);
+  }
+
+  bool _looksLikeAllCapsCharacter(String line) {
+    if (line.startsWith('@') && line.length > 1) return true;
+    if (line.startsWith('.') || line.startsWith('>') || line.startsWith('!')) {
+      return false;
+    }
+    if (line.endsWith('TO:') || line == 'FADE IN:' || line == 'FADE OUT.') {
+      return false;
+    }
+    final hasUpper = RegExp(r'[A-Z]').hasMatch(line);
+    final hasLower = RegExp(r'[a-z]').hasMatch(line);
+    final wordCount = line.split(RegExp(r'\s+')).length;
+    return hasUpper && !hasLower && wordCount <= 3 && line.length <= 28;
+  }
+
+  String _applyAutoContdIfNeeded(int index, String cue) {
+    if (!autoContdEnabled || cue.isEmpty || cue.contains('CONT')) return cue;
+    final base = ScreenplayAutocompleteExtractor.normalizeCharacterName(cue);
+    if (base.isEmpty) return cue;
+
+    int seenActionCount = 0;
+    for (int i = index - 1; i >= 0; i--) {
+      final el = _elements[i];
+      if (el.type == ScreenplayElementType.sceneHeading) return cue;
+      if (el.type == ScreenplayElementType.action) {
+        seenActionCount++;
+        if (seenActionCount > 2) return cue;
+      }
+      if (el.type == ScreenplayElementType.character) {
+        final prevBase =
+            ScreenplayAutocompleteExtractor.normalizeCharacterName(el.text);
+        if (prevBase == base && seenActionCount > 0) {
+          return '$cue (CONT\'D)';
+        }
+        return cue;
+      }
+    }
+    return cue;
+  }
+}

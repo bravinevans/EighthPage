@@ -1,0 +1,156 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../models/screenplay_document.dart';
+import '../models/screenplay_element.dart';
+import '../pagination/wga_paginator.dart';
+import '../parser/fountain_parser.dart';
+import '../parser/fountain_serializer.dart';
+
+typedef JsonMap = Map<String, dynamic>;
+
+class DraftSnapshot {
+  const DraftSnapshot({
+    required this.id,
+    required this.label,
+    required this.createdAt,
+    required this.pageCount,
+    required this.sceneCount,
+    required this.fountainContent,
+  });
+
+  final String id;
+  final String label;
+  final DateTime createdAt;
+  final int pageCount;
+  final int sceneCount;
+  final String fountainContent;
+}
+
+class SnapshotService {
+  SnapshotService({this.overrideDirectory});
+
+  final Directory? overrideDirectory;
+
+  String _scriptBucketKey(ScreenplayDocument doc) {
+    final rawKey = (doc.filePath != null && doc.filePath!.trim().isNotEmpty)
+        ? doc.filePath!.trim()
+        : doc.id;
+    return rawKey.replaceAll(RegExp(r'[^A-Za-z0-9_\-]'), '_');
+  }
+
+  Future<Directory> _bucketDir(ScreenplayDocument doc) async {
+    final override = overrideDirectory;
+    final Directory baseDir;
+    if (override != null) {
+      baseDir = override;
+    } else {
+      final support = await getApplicationSupportDirectory();
+      baseDir = Directory(p.join(support.path, 'snapshots'));
+    }
+    final bucket = Directory(p.join(baseDir.path, _scriptBucketKey(doc)));
+    if (!await bucket.exists()) {
+      await bucket.create(recursive: true);
+    }
+    return bucket;
+  }
+
+  Future<DraftSnapshot> createSnapshot(
+    ScreenplayDocument doc, {
+    String? label,
+  }) async {
+    final dir = await _bucketDir(doc);
+    final now = DateTime.now();
+    final snapId = 'snap_${now.toUtc().microsecondsSinceEpoch}';
+    final pageCount = WgaPaginator.paginate(doc.elements).totalPages;
+    final sceneCount = doc.elements
+        .where((e) => e.type == ScreenplayElementType.sceneHeading)
+        .length;
+    final cleanLabel = (label != null && label.trim().isNotEmpty)
+        ? label.trim()
+        : 'Draft Checkpoint';
+
+    final content = FountainSerializer.serialize(doc);
+    final payload = <String, dynamic>{
+      'id': snapId,
+      'label': cleanLabel,
+      'createdAtMs': now.toUtc().millisecondsSinceEpoch,
+      'pageCount': pageCount,
+      'sceneCount': sceneCount,
+      'fountainContent': content,
+    };
+
+    final targetPath = p.join(dir.path, '$snapId.json');
+    final tmpFile = File('$targetPath.tmp');
+    await tmpFile.writeAsString(jsonEncode(payload), flush: true);
+    await tmpFile.rename(targetPath);
+
+    return DraftSnapshot(
+      id: snapId,
+      label: cleanLabel,
+      createdAt: now,
+      pageCount: pageCount,
+      sceneCount: sceneCount,
+      fountainContent: content,
+    );
+  }
+
+  Future<List<DraftSnapshot>> listSnapshots(ScreenplayDocument doc) async {
+    final dir = await _bucketDir(doc);
+    if (!await dir.exists()) return const [];
+
+    final snapshots = <DraftSnapshot>[];
+    await for (final entity in dir.list()) {
+      if (entity is! File || !entity.path.endsWith('.json')) continue;
+      try {
+        final decoded = jsonDecode(await entity.readAsString());
+        if (decoded is! JsonMap) continue;
+        final id = decoded['id'] as String? ?? '';
+        final content = decoded['fountainContent'] as String? ?? '';
+        if (id.isEmpty || content.isEmpty) continue;
+        final createdMs = (decoded['createdAtMs'] as num?)?.toInt() ?? 0;
+
+        snapshots.add(
+          DraftSnapshot(
+            id: id,
+            label: decoded['label'] as String? ?? 'Draft Checkpoint',
+            createdAt: DateTime.fromMillisecondsSinceEpoch(createdMs, isUtc: true)
+                .toLocal(),
+            pageCount: (decoded['pageCount'] as num?)?.toInt() ?? 1,
+            sceneCount: (decoded['sceneCount'] as num?)?.toInt() ?? 0,
+            fountainContent: content,
+          ),
+        );
+      } catch (_) {
+        // Skip malformed snapshot entries
+      }
+    }
+
+    snapshots.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return snapshots;
+  }
+
+  ScreenplayDocument restoreSnapshot(
+    DraftSnapshot snapshot,
+    ScreenplayDocument currentDoc,
+  ) {
+    final parsed = FountainParser.parseDocument(
+      id: currentDoc.id,
+      rawText: snapshot.fountainContent,
+      filePath: currentDoc.filePath,
+      lastModified: DateTime.now(),
+    );
+    return parsed.copyWith(isDirty: true);
+  }
+
+  Future<void> deleteSnapshot(ScreenplayDocument doc, String snapshotId) async {
+    final dir = await _bucketDir(doc);
+    final file = File(p.join(dir.path, '$snapshotId.json'));
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
+}

@@ -1,0 +1,1041 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../licensing/license_service.dart';
+import '../models/screenplay_document.dart';
+import '../models/screenplay_element.dart';
+import '../models/title_page_metadata.dart';
+import '../pagination/wga_paginator.dart';
+import '../services/production_tools_service.dart';
+import '../services/snapshot_service.dart';
+import '../theme/app_theme.dart';
+
+class RightInspector extends StatefulWidget {
+  const RightInspector({
+    super.key,
+    required this.document,
+    required this.pagination,
+    required this.licenseStatus,
+    required this.includeTitlePageInPdf,
+    required this.showSceneNumbers,
+    required this.watermarkText,
+    required this.revisionColor,
+    required this.snapshots,
+    required this.onTitlePageChanged,
+    required this.onRevisionColorChanged,
+    required this.onToggleIncludeTitlePage,
+    required this.onToggleSceneNumbers,
+    required this.onWatermarkChanged,
+    required this.onLockScenes,
+    required this.onUnlockScenes,
+    required this.onCreateSnapshot,
+    required this.onRestoreSnapshot,
+    required this.onDeleteSnapshot,
+    required this.onExportBreakdownReport,
+    required this.onExportPdf,
+    required this.onExportFountain,
+    required this.onExportFdx,
+    required this.onExportTxt,
+    required this.onOpenLicenseDialog,
+  });
+
+  final ScreenplayDocument document;
+  final PaginationResult pagination;
+  final LicenseStatus licenseStatus;
+  final bool includeTitlePageInPdf;
+  final bool showSceneNumbers;
+  final String watermarkText;
+  final WgaRevisionColor revisionColor;
+  final List<DraftSnapshot> snapshots;
+  final ValueChanged<TitlePageMetadata> onTitlePageChanged;
+  final ValueChanged<WgaRevisionColor> onRevisionColorChanged;
+  final ValueChanged<bool> onToggleIncludeTitlePage;
+  final ValueChanged<bool> onToggleSceneNumbers;
+  final ValueChanged<String> onWatermarkChanged;
+  final VoidCallback onLockScenes;
+  final VoidCallback onUnlockScenes;
+  final ValueChanged<String> onCreateSnapshot;
+  final ValueChanged<DraftSnapshot> onRestoreSnapshot;
+  final ValueChanged<DraftSnapshot> onDeleteSnapshot;
+  final VoidCallback onExportBreakdownReport;
+  final VoidCallback onExportPdf;
+  final VoidCallback onExportFountain;
+  final VoidCallback onExportFdx;
+  final VoidCallback onExportTxt;
+  final VoidCallback onOpenLicenseDialog;
+
+  @override
+  State<RightInspector> createState() => _RightInspectorState();
+}
+
+class _RightInspectorState extends State<RightInspector> {
+  int _tabIndex = 0;
+
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _creditCtrl;
+  late final TextEditingController _authorCtrl;
+  late final TextEditingController _sourceCtrl;
+  late final TextEditingController _dateCtrl;
+  late final TextEditingController _contactCtrl;
+  late final TextEditingController _copyrightCtrl;
+  late final TextEditingController _watermarkCtrl;
+  final TextEditingController _snapshotLabelCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final tp = widget.document.titlePage;
+    _titleCtrl = TextEditingController(text: tp.title);
+    _creditCtrl = TextEditingController(text: tp.credit);
+    _authorCtrl = TextEditingController(text: tp.author);
+    _sourceCtrl = TextEditingController(text: tp.source);
+    _dateCtrl = TextEditingController(text: tp.draftDate);
+    _contactCtrl = TextEditingController(text: tp.contact);
+    _copyrightCtrl = TextEditingController(text: tp.copyright);
+    _watermarkCtrl = TextEditingController(text: widget.watermarkText);
+  }
+
+  @override
+  void didUpdateWidget(covariant RightInspector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.document.id != widget.document.id) {
+      final tp = widget.document.titlePage;
+      _titleCtrl.text = tp.title;
+      _creditCtrl.text = tp.credit;
+      _authorCtrl.text = tp.author;
+      _sourceCtrl.text = tp.source;
+      _dateCtrl.text = tp.draftDate;
+      _contactCtrl.text = tp.contact;
+      _copyrightCtrl.text = tp.copyright;
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _creditCtrl.dispose();
+    _authorCtrl.dispose();
+    _sourceCtrl.dispose();
+    _dateCtrl.dispose();
+    _contactCtrl.dispose();
+    _copyrightCtrl.dispose();
+    _watermarkCtrl.dispose();
+    _snapshotLabelCtrl.dispose();
+    super.dispose();
+  }
+
+  void _emitTitlePage() {
+    widget.onTitlePageChanged(
+      TitlePageMetadata(
+        title: _titleCtrl.text,
+        credit: _creditCtrl.text,
+        author: _authorCtrl.text,
+        source: _sourceCtrl.text,
+        draftDate: _dateCtrl.text,
+        contact: _contactCtrl.text,
+        copyright: _copyrightCtrl.text,
+        notes: widget.document.titlePage.notes,
+      ),
+    );
+  }
+
+  int _wordCount() {
+    int words = 0;
+    for (final el in widget.document.elements) {
+      final trimmed = el.text.trim();
+      if (trimmed.isEmpty) continue;
+      words += trimmed.split(RegExp(r'\s+')).length;
+    }
+    return words;
+  }
+
+  int _sceneCount() {
+    return widget.document.elements
+        .where((e) => e.type == ScreenplayElementType.sceneHeading)
+        .length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canUsePro =
+        widget.licenseStatus.isPro || !widget.licenseStatus.isExpired;
+
+    return Container(
+      width: 288,
+      decoration: const BoxDecoration(
+        color: DraftLineColors.panelSurface,
+        border: Border(
+          left: BorderSide(color: DraftLineColors.border, width: 1),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 36,
+            decoration: const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: DraftLineColors.border, width: 1),
+              ),
+            ),
+            child: Row(
+              children: [
+                _InspectorTab(
+                  label: 'Title Page',
+                  active: _tabIndex == 0,
+                  onTap: () => setState(() => _tabIndex = 0),
+                ),
+                _InspectorTab(
+                  label: 'Production',
+                  active: _tabIndex == 1,
+                  onTap: () => setState(() => _tabIndex = 1),
+                ),
+                _InspectorTab(
+                  label: 'Export',
+                  active: _tabIndex == 2,
+                  onTap: () => setState(() => _tabIndex = 2),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(14),
+              child: switch (_tabIndex) {
+                0 => _buildTitlePageTab(),
+                1 => _buildProductionTab(canUsePro),
+                _ => _buildExportTab(canUsePro),
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTitlePageTab() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'WGA REVISION DRAFT COLOR',
+          style: TextStyle(
+            color: DraftLineColors.secondaryText,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final color in WgaRevisionColor.values)
+              InkWell(
+                onTap: () => widget.onRevisionColorChanged(color),
+                borderRadius: BorderRadius.circular(4),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: widget.revisionColor == color
+                        ? DraftLineColors.elevatedSurface
+                        : DraftLineColors.panelSurface,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: widget.revisionColor == color
+                          ? DraftLineColors.focusedBorder
+                          : DraftLineColors.border,
+                      width: 1,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: Color(color.swatchHex),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        color.name.toUpperCase(),
+                        style: TextStyle(
+                          color: widget.revisionColor == color
+                              ? DraftLineColors.primaryText
+                              : DraftLineColors.secondaryText,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'WGA TITLE PAGE METADATA',
+          style: TextStyle(
+            color: DraftLineColors.secondaryText,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _MetaField(
+          label: 'Title',
+          controller: _titleCtrl,
+          onChanged: (_) => _emitTitlePage(),
+        ),
+        _MetaField(
+          label: 'Credit',
+          controller: _creditCtrl,
+          onChanged: (_) => _emitTitlePage(),
+        ),
+        _MetaField(
+          label: 'Author',
+          controller: _authorCtrl,
+          onChanged: (_) => _emitTitlePage(),
+        ),
+        _MetaField(
+          label: 'Source',
+          controller: _sourceCtrl,
+          onChanged: (_) => _emitTitlePage(),
+        ),
+        _MetaField(
+          label: 'Draft Date',
+          controller: _dateCtrl,
+          onChanged: (_) => _emitTitlePage(),
+        ),
+        _MetaField(
+          label: 'Contact / WGA Reg',
+          controller: _contactCtrl,
+          maxLines: 3,
+          onChanged: (_) => _emitTitlePage(),
+        ),
+        _MetaField(
+          label: 'Copyright',
+          controller: _copyrightCtrl,
+          onChanged: (_) => _emitTitlePage(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProductionTab(bool canUsePro) {
+    final locked =
+        ProductionToolsService.areScenesLocked(widget.document.elements);
+    final breakdown = ProductionToolsService.generateBreakdown(
+      widget.document.elements,
+      widget.pagination,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'SHOOTING SCRIPT LOCKING',
+              style: TextStyle(
+                color: DraftLineColors.secondaryText,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              locked ? 'LOCKED' : 'UNLOCKED',
+              style: TextStyle(
+                color: locked
+                    ? DraftLineColors.primaryText
+                    : DraftLineColors.mutedText,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Freezes existing scene numbers so inserted scenes receive 4A/4B suffixes without shifting call sheets.',
+          style: TextStyle(
+            color: DraftLineColors.mutedText,
+            fontSize: 11,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _ActionButton(
+                label: locked
+                    ? 'Number New Scenes (A/B)'
+                    : 'Lock Scene Numbers',
+                onTap: canUsePro
+                    ? widget.onLockScenes
+                    : widget.onOpenLicenseDialog,
+              ),
+            ),
+            if (locked) ...[
+              const SizedBox(width: 6),
+              _ActionButton(
+                label: 'Unlock',
+                onTap: canUsePro
+                    ? widget.onUnlockScenes
+                    : widget.onOpenLicenseDialog,
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          'DRAFT SNAPSHOTS',
+          style: TextStyle(
+            color: DraftLineColors.secondaryText,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 30,
+                child: TextField(
+                  controller: _snapshotLabelCtrl,
+                  style: const TextStyle(
+                    color: DraftLineColors.primaryText,
+                    fontSize: 11.5,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Checkpoint label...',
+                    hintStyle: const TextStyle(
+                      color: DraftLineColors.mutedText,
+                      fontSize: 11,
+                    ),
+                    isDense: true,
+                    filled: true,
+                    fillColor: DraftLineColors.elevatedSurface,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(4),
+                      borderSide: const BorderSide(
+                        color: DraftLineColors.border,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(4),
+                      borderSide: const BorderSide(
+                        color: DraftLineColors.border,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            _ActionButton(
+              label: 'Save',
+              onTap: () {
+                if (!canUsePro) {
+                  widget.onOpenLicenseDialog();
+                  return;
+                }
+                widget.onCreateSnapshot(_snapshotLabelCtrl.text);
+                _snapshotLabelCtrl.clear();
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (widget.snapshots.isEmpty)
+          const Text(
+            'No checkpoints saved yet.',
+            style: TextStyle(
+              color: DraftLineColors.mutedText,
+              fontSize: 11,
+            ),
+          )
+        else
+          for (final snap in widget.snapshots.take(5))
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              decoration: BoxDecoration(
+                color: DraftLineColors.elevatedSurface,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: DraftLineColors.border, width: 1),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          snap.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: DraftLineColors.primaryText,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${snap.pageCount} pg • ${snap.sceneCount} sc • ${snap.createdAt.toString().substring(0, 16)}',
+                          style: const TextStyle(
+                            color: DraftLineColors.mutedText,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => widget.onRestoreSnapshot(snap),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      child: Text(
+                        'Restore',
+                        style: TextStyle(
+                          color: DraftLineColors.primaryText,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => widget.onDeleteSnapshot(snap),
+                    child: const Padding(
+                      padding: EdgeInsets.only(left: 4),
+                      child: Text(
+                        '×',
+                        style: TextStyle(
+                          color: DraftLineColors.mutedText,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            const Text(
+              'CAST & LOCATIONS',
+              style: TextStyle(
+                color: DraftLineColors.secondaryText,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '${breakdown.characters.length} cast • ${breakdown.locations.length} loc',
+              style: const TextStyle(
+                color: DraftLineColors.mutedText,
+                fontSize: 10,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: DraftLineColors.elevatedSurface,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: DraftLineColors.border, width: 1),
+          ),
+          child: breakdown.characters.isEmpty
+              ? const Text(
+                  'No speaking characters detected.',
+                  style: TextStyle(
+                    color: DraftLineColors.mutedText,
+                    fontSize: 11,
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final c in breakdown.characters.take(6))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                c.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: DraftLineColors.primaryText,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${c.cueCount} lines • ${c.wordCount}w',
+                              style: const TextStyle(
+                                color: DraftLineColors.mutedText,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 8),
+        _ActionButton(
+          label: 'Export Breakdown Report (.txt)',
+          onTap: widget.onExportBreakdownReport,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildExportTab(bool canUsePro) {
+    final pages = widget.pagination.totalPages;
+    final eighth = widget.pagination.eighthPagesLabel;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'SCRIPT METRICS',
+          style: TextStyle(
+            color: DraftLineColors.secondaryText,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: DraftLineColors.elevatedSurface,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: DraftLineColors.border, width: 1),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _StatChip(label: 'PAGES', value: '$eighth pg'),
+              _StatChip(label: 'SCENES', value: '${_sceneCount()}'),
+              _StatChip(label: 'WORDS', value: '${_wordCount()}'),
+              _StatChip(label: 'RUNTIME', value: '~$pages m'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'PDF OPTIONS',
+          style: TextStyle(
+            color: DraftLineColors.secondaryText,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 8),
+        _ToggleRow(
+          label: 'Include WGA Title Page',
+          value: widget.includeTitlePageInPdf,
+          onChanged: widget.onToggleIncludeTitlePage,
+        ),
+        const SizedBox(height: 6),
+        _ToggleRow(
+          label: 'Print Scene Numbers',
+          value: widget.showSceneNumbers,
+          onChanged: widget.onToggleSceneNumbers,
+        ),
+        const SizedBox(height: 10),
+        _MetaField(
+          label: canUsePro ? 'PDF Watermark (Optional)' : 'PDF Watermark (Pro)',
+          controller: _watermarkCtrl,
+          enabled: canUsePro,
+          onChanged: widget.onWatermarkChanged,
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'EXPORT DELIVERABLES',
+          style: TextStyle(
+            color: DraftLineColors.secondaryText,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 8),
+        _ExportActionTile(
+          title: 'Hollywood PDF (.pdf)',
+          subtitle: 'US Letter • 12pt Courier Prime',
+          badge: 'PDF',
+          onTap: widget.onExportPdf,
+        ),
+        const SizedBox(height: 8),
+        _ExportActionTile(
+          title: 'Fountain Markup (.fountain)',
+          subtitle: 'Canonical UTF-8 open screenplay',
+          badge: 'FOUNTAIN',
+          onTap: widget.onExportFountain,
+        ),
+        const SizedBox(height: 8),
+        _ExportActionTile(
+          title: 'Final Draft XML (.fdx)',
+          subtitle: canUsePro
+              ? 'Industry production exchange'
+              : 'Requires Pro license key',
+          badge: canUsePro ? 'FDX' : 'PRO',
+          locked: !canUsePro,
+          onTap: canUsePro ? widget.onExportFdx : widget.onOpenLicenseDialog,
+        ),
+        const SizedBox(height: 8),
+        _ExportActionTile(
+          title: 'Plain Text (.txt)',
+          subtitle: 'Clean reading script dump',
+          badge: 'TXT',
+          onTap: widget.onExportTxt,
+        ),
+      ],
+    );
+  }
+}
+
+class _InspectorTab extends StatelessWidget {
+  const _InspectorTab({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active
+                ? DraftLineColors.elevatedSurface
+                : DraftLineColors.panelSurface,
+            border: Border(
+              bottom: BorderSide(
+                color: active
+                    ? DraftLineColors.primaryText
+                    : Colors.transparent,
+                width: 1.5,
+              ),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: active
+                  ? DraftLineColors.primaryText
+                  : DraftLineColors.secondaryText,
+              fontSize: 11,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: DraftLineColors.elevatedSurface,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: DraftLineColors.border, width: 1),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: DraftLineColors.primaryText,
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MetaField extends StatelessWidget {
+  const _MetaField({
+    required this.label,
+    required this.controller,
+    required this.onChanged,
+    this.maxLines = 1,
+    this.enabled = true,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final int maxLines;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: DraftLineColors.secondaryText,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextField(
+            controller: controller,
+            enabled: enabled,
+            maxLines: maxLines,
+            onChanged: onChanged,
+            style: const TextStyle(
+              color: DraftLineColors.primaryText,
+              fontSize: 12,
+            ),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: DraftLineColors.elevatedSurface,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 7,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(4),
+                borderSide: const BorderSide(color: DraftLineColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(4),
+                borderSide: const BorderSide(color: DraftLineColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(4),
+                borderSide: const BorderSide(
+                  color: DraftLineColors.focusedBorder,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatChip extends StatelessWidget {
+  const _StatChip({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: DraftLineColors.mutedText,
+            fontSize: 9.5,
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            color: DraftLineColors.primaryText,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ToggleRow extends StatelessWidget {
+  const _ToggleRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      borderRadius: BorderRadius.circular(4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: DraftLineColors.elevatedSurface,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: DraftLineColors.border, width: 1),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: DraftLineColors.primaryText,
+                  fontSize: 11.5,
+                ),
+              ),
+            ),
+            Text(
+              value ? 'ON' : 'OFF',
+              style: TextStyle(
+                color: value
+                    ? DraftLineColors.primaryText
+                    : DraftLineColors.mutedText,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExportActionTile extends StatelessWidget {
+  const _ExportActionTile({
+    required this.title,
+    required this.subtitle,
+    required this.badge,
+    required this.onTap,
+    this.locked = false,
+  });
+
+  final String title;
+  final String subtitle;
+  final String badge;
+  final VoidCallback onTap;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: DraftLineColors.elevatedSurface,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: DraftLineColors.border, width: 1),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: locked
+                          ? DraftLineColors.secondaryText
+                          : DraftLineColors.primaryText,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: DraftLineColors.mutedText,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                color: DraftLineColors.panelSurface,
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: DraftLineColors.border, width: 1),
+              ),
+              child: Text(
+                badge,
+                style: const TextStyle(
+                  color: DraftLineColors.secondaryText,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

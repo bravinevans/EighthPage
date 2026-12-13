@@ -1,0 +1,1040 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import '../codecs/fdx_codec.dart';
+import '../codecs/smart_text_importer.dart';
+import '../licensing/license_service.dart';
+import '../models/recent_project.dart';
+import '../models/screenplay_document.dart';
+import '../pagination/wga_paginator.dart';
+import '../parser/fountain_parser.dart';
+import '../services/autosave_service.dart';
+import '../storage/recent_projects_store.dart';
+import '../theme/app_theme.dart';
+import '../widgets/draftline_logo.dart';
+
+class HubScreen extends StatefulWidget {
+  const HubScreen({
+    super.key,
+    required this.recentProjectsStore,
+    required this.licenseService,
+    required this.autosaveService,
+    required this.onOpenDocument,
+  });
+
+  final RecentProjectsStore recentProjectsStore;
+  final LicenseService licenseService;
+  final AutosaveService autosaveService;
+  final ValueChanged<ScreenplayDocument> onOpenDocument;
+
+  @override
+  State<HubScreen> createState() => _HubScreenState();
+}
+
+class _HubScreenState extends State<HubScreen> {
+  List<RecentProject> _recentProjects = const [];
+  LicenseStatus _licenseStatus = const LicenseStatus(
+    isPro: false,
+    daysRemaining: 30,
+    isExpired: false,
+  );
+  String _defaultFolderPath = '';
+  String _searchQuery = '';
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    final dir = await widget.recentProjectsStore.defaultProjectsDirectory();
+    final recents = await widget.recentProjectsStore.load();
+    final license = await widget.licenseService.evaluate();
+    if (!mounted) return;
+    setState(() {
+      _defaultFolderPath = dir.path;
+      _recentProjects = recents;
+      _licenseStatus = license;
+      _loading = false;
+    });
+    await _checkCrashRecovery();
+  }
+
+  Future<void> _checkCrashRecovery() async {
+    final snapshots = await widget.autosaveService.listRecoverableSnapshots();
+    if (snapshots.isEmpty || !mounted) return;
+    final latest = snapshots.first;
+
+    final restore = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: DraftLineColors.panelSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(4),
+          side: const BorderSide(color: DraftLineColors.border, width: 1),
+        ),
+        title: const Text(
+          'Recover Unsaved Draft?',
+          style: TextStyle(
+            color: DraftLineColors.primaryText,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: SizedBox(
+          width: 380,
+          child: Text(
+            'Found an unsaved recovery snapshot for "${latest.displayTitle}" from ${latest.savedAt.toLocal().toString().substring(0, 16)}.',
+            style: const TextStyle(
+              color: DraftLineColors.secondaryText,
+              fontSize: 12.5,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Discard'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Restore Draft'),
+          ),
+        ],
+      ),
+    );
+
+    if (restore == true) {
+      final restored = widget.autosaveService.restoreDocument(latest);
+      if (mounted) widget.onOpenDocument(restored);
+    } else if (restore == false) {
+      await widget.autosaveService.clearSnapshot(latest.docId);
+    }
+  }
+
+  String _slugify(String title) {
+    final cleaned = title
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return cleaned.isEmpty ? 'untitled_screenplay' : cleaned;
+  }
+
+  Future<void> _promptNewScreenplay() async {
+    final titleController = TextEditingController();
+    final result = await showDialog<_NewScriptDialogResult>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text(
+            'New Screenplay',
+            style: TextStyle(
+              color: DraftLineColors.primaryText,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Working Title (optional)',
+                  style: TextStyle(
+                    color: DraftLineColors.secondaryText,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: titleController,
+                  autofocus: true,
+                  style: const TextStyle(
+                    color: DraftLineColors.primaryText,
+                    fontSize: 13,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'Untitled Screenplay',
+                  ),
+                  onSubmitted: (_) => Navigator.of(ctx).pop(
+                    _NewScriptDialogResult(
+                      title: titleController.text.trim(),
+                      chooseCustomPath: false,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Default directory: ${_abbreviatePath(_defaultFolderPath)}',
+                  style: const TextStyle(
+                    color: DraftLineColors.mutedText,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: DraftLineColors.secondaryText),
+              ),
+            ),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: DraftLineColors.border),
+                foregroundColor: DraftLineColors.primaryText,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              onPressed: () => Navigator.of(ctx).pop(
+                _NewScriptDialogResult(
+                  title: titleController.text.trim(),
+                  chooseCustomPath: true,
+                ),
+              ),
+              child: const Text('Choose Location...'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: DraftLineColors.primaryText,
+                foregroundColor: DraftLineColors.deskVoid,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              onPressed: () => Navigator.of(ctx).pop(
+                _NewScriptDialogResult(
+                  title: titleController.text.trim(),
+                  chooseCustomPath: false,
+                ),
+              ),
+              child: const Text('Create Script'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result == null) return;
+
+    final slug = _slugify(result.title);
+    String? targetPath;
+
+    if (result.chooseCustomPath) {
+      final savedUri = await FilePicker.saveFile(
+        dialogTitle: 'Create New Screenplay',
+        fileName: '$slug.fountain',
+        initialDirectory: _defaultFolderPath,
+        bytes: Uint8List.fromList(utf8.encode('FADE IN:\n\n')),
+      );
+      if (savedUri == null) return;
+      targetPath = savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+      if (!targetPath.toLowerCase().endsWith('.fountain')) {
+        targetPath = '$targetPath.fountain';
+      }
+    } else {
+      final dir = await widget.recentProjectsStore.defaultProjectsDirectory();
+      var candidate = p.join(dir.path, '$slug.fountain');
+      int counter = 2;
+      while (await File(candidate).exists()) {
+        candidate = p.join(dir.path, '${slug}_$counter.fountain');
+        counter++;
+      }
+      targetPath = candidate;
+    }
+
+    final doc = ScreenplayDocument.blank(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      filePath: targetPath,
+      title: result.title,
+    );
+
+    final frontmatter = doc.titlePage.toFountainFrontmatter();
+    final file = File(targetPath);
+    await file.writeAsString('${frontmatter}FADE IN:\n\n', flush: true);
+
+    final updatedRecents = await widget.recentProjectsStore.upsert(
+      RecentProject(
+        filePath: targetPath,
+        title: doc.displayTitle,
+        lastOpenedAt: DateTime.now(),
+        pageCount: 1,
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _recentProjects = updatedRecents);
+    widget.onOpenDocument(doc);
+  }
+
+  Future<void> _openExistingFile() async {
+    final picked = await FilePicker.pickFiles(
+      dialogTitle: 'Open Screenplay (.fountain, .fdx, .txt)',
+      initialDirectory: _defaultFolderPath,
+      type: FileType.custom,
+      allowedExtensions: const ['fountain', 'fdx', 'txt'],
+    );
+    if (picked.isEmpty) return;
+    final path = picked.single.path;
+    if (path == null || path.isEmpty) return;
+    await _openFileAtPath(path);
+  }
+
+  Future<void> _openFileAtPath(String path) async {
+    final file = File(path);
+    if (!await file.exists()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: DraftLineColors.elevatedSurface,
+          content: Text(
+            'File not found: $path',
+            style: const TextStyle(color: DraftLineColors.primaryText),
+          ),
+        ),
+      );
+      return;
+    }
+
+    final content = await file.readAsString();
+    final ext = p.extension(path).toLowerCase();
+    final docId = DateTime.now().microsecondsSinceEpoch.toString();
+    final modified = await file.lastModified();
+
+    final ScreenplayDocument parsed;
+    if (ext == '.fdx') {
+      final canUsePro = _licenseStatus.isPro || !_licenseStatus.isExpired;
+      if (!canUsePro) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: DraftLineColors.elevatedSurface,
+            content: Text(
+              'Final Draft (.fdx) import requires a DraftLine Pro license.',
+              style: TextStyle(color: DraftLineColors.primaryText),
+            ),
+          ),
+        );
+        return;
+      }
+      parsed = FdxCodec.decode(
+        id: docId,
+        rawXml: content,
+        filePath: path,
+        lastModified: modified,
+      );
+    } else if (ext == '.txt') {
+      parsed = SmartTextImporter.importPlainText(
+        id: docId,
+        rawText: content,
+        filePath: path,
+        fallbackTitle: p.basenameWithoutExtension(path),
+        lastModified: modified,
+      );
+    } else {
+      parsed = FountainParser.parseDocument(
+        id: docId,
+        rawText: content,
+        filePath: path,
+        lastModified: modified,
+      );
+    }
+    final doc = parsed.elements.isEmpty
+        ? ScreenplayDocument.blank(
+            id: parsed.id,
+            filePath: path,
+            title: parsed.titlePage.title,
+          ).copyWith(titlePage: parsed.titlePage)
+        : parsed;
+
+    final estimatedPages = WgaPaginator.paginate(doc.elements).totalPages;
+    final updatedRecents = await widget.recentProjectsStore.upsert(
+      RecentProject(
+        filePath: path,
+        title: doc.displayTitle,
+        lastOpenedAt: DateTime.now(),
+        pageCount: estimatedPages,
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _recentProjects = updatedRecents);
+    widget.onOpenDocument(doc);
+  }
+
+  Future<void> _revealInFileManager(String filePath) async {
+    final parentDir = p.dirname(filePath);
+    if (Platform.isLinux) {
+      await Process.start('xdg-open', [parentDir]);
+    } else if (Platform.isMacOS) {
+      await Process.start('open', ['-R', filePath]);
+    } else if (Platform.isWindows) {
+      await Process.start('explorer', ['/select,$filePath']);
+    }
+  }
+
+  Future<void> _removeRecent(String filePath) async {
+    final updated = await widget.recentProjectsStore.remove(filePath);
+    if (!mounted) return;
+    setState(() => _recentProjects = updated);
+  }
+
+  Future<void> _showLicenseDialog() async {
+    final keyController = TextEditingController();
+    String? feedbackError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return AlertDialog(
+              title: const Text(
+                'DraftLine Desktop License',
+                style: TextStyle(
+                  color: DraftLineColors.primaryText,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              content: SizedBox(
+                width: 420,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: DraftLineColors.elevatedSurface,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: DraftLineColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _licenseStatus.badgeLabel,
+                            style: const TextStyle(
+                              color: DraftLineColors.primaryText,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _licenseStatus.isPro
+                                ? 'Licensed to ${_licenseStatus.licensee} • Offline Ed25519 verified'
+                                : '30-day offline evaluation • Zero telemetry or network calls',
+                            style: const TextStyle(
+                              color: DraftLineColors.secondaryText,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Offline Pro License Key',
+                      style: TextStyle(
+                        color: DraftLineColors.secondaryText,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: keyController,
+                      maxLines: 3,
+                      style: const TextStyle(
+                        fontFamily: DraftLineTheme.screenplayFontFamily,
+                        color: DraftLineColors.primaryText,
+                        fontSize: 11.5,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: '<base64_payload>.<base64_ed25519_signature>',
+                      ),
+                    ),
+                    if (feedbackError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        feedbackError!,
+                        style: const TextStyle(
+                          color: DraftLineColors.secondaryText,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text(
+                    'Close',
+                    style: TextStyle(color: DraftLineColors.secondaryText),
+                  ),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: DraftLineColors.primaryText,
+                    foregroundColor: DraftLineColors.deskVoid,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  onPressed: () async {
+                    final res = await widget.licenseService
+                        .activateLicenseKey(keyController.text);
+                    if (!ctx.mounted) return;
+                    if (res.isPro) {
+                      setState(() => _licenseStatus = res);
+                      Navigator.of(ctx).pop();
+                    } else {
+                      setModalState(() {
+                        feedbackError =
+                            res.errorMessage ?? 'Invalid license key.';
+                      });
+                    }
+                  },
+                  child: const Text('Activate Key'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  String _abbreviatePath(String fullPath) {
+    final home = Platform.environment['HOME'];
+    if (home != null && home.isNotEmpty && fullPath.startsWith(home)) {
+      return '~${fullPath.substring(home.length)}';
+    }
+    return fullPath;
+  }
+
+  String _formatDate(DateTime dt) {
+    final local = dt.toLocal();
+    final y = local.year.toString().padLeft(4, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$y-$m-$d $hh:$mm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _recentProjects.where((item) {
+      if (_searchQuery.isEmpty) return true;
+      final q = _searchQuery.toLowerCase();
+      return item.title.toLowerCase().contains(q) ||
+          item.filePath.toLowerCase().contains(q);
+    }).toList();
+
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+            _promptNewScreenplay,
+        const SingleActivator(LogicalKeyboardKey.keyO, control: true):
+            _openExistingFile,
+      },
+      child: Scaffold(
+        backgroundColor: DraftLineColors.deskVoid,
+        body: Column(
+          children: [
+            Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: const BoxDecoration(
+                color: DraftLineColors.panelSurface,
+                border: Border(
+                  bottom: BorderSide(color: DraftLineColors.border, width: 1),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const DraftLineLogo(size: 20),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'DraftLine',
+                    style: TextStyle(
+                      color: DraftLineColors.primaryText,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    '0.2.0',
+                    style: TextStyle(
+                      color: DraftLineColors.mutedText,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  const Spacer(),
+                  InkWell(
+                    onTap: _showLicenseDialog,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Container(
+                      height: 26,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: DraftLineColors.elevatedSurface,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: DraftLineColors.border,
+                          width: 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        _licenseStatus.badgeLabel,
+                        style: const TextStyle(
+                          color: DraftLineColors.secondaryText,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 240,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: DraftLineColors.primaryText,
+                                  foregroundColor: DraftLineColors.deskVoid,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 13,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                                onPressed: _promptNewScreenplay,
+                                child: const Row(
+                                  children: [
+                                    Text(
+                                      'New Screenplay',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Spacer(),
+                                    Text(
+                                      'Ctrl+N',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: DraftLineColors.mutedText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor:
+                                      DraftLineColors.panelSurface,
+                                  foregroundColor: DraftLineColors.primaryText,
+                                  side: const BorderSide(
+                                    color: DraftLineColors.border,
+                                    width: 1,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 13,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                                onPressed: _openExistingFile,
+                                child: const Row(
+                                  children: [
+                                    Text(
+                                      'Open File...',
+                                      style: TextStyle(fontSize: 13),
+                                    ),
+                                    Spacer(),
+                                    Text(
+                                      'Ctrl+O',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: DraftLineColors.mutedText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: DraftLineColors.panelSurface,
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: DraftLineColors.border,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Workspace Directory',
+                                      style: TextStyle(
+                                        color: DraftLineColors.secondaryText,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _abbreviatePath(_defaultFolderPath),
+                                      style: const TextStyle(
+                                        color: DraftLineColors.mutedText,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    const Text(
+                                      'Supported Formats',
+                                      style: TextStyle(
+                                        color: DraftLineColors.secondaryText,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'Fountain (.fountain), Final Draft (.fdx), Plain Text (.txt), WGA PDF',
+                                      style: TextStyle(
+                                        color: DraftLineColors.mutedText,
+                                        fontSize: 11.5,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 28),
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: DraftLineColors.panelSurface,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: DraftLineColors.border,
+                                width: 1,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    16,
+                                    12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Text(
+                                        'Recent Projects',
+                                        style: TextStyle(
+                                          color: DraftLineColors.primaryText,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      SizedBox(
+                                        width: 220,
+                                        child: TextField(
+                                          style: const TextStyle(
+                                            color: DraftLineColors.primaryText,
+                                            fontSize: 12,
+                                          ),
+                                          decoration: const InputDecoration(
+                                            hintText: 'Filter recent scripts...',
+                                          ),
+                                          onChanged: (v) => setState(
+                                            () => _searchQuery = v.trim(),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Divider(height: 1),
+                                Expanded(
+                                  child: _loading
+                                      ? const Center(
+                                          child: Text(
+                                            'Loading workspace...',
+                                            style: TextStyle(
+                                              color: DraftLineColors.mutedText,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        )
+                                      : filtered.isEmpty
+                                          ? const Center(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(
+                                                    'No recent screenplays.',
+                                                    style: TextStyle(
+                                                      color: DraftLineColors
+                                                          .secondaryText,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                  SizedBox(height: 6),
+                                                  Text(
+                                                    'Create a new .fountain script or open an existing file to begin.',
+                                                    style: TextStyle(
+                                                      color: DraftLineColors
+                                                          .mutedText,
+                                                      fontSize: 12,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            )
+                                          : ListView.separated(
+                                              itemCount: filtered.length,
+                                              separatorBuilder: (_, _) =>
+                                                  const Divider(height: 1),
+                                              itemBuilder: (context, idx) {
+                                                final item = filtered[idx];
+                                                return InkWell(
+                                                  onTap: () => _openFileAtPath(
+                                                    item.filePath,
+                                                  ),
+                                                  child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 16,
+                                                      vertical: 11,
+                                                    ),
+                                                    child: Row(
+                                                      children: [
+                                                        Expanded(
+                                                          child: Column(
+                                                            crossAxisAlignment:
+                                                                CrossAxisAlignment
+                                                                    .start,
+                                                            children: [
+                                                              Text(
+                                                                item.title,
+                                                                style:
+                                                                    const TextStyle(
+                                                                  color: DraftLineColors
+                                                                      .primaryText,
+                                                                  fontSize: 13,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w500,
+                                                                ),
+                                                              ),
+                                                              const SizedBox(
+                                                                height: 3,
+                                                              ),
+                                                              Text(
+                                                                _abbreviatePath(
+                                                                  item.filePath,
+                                                                ),
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style:
+                                                                    const TextStyle(
+                                                                  color: DraftLineColors
+                                                                      .mutedText,
+                                                                  fontSize:
+                                                                      11.5,
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 16,
+                                                        ),
+                                                        Text(
+                                                          'Pg ${item.pageCount}',
+                                                          style:
+                                                              const TextStyle(
+                                                            color:
+                                                                DraftLineColors
+                                                                    .secondaryText,
+                                                            fontSize: 12,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 16,
+                                                        ),
+                                                        Text(
+                                                          _formatDate(
+                                                            item.lastOpenedAt,
+                                                          ),
+                                                          style:
+                                                              const TextStyle(
+                                                            color:
+                                                                DraftLineColors
+                                                                    .mutedText,
+                                                            fontSize: 11.5,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        PopupMenuButton<String>(
+                                                          tooltip: 'Actions',
+                                                          color: DraftLineColors
+                                                              .elevatedSurface,
+                                                          elevation: 0,
+                                                          shape:
+                                                              RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(4),
+                                                            side:
+                                                                const BorderSide(
+                                                              color:
+                                                                  DraftLineColors
+                                                                      .border,
+                                                            ),
+                                                          ),
+                                                          onSelected: (action) {
+                                                            if (action ==
+                                                                'reveal') {
+                                                              _revealInFileManager(
+                                                                item.filePath,
+                                                              );
+                                                            } else if (action ==
+                                                                'remove') {
+                                                              _removeRecent(
+                                                                item.filePath,
+                                                              );
+                                                            }
+                                                          },
+                                                          itemBuilder: (_) =>
+                                                              const [
+                                                            PopupMenuItem(
+                                                              value: 'reveal',
+                                                              height: 30,
+                                                              child: Text(
+                                                                'Reveal in File Manager',
+                                                                style:
+                                                                    TextStyle(
+                                                                  color: DraftLineColors
+                                                                      .primaryText,
+                                                                  fontSize: 12,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            PopupMenuItem(
+                                                              value: 'remove',
+                                                              height: 30,
+                                                              child: Text(
+                                                                'Remove from Recent',
+                                                                style:
+                                                                    TextStyle(
+                                                                  color: DraftLineColors
+                                                                      .secondaryText,
+                                                                  fontSize: 12,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                          child: const Padding(
+                                                            padding:
+                                                                EdgeInsets.all(
+                                                              6,
+                                                            ),
+                                                            child: Text(
+                                                              '•••',
+                                                              style: TextStyle(
+                                                                color: DraftLineColors
+                                                                    .mutedText,
+                                                                fontSize: 12,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NewScriptDialogResult {
+  const _NewScriptDialogResult({
+    required this.title,
+    required this.chooseCustomPath,
+  });
+
+  final String title;
+  final bool chooseCustomPath;
+}

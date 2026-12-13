@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DraftLine
+GenericName=Screenwriting Studio
+Comment=WGA-compliant screenplay editor for Fountain, Final Draft (.fdx), and Hollywood PDF
+Exec=/usr/bin/draftline %f
+Icon=draftline-desktop
+Terminal=false
+Categories=Office;WordProcessor;AudioVideo;
+MimeType=text/x-fountain;application/x-final-draft;
+StartupWMClass=draftline
+Keywords=screenplay;script;fountain;fdx;wga;screenwriting;

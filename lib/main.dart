@@ -1,0 +1,90 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'licensing/license_service.dart';
+import 'models/recent_project.dart';
+import 'models/screenplay_document.dart';
+import 'pagination/wga_paginator.dart';
+import 'screens/hub_screen.dart';
+import 'screens/studio_screen.dart';
+import 'services/autosave_service.dart';
+import 'services/snapshot_service.dart';
+import 'storage/recent_projects_store.dart';
+import 'theme/app_theme.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const DraftLineApp());
+}
+
+class DraftLineApp extends StatefulWidget {
+  const DraftLineApp({super.key});
+
+  @override
+  State<DraftLineApp> createState() => _DraftLineAppState();
+}
+
+class _DraftLineAppState extends State<DraftLineApp> {
+  final RecentProjectsStore _recentProjectsStore = RecentProjectsStore();
+  final LicenseService _licenseService = LicenseService();
+  final AutosaveService _autosaveService = AutosaveService();
+  final SnapshotService _snapshotService = SnapshotService();
+  final List<ScreenplayDocument> _openDocuments = <ScreenplayDocument>[];
+  int _activeIndex = 0;
+  bool _showingHub = true;
+
+  void _handleOpenDocument(ScreenplayDocument doc) {
+    final existingIdx = _openDocuments.indexWhere(
+      (d) =>
+          (d.filePath != null && d.filePath == doc.filePath) ||
+          d.id == doc.id,
+    );
+    setState(() {
+      if (existingIdx >= 0) {
+        _openDocuments[existingIdx] = doc;
+        _activeIndex = existingIdx;
+      } else {
+        _openDocuments.add(doc);
+        _activeIndex = _openDocuments.length - 1;
+      }
+      _showingHub = false;
+    });
+  }
+
+  Future<void> _handleDocumentSaved(ScreenplayDocument doc) async {
+    if (doc.filePath == null) return;
+    final pages = WgaPaginator.paginate(doc.elements).totalPages;
+    await _recentProjectsStore.upsert(
+      RecentProject(
+        filePath: doc.filePath!,
+        title: doc.displayTitle,
+        lastOpenedAt: DateTime.now(),
+        pageCount: pages,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'DraftLine',
+      debugShowCheckedModeBanner: false,
+      theme: DraftLineTheme.darkTheme,
+      home: _showingHub || _openDocuments.isEmpty
+          ? HubScreen(
+              recentProjectsStore: _recentProjectsStore,
+              licenseService: _licenseService,
+              autosaveService: _autosaveService,
+              onOpenDocument: _handleOpenDocument,
+            )
+          : StudioScreen(
+              initialDocuments: _openDocuments,
+              activeIndex: _activeIndex,
+              licenseService: _licenseService,
+              autosaveService: _autosaveService,
+              snapshotService: _snapshotService,
+              onReturnToHub: () => setState(() => _showingHub = true),
+              onDocumentSaved: _handleDocumentSaved,
+            ),
+    );
+  }
+}

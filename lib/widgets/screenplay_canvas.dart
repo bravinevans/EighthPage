@@ -149,6 +149,18 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     });
   }
 
+  void focusCurrentElement() {
+    final els = widget.controller.elements;
+    if (els.isEmpty) return;
+    final idx = widget.controller.focusedIndex.clamp(0, els.length - 1);
+    final el = els[idx];
+    if (mounted) setState(() {});
+    _scheduleFocusAndSelection(
+      el.id,
+      cursorOffset: el.text.length,
+    );
+  }
+
   Future<void> scrollToElement(String elementId) async {
     final idx =
         widget.controller.elements.indexWhere((el) => el.id == elementId);

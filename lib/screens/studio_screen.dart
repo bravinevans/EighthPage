@@ -556,6 +556,7 @@ class _StudioScreenState extends State<StudioScreen> {
 
   void _setFocusedElementType(ScreenplayElementType type) {
     _editorController.setElementType(_editorController.focusedIndex, type);
+    _canvasKey.currentState?.focusCurrentElement();
   }
 
   void _jumpScene(int direction) {
@@ -689,6 +690,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   ),
                   const SizedBox(width: 8),
                   _TopMenuButton(
+                    onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
                     label: 'File',
                     items: [
                       _MenuEntry('Save (Ctrl+S)', _saveActiveDocument),
@@ -705,6 +707,7 @@ class _StudioScreenState extends State<StudioScreen> {
                     ],
                   ),
                   _TopMenuButton(
+                    onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
                     label: 'Edit',
                     items: [
                       _MenuEntry('Undo (Ctrl+Z)', () => _editorController.undo()),
@@ -723,6 +726,7 @@ class _StudioScreenState extends State<StudioScreen> {
                     ],
                   ),
                   _TopMenuButton(
+                    onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
                     label: 'View',
                     items: [
                       _MenuEntry(
@@ -766,6 +770,7 @@ class _StudioScreenState extends State<StudioScreen> {
                     ],
                   ),
                   _TopMenuButton(
+                    onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
                     label: 'Format',
                     items: [
                       _MenuEntry(
@@ -1025,10 +1030,12 @@ class _TopMenuButton extends StatelessWidget {
   const _TopMenuButton({
     required this.label,
     required this.items,
+    this.onMenuClosed,
   });
 
   final String label;
   final List<_MenuEntry> items;
+  final VoidCallback? onMenuClosed;
 
   @override
   Widget build(BuildContext context) {
@@ -1041,7 +1048,17 @@ class _TopMenuButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
         side: const BorderSide(color: DraftLineColors.border, width: 1),
       ),
-      onSelected: (idx) => items[idx].onTap(),
+      onSelected: (idx) {
+        items[idx].onTap();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          onMenuClosed?.call();
+        });
+      },
+      onCanceled: () {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          onMenuClosed?.call();
+        });
+      },
       itemBuilder: (context) => [
         for (int i = 0; i < items.length; i++)
           PopupMenuItem<int>(

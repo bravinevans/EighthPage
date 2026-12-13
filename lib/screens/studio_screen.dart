@@ -77,6 +77,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _autoContd = true;
   bool _showSceneNavigator = true;
   bool _showBeatBoard = false;
+  bool _typewriterMode = false;
   bool _showInspector = true;
   bool _showFindBar = false;
   bool _findBarShowReplace = false;
@@ -630,6 +631,11 @@ class _StudioScreenState extends State<StudioScreen> {
             _setFocusedElementType(ScreenplayElementType.transition),
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
             setState(() => _showBeatBoard = !_showBeatBoard),
+        const SingleActivator(LogicalKeyboardKey.keyT, control: true): () {
+          setState(() => _typewriterMode = !_typewriterMode);
+          _flashStatus(_typewriterMode ? 'Typewriter Scroll: On' : 'Typewriter Scroll: Off');
+          _canvasKey.currentState?.focusCurrentElement();
+        },
         const SingleActivator(LogicalKeyboardKey.keyD, control: true): () {
           _editorController.toggleDualDialogue(_editorController.focusedIndex);
           _flashStatus('Toggled Dual Dialogue');
@@ -746,6 +752,15 @@ class _StudioScreenState extends State<StudioScreen> {
                       _MenuEntry(
                         _showInspector ? 'Hide Inspector' : 'Show Inspector',
                         () => setState(() => _showInspector = !_showInspector),
+                      ),
+                      _MenuEntry(
+                        _typewriterMode
+                            ? 'Typewriter Scroll (Ctrl+T): On'
+                            : 'Typewriter Scroll (Ctrl+T): Off',
+                        () {
+                          setState(() => _typewriterMode = !_typewriterMode);
+                          _flashStatus(_typewriterMode ? 'Typewriter Scroll: On' : 'Typewriter Scroll: Off');
+                        },
                       ),
                       _MenuEntry(
                         _nightPaperMode
@@ -979,6 +994,7 @@ class _StudioScreenState extends State<StudioScreen> {
                             zoom: _zoom,
                             nightPaperMode: _nightPaperMode,
                             showSceneNumbers: _showSceneNumbers,
+                            typewriterMode: _typewriterMode,
                           ),
                   ),
                   if (_showInspector)

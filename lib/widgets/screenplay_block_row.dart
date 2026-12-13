@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/screenplay_element.dart';
 import '../theme/app_theme.dart';
 import 'element_autocomplete.dart';
+import 'fountain_rich_text.dart';
 
 class ScreenplayBlockRow extends StatelessWidget {
   const ScreenplayBlockRow({
@@ -196,20 +197,25 @@ class ScreenplayBlockRow extends StatelessWidget {
                         onTap: onFocused,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(minHeight: lineHeightPt),
-                          child: Text(
-                            element.text.isEmpty
-                                ? (_hintFor(element.type) ?? '')
-                                : (element.type == ScreenplayElementType.character &&
-                                        element.isDualDialogue
-                                    ? '${element.text} ^'
-                                    : element.text),
-                            textAlign: geom.textAlign,
-                            style: element.text.isEmpty
-                                ? textStyle.copyWith(
+                          child: element.text.isEmpty
+                              ? Text(
+                                  _hintFor(element.type) ?? '',
+                                  textAlign: geom.textAlign,
+                                  style: textStyle.copyWith(
                                     color: inkColor.withValues(alpha: 0.25),
-                                  )
-                                : textStyle,
-                          ),
+                                  ),
+                                )
+                              : Text.rich(
+                                  FountainRichTextBuilder.buildSpan(
+                                    text: element.type ==
+                                                ScreenplayElementType.character &&
+                                            element.isDualDialogue
+                                        ? '${element.text} ^'
+                                        : element.text,
+                                    baseStyle: textStyle,
+                                  ),
+                                  textAlign: geom.textAlign,
+                                ),
                         ),
                       ),
               ),

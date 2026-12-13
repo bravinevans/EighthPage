@@ -20,6 +20,7 @@ class ScreenplayCanvas extends StatefulWidget {
     required this.zoom,
     required this.nightPaperMode,
     required this.showSceneNumbers,
+    this.typewriterMode = false,
     this.scrollController,
   });
 
@@ -28,6 +29,7 @@ class ScreenplayCanvas extends StatefulWidget {
   final double zoom;
   final bool nightPaperMode;
   final bool showSceneNumbers;
+  final bool typewriterMode;
   final ScrollController? scrollController;
 
   @override
@@ -135,14 +137,17 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         ctrl.selection = TextSelection.collapsed(offset: safeOffset);
       }
       node?.requestFocus();
-      if (keepVisible) {
+      if (keepVisible || widget.typewriterMode) {
         final ctx = _itemKeys[elementId]?.currentContext;
         if (ctx != null) {
           Scrollable.ensureVisible(
             ctx,
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOut,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            alignment: widget.typewriterMode ? 0.40 : 0.0,
+            alignmentPolicy: widget.typewriterMode
+                ? ScrollPositionAlignmentPolicy.explicit
+                : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
           );
         }
       }
@@ -304,6 +309,17 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
           final outcome = widget.controller.onTextChanged(i, val);
           if (outcome.cursorOffset != null || outcome.openAutocomplete) {
             _applyOutcome(outcome);
+          } else if (widget.typewriterMode) {
+            final ctx = _itemKeys[el.id]?.currentContext;
+            if (ctx != null) {
+              Scrollable.ensureVisible(
+                ctx,
+                duration: const Duration(milliseconds: 90),
+                curve: Curves.easeOut,
+                alignment: 0.40,
+                alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+              );
+            }
           }
         },
         onEnterPressed: () {

@@ -97,7 +97,19 @@
       </aside>
 
       <div class="doc-main">
-        <section id="matrix">
+        
+    <!-- dl-tabs-start -->
+    <div id="download-tabs" role="tablist" aria-label="Download & Verification Sections"
+         style="display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; padding: 10px; background: var(--surface); border: 1px solid var(--border);">
+        <button type="button" role="tab" class="btn btn-primary btn-sm" data-dl-tab="matrix" aria-selected="true">Platform Matrix</button>
+        <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="linux" aria-selected="false">Arch Linux</button>
+        <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="windows" aria-selected="false">Windows</button>
+        <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="macos" aria-selected="false">macOS</button>
+        <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="verify" aria-selected="false">Verify Checksums</button>
+        <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="desktop-preview" aria-selected="false">Desktop Preview</button>
+    </div>
+    <!-- dl-tabs-end -->
+<section id="matrix" data-dl-panel="matrix">
           <h2>Platform Packages</h2>
           <table>
             <thead>
@@ -131,24 +143,24 @@
           </table>
         </section>
 
-        <section id="linux">
+        <section id="linux" data-dl-panel="linux">
           <h2>Arch Linux Installation</h2>
           <p style="color: var(--muted);">Install the package directly with <code>pacman</code>. This installs the binary to <code>/opt/eighthpage</code>, symlinks <code>/usr/bin/eighthpage</code>, and registers the desktop entry and MIME types.</p>
           <div class="code-box">sudo pacman -U eighthpage-0.2.0-20-x86_64.pkg.tar.zst
 eighthpage</div>
         </section>
 
-        <section id="windows">
+        <section id="windows" data-dl-panel="windows">
           <h2>Windows 10 / 11 Installation</h2>
           <p style="color: var(--muted);">Extract <code>EighthPage-windows-x64.zip</code> into any permanent folder (for example, <code>C:\Program Files\EighthPage\</code>) and launch <code>eighthpage.exe</code>. Keep the accompanying <code>.dll</code> runtime files and <code>data/</code> directory alongside the executable.</p>
         </section>
 
-        <section id="macos">
+        <section id="macos" data-dl-panel="macos">
           <h2>macOS Installation</h2>
           <p style="color: var(--muted);">Open <code>EighthPage-macos.dmg</code> and drag <code>EighthPage.app</code> into your <strong>Applications</strong> folder. On first launch, <strong>Control-click → Open</strong> on <code>EighthPage.app</code> to approve the initial macOS Gatekeeper prompt.</p>
         </section>
 
-        <section id="verify">
+        <section id="verify" data-dl-panel="verify">
           <h2>Release Archives &amp; Source</h2>
           <p style="color: var(--muted);">All release binaries and source tags are hosted publicly on GitHub Releases.</p>
           <div class="cta-row" style="margin-top: 14px;">
@@ -158,7 +170,7 @@ eighthpage</div>
         </section>
       </div>
     </div>
-      <section id="desktop-preview">
+      <section id="desktop-preview" data-dl-panel="desktop-preview">
       <h2>Desktop Interface Preview</h2>
       <p style="color: var(--muted); margin-bottom: 14px;">Native dark-zinc workspace with WGA US Letter pagination, scene navigator, and project hub.</p>
       <div class="grid">
@@ -224,6 +236,93 @@ eighthpage</div>
       </div>
     </div>
   </footer>
+
+  <script id="eighthpage-dl-tabs">
+    (function () {
+      var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-dl-tab]"));
+      var panels = Array.prototype.slice.call(document.querySelectorAll("[data-dl-panel]"));
+      if (!tabs.length || !panels.length) return;
+
+      var validIds = {};
+      panels.forEach(function (p) { validIds[p.getAttribute("data-dl-panel")] = true; });
+
+      function activate(id, updateHash) {
+        if (!validIds[id]) id = tabs[0].getAttribute("data-dl-tab");
+
+        tabs.forEach(function (btn) {
+          var active = btn.getAttribute("data-dl-tab") === id;
+          btn.classList.toggle("btn-primary", active);
+          btn.classList.toggle("btn-secondary", !active);
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+        });
+
+        panels.forEach(function (panel) {
+          var active = panel.getAttribute("data-dl-panel") === id;
+          panel.hidden = !active;
+          panel.style.display = active ? "" : "none";
+        });
+
+        if (updateHash && window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", "#" + id);
+        }
+      }
+
+      tabs.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          activate(btn.getAttribute("data-dl-tab"), true);
+        });
+      });
+
+      document.addEventListener("click", function (e) {
+        var link = e.target.closest('a[href^="#"]');
+        if (!link) return;
+        var targetId = link.getAttribute("href").slice(1);
+        if (validIds[targetId]) {
+          e.preventDefault();
+          activate(targetId, true);
+        }
+      });
+
+      window.addEventListener("hashchange", function () {
+        var h = window.location.hash.replace(/^#/, "");
+        if (validIds[h]) activate(h, false);
+      });
+
+      var initial = window.location.hash.replace(/^#/, "");
+      activate(validIds[initial] ? initial : tabs[0].getAttribute("data-dl-tab"), false);
+      if (validIds[initial]) {
+        window.scrollTo(0, 0);
+      }
+
+      // Add 1-click Copy buttons to every command/checksum <pre> block
+      document.querySelectorAll("main pre").forEach(function (pre) {
+        if (pre.parentElement && pre.parentElement.classList.contains("pre-wrap")) return;
+        var wrap = document.createElement("div");
+        wrap.className = "pre-wrap";
+        wrap.style.position = "relative";
+        pre.parentNode.insertBefore(wrap, pre);
+        wrap.appendChild(pre);
+
+        var copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.textContent = "Copy";
+        copyBtn.style.cssText =
+          "position:absolute;top:8px;right:8px;padding:3px 8px;font-size:11.5px;" +
+          "background:var(--elevated);color:var(--text);border:1px solid var(--border);cursor:pointer;";
+        copyBtn.addEventListener("click", function () {
+          var text = pre.innerText.trim();
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(function () {
+              copyBtn.textContent = "Copied";
+              setTimeout(function () { copyBtn.textContent = "Copy"; }, 1500);
+            });
+          }
+        });
+        wrap.appendChild(copyBtn);
+      });
+    })();
+  </script>
+
 </body>
-<!-- build: 2026-12-14T23:40:43Z -->
+<!-- build: 2026-12-14T23:56:04Z -->
 </html>

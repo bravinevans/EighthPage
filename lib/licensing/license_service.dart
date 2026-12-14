@@ -43,7 +43,7 @@ class LicenseService {
   static const String _stateFileName = 'license_state.json';
   static const String expectedAppId = 'io.github.bravinevans.eighthpage';
   static const String pinnedPublicKeyBase64Url =
-      'm8n2X4p9Q7vR1kL5wZ8tB3yC6fH0jM4sP9dG2xV7aN0=';
+      '_bg-cRxRwx_JC07vUUPPjsmY7nkUbev3NEkC2BFn8M4';
 
   final Ed25519 _ed25519 = Ed25519();
 

@@ -28,7 +28,7 @@
     "name": "EighthPage",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Linux, Windows, macOS",
-    "softwareVersion": "0.2.0",
+    "softwareVersion": "0.2.0-20",
     "url": "https://eighthpage-site.vercel.app/license",
     "image": "https://eighthpage-site.vercel.app/eighthpage-logo.png",
     "publisher": {
@@ -66,66 +66,70 @@
 
   <main class="wrap">
     <div class="page-header">
-      <span class="eyebrow">Perpetual Personal License • Offline Ed25519</span>
-      <h1>Own your screenwriting studio outright.</h1>
-      <p class="lead">Evaluate every feature free for 30 days. Register your copy with a one-time license key verified locally on your machine—no accounts, no subscriptions, no internet checks.</p>
+      <span class="kicker">LICENSING • OFFLINE ED25519</span>
+      <h1>Buy once. Keep your files either way.</h1>
+      <p class="lead">Evaluate EighthPage for 30 days. After that, a WinRAR-style evaluation notice appears—never locking your scripts or blocking exports—until you register with a one-time offline key.</p>
     </div>
 
     <section>
       <h2>Evaluation vs. Registered Copy</h2>
       <div class="grid">
         <div class="card">
-          <span class="card-tag muted">INCLUDED FREE • 30 DAYS</span>
+          <span class="card-tag">30-DAY EVALUATION</span>
           <h3>Evaluation Edition</h3>
-          <p>Full WGA pagination, Fountain &amp; Final Draft (.fdx) import/export, dual dialogue, scene cards, revision tracking, and clean unwatermarked PDF export.</p>
+          <p>Full WGA pagination, Fountain and Final Draft (.fdx) editing, shooting-script PDF import, dual dialogue, scene cards, revision tracking, and US Letter PDF export.</p>
           <div style="margin-top: 16px;">
-            <a class="btn btn-secondary" href="/download">Download &amp; Evaluate</a>
+            <a class="btn btn-secondary" href="/download">Download Build</a>
           </div>
         </div>
         <div class="card">
-          <span class="card-tag">ONE-TIME PAYMENT • PERPETUAL</span>
+          <span class="card-tag">ONE-TIME PERPETUAL</span>
           <h3>Registered Personal License</h3>
-          <p>Removes the evaluation notice permanently, registers the app to your name, and covers all of your personal Linux, Windows, and macOS machines.</p>
+          <p>Registers your name in the app, retires the evaluation reminder permanently, and applies across your personal Linux, Windows, and macOS machines.</p>
           <div style="margin-top: 16px;">
-            <span class="btn btn-disabled">Checkout Opening January 2027</span>
+            <span class="btn btn-disabled">Direct Checkout — January 2027</span>
           </div>
         </div>
       </div>
     </section>
 
     <section>
-      <h2>How Offline Key Delivery Works</h2>
+      <h2>How Offline Activation Works</h2>
       <ol class="steps">
-        <li><strong>Complete global checkout:</strong> Purchase once using Visa, Mastercard, Apple Pay, or Google Pay with automatic local VAT/sales tax receipts.</li>
-        <li><strong>Receive your signed key by email:</strong> Your licensee name is signed into a compact <code>&lt;payload&gt;.&lt;signature&gt;</code> Ed25519 token and delivered to your inbox.</li>
-        <li><strong>Activate once offline:</strong> Paste the key into EighthPage's license window. The binary verifies the cryptographic signature locally with zero network traffic.</li>
+        <li><strong>Receive a signed token:</strong> Your licensee name is signed into a compact <code>&lt;payload&gt;.&lt;signature&gt;</code> key using Ed25519.</li>
+        <li><strong>Paste into EighthPage:</strong> Open the license dialog from the Hub and paste your key string.</li>
+        <li><strong>Verified locally:</strong> EighthPage checks the signature against its embedded public key on-device with zero network calls.</li>
       </ol>
       <div class="cta-row" style="margin-top: 20px;">
-        <a class="btn btn-secondary" href="/guide#licensing">Read Activation Walkthrough</a>
+        <a class="btn btn-secondary" href="/guide#licensing">Activation Steps</a>
       </div>
     </section>
 
     <section>
-      <h2>Licensing Questions</h2>
+      <h2>Straight Answers</h2>
       <div class="grid">
         <div class="card">
-          <h3>Do my scripts lock if the 30 days end?</h3>
-          <p>No. Your <code>.fountain</code> and <code>.fdx</code> files remain plain files on your disk, and EighthPage never blocks you from opening, editing, or exporting your work.</p>
+          <h3>Does EighthPage ever lock my scripts?</h3>
+          <p>No. Your files stay on your drive in standard formats, and you can continue opening, editing, and exporting them without a lock screen.</p>
         </div>
         <div class="card">
-          <h3>Can I use one key on multiple computers?</h3>
-          <p>Yes. A single personal license covers every desktop or laptop you own across Arch Linux, Windows, and macOS.</p>
+          <h3>Is there a monthly or annual subscription?</h3>
+          <p>No. A personal license is a one-time purchase rather than a recurring rental.</p>
         </div>
         <div class="card">
-          <h3>What happens if I reinstall my OS?</h3>
-          <p>Save your key string in your password manager. Reinstall EighthPage anytime and paste the same key back in to restore <strong>Pro Unlocked</strong> status.</p>
+          <h3>Does it cover more than one OS?</h3>
+          <p>Yes. A personal key works across your own Linux, Windows, and macOS setups.</p>
+        </div>
+        <div class="card">
+          <h3>What if I wipe or change machines?</h3>
+          <p>Keep a copy of your license key in your notes or password manager and paste it into your fresh install.</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="wrap">
-    <span>© 2026 Eighth Tech • Built by Bravin Evans Kiplagat</span>
+    <span>© 2026 Eighth Tech</span>
     <span><a href="/">Overview</a> · <a href="/download">Download</a> · <a href="/license">License</a> · <a href="/guide">Guide</a> · <a href="/feedback">Feedback</a></span>
   </footer>
 </body>

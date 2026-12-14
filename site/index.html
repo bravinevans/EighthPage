@@ -29,11 +29,11 @@
     "name": "EighthPage",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Linux, Windows, macOS",
-    "softwareVersion": "0.2.0",
+    "softwareVersion": "0.2.0-20",
     "url": "https://eighthpage-site.vercel.app/",
     "downloadUrl": "https://github.com/bravinevans/EighthPage/releases/latest",
     "image": "https://eighthpage-site.vercel.app/eighthpage-logo.png",
-    "description": "Native WGA-paginated screenplay editor for Linux, Windows, and macOS supporting Fountain (.fountain), Final Draft (.fdx), dual dialogue, scene cards, and press-ready US Letter PDF export.",
+    "description": "Native WGA-paginated screenplay editor for Linux, Windows, and macOS supporting Fountain (.fountain), Final Draft (.fdx), shooting-script PDF import, dual dialogue, scene cards, and press-ready US Letter PDF export.",
     "author": {
       "@type": "Organization",
       "name": "Eighth Tech"
@@ -42,7 +42,7 @@
       "@type": "Offer",
       "price": "0",
       "priceCurrency": "USD",
-      "description": "30-day full evaluation with optional one-time perpetual offline license"
+      "description": "30-day full evaluation that never locks scripts, with optional one-time perpetual offline license"
     }
   }
   </script>
@@ -67,57 +67,207 @@
 
   <main class="wrap">
     <section class="hero">
-      <span class="eyebrow">v0.2.0 • Linux, Windows &amp; macOS • Offline Ed25519</span>
-      <h1>Distraction-free WGA screenplay writing, built native for desktop.</h1>
+      <span class="kicker">EIGHTH TECH • DESKTOP SCREENWRITING STUDIO</span>
+      <h1>A screenplay editor that gets out of the way and stays on your machine.</h1>
       <p class="lead">
-        Write in plain-text Fountain or industry Final Draft (.fdx) with real-time US Letter pagination, dual dialogue, scene cards, revision tracking, and press-ready PDF export. Zero cloud accounts, zero telemetry.
+        Native WGA US Letter pagination, shooting-script PDF import, and round-trip Fountain and Final Draft (.fdx) editing for Windows, macOS, and Linux. No subscriptions, no cloud accounts, and no telemetry.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="/download">Download EighthPage</a>
-        <a class="btn btn-secondary" href="/guide">Read Formatting &amp; License Guide</a>
+        <a class="btn btn-primary" href="/download">Download for Desktop</a>
+        <a class="btn btn-secondary" href="#live-preview">Try Live Formatting</a>
       </div>
-      <p class="meta-note">30-day full evaluation • Works 100% offline • Pairs seamlessly with DraftLine on Android</p>
+      <p class="meta-note">30-day full evaluation • Never locks your files • Offline Ed25519 license key</p>
+
+      <div id="live-preview" class="studio-preview">
+        <div class="studio-bar">
+          <div class="studio-tabs" role="tablist" aria-label="Sample Script Presets">
+            <button type="button" class="tab-btn is-active" data-preset="raw">Unformatted Plain Text</button>
+            <button type="button" class="tab-btn" data-preset="fountain">Fountain Draft</button>
+            <button type="button" class="tab-btn" data-preset="shooting">Shooting Script Import</button>
+          </div>
+          <span class="studio-meta" id="preview-stats">12pt Courier Prime • US Letter</span>
+        </div>
+        <div class="studio-panes">
+          <div class="pane-raw">
+            <span class="pane-label">Raw Input (Editable)</span>
+            <textarea id="raw-script-editor" class="raw-input" spellcheck="false"></textarea>
+          </div>
+          <div class="pane-page">
+            <span class="pane-label">Formatted WGA Page Output</span>
+            <div id="formatted-page-output" class="page-sheet"></div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="features">
-      <h2>Engineered for Working Screenwriters</h2>
+      <h2>Built for Daily Drafting and Revisions</h2>
       <div class="grid">
         <div class="card">
-          <h3>Real-Time WGA Pagination</h3>
-          <p>Live 12pt Courier Prime US Letter layout with automatic scene-heading widow protection, dialogue split handling (MORE / CONT'D), and accurate eighth-of-a-page tracking.</p>
+          <span class="card-tag">PAGINATION &amp; LAYOUT</span>
+          <h3>WGA US Letter Pagination</h3>
+          <p>12pt Courier Prime layout with scene-heading widow protection, automatic (MORE) and (CONT'D) markers, eighth-page estimates, and side-by-side Dual Dialogue.</p>
         </div>
         <div class="card">
-          <h3>Fountain &amp; Final Draft (.fdx)</h3>
-          <p>Round-trip import and export for both plain-text .fountain scripts and Final Draft .fdx XML files without vendor lock-in.</p>
+          <span class="card-tag">FILE FORMATS</span>
+          <h3>Fountain, .FDX &amp; Shooting PDFs</h3>
+          <p>Import and export plain-text .fountain and Final Draft .fdx files, import unformatted plain text, and parse multi-page shooting-script PDFs into editable blocks.</p>
         </div>
         <div class="card">
-          <h3>Studio Production Tools</h3>
-          <p>Dedicated Title Page editor, side-by-side Dual Dialogue, drag-and-drop Scene Cards, and color-coded Revision Mode.</p>
+          <span class="card-tag">BREAKDOWN &amp; REVISIONS</span>
+          <h3>Scenes Sidebar &amp; Revision Colors</h3>
+          <p>Jump straight to numbered scenes, manage title page credits, track production revision colors, and export print-ready US Letter PDFs locally.</p>
         </div>
         <div class="card">
-          <h3>Zero Telemetry &amp; Offline Keys</h3>
-          <p>EighthPage makes zero network requests. License activation uses local Ed25519 signature verification—no login servers or subscriptions.</p>
+          <span class="card-tag">LOCAL OWNERSHIP</span>
+          <h3>Offline Ed25519 Licensing</h3>
+          <p>Run completely offline with zero network telemetry. After the 30-day evaluation, a non-locking reminder lets you keep writing or register with a local Ed25519 key.</p>
         </div>
       </div>
     </section>
 
     <section id="license">
-      <h2>Licensing</h2>
+      <h2>Perpetual Licensing, Not Rent</h2>
       <div class="license-box">
         <div class="license-copy">
-          <h3>30-Day Evaluation • One-Time License</h3>
+          <h3>Evaluate Free for 30 Days • Pay Once to Register</h3>
           <p>
-            Evaluate the full studio edition free for 30 days. Purchase a one-time perpetual license key to register your copy—no recurring subscription, valid across your Linux, Windows, and macOS workstations.
+            Your scripts stay yours even if you hold off on registering. When you buy a personal license, you get a compact offline key that works across your Windows, macOS, and Linux machines.
           </p>
         </div>
-        <a class="btn btn-primary" href="/license">Get License Key</a>
+        <a class="btn btn-primary" href="/license">See License Details</a>
       </div>
     </section>
   </main>
 
   <footer class="wrap">
-    <span>© 2026 Eighth Tech • Built by Bravin Evans Kiplagat</span>
+    <span>© 2026 Eighth Tech</span>
     <span><a href="/">Overview</a> · <a href="/download">Download</a> · <a href="/license">License</a> · <a href="/guide">Guide</a> · <a href="/feedback">Feedback</a></span>
   </footer>
+
+  <script>
+    (function () {
+      const presets = {
+        raw: `fade in\nint harbor warehouse night\nRain drums against corrugated steel. A single overhead bulb swings over wet crates.\nMARA\n(lowering her coat)\nTell me you didn't leave it on the boat.\nTOMAS\nI put it in the trunk before the bridge closed.\ncut to:`,
+        fountain: `INT. ROOFTOP WATER TOWER - NIGHT\n\nWind rattles the ladder bolts above the city grid.\n\nNINA\n(into radio)\nTarget just crossed Fifth. Keep eyes on the south exit.\n\nSAM\nThey're already inside the stairwell.\n\nSMASH CUT TO:`,
+        shooting: `14    INT. PRECINCT ARCHIVE - DAY                     14\n\nRows of steel file cabinets stretch under buzzing fluorescents.\n\nDETECTIVE COLE\n(flipping a case folder)\nThis page was torn out three weeks ago.\n\nCUT TO:`
+      };
+
+      const editor = document.getElementById('raw-script-editor');
+      const output = document.getElementById('formatted-page-output');
+      const stats = document.getElementById('preview-stats');
+      const tabs = document.querySelectorAll('.tab-btn');
+
+      function classifyLine(raw) {
+        let s = raw.trim();
+        if (!s) return null;
+        s = s.replace(/\s*\*+$/, '').trim();
+        if (!s) return null;
+
+        const lower = s.toLowerCase();
+        if (lower === 'fade in' || lower === 'fade in:') {
+          return { type: 'transition', text: 'FADE IN:' };
+        }
+        if (lower === 'fade out' || lower === 'fade out.') {
+          return { type: 'transition', text: 'FADE OUT.' };
+        }
+        if (/^[a-z0-9 ]{2,24}\s+to:?$/i.test(s)) {
+          const clean = s.endsWith(':') ? s.toUpperCase() : (s + ':').toUpperCase();
+          return { type: 'transition', text: clean };
+        }
+
+        const sceneMatch = s.match(/^(?:([A-Z]?\d+[A-Z0-9.-]*)\s+)?(INT\.\/EXT\.|INT\/EXT|I\/E\.?|INT\.?|EXT\.?|EST\.?)\s+(.+)$/i);
+        if (sceneMatch) {
+          const prefix = sceneMatch[2].toUpperCase().endsWith('.')
+            ? sceneMatch[2].toUpperCase()
+            : sceneMatch[2].toUpperCase() + '.';
+          let rest = sceneMatch[3].trim().toUpperCase();
+          rest = rest.replace(/\s+\b(DAY|NIGHT|DAWN|DUSK|CONTINUOUS|LATER|MORNING|EVENING)\b$/, ' - $1');
+          return { type: 'scene', text: prefix + ' ' + rest };
+        }
+
+        if (s.startsWith('(') && s.endsWith(')')) {
+          return { type: 'parenthetical', text: s };
+        }
+
+        const isAllCapsCue =
+          s.length <= 36 &&
+          /[A-Z]/.test(s) &&
+          !/[a-z]/.test(s) &&
+          !/[.!?]$/.test(s);
+        if (isAllCapsCue) {
+          return { type: 'character', text: s };
+        }
+
+        return { type: 'action_or_dialogue', text: s };
+      }
+
+      function renderPreview() {
+        const lines = editor.value.split('\n');
+        const blocks = [];
+        let lastType = null;
+        let sceneCount = 0;
+
+        for (const raw of lines) {
+          const item = classifyLine(raw);
+          if (!item) continue;
+
+          if (item.type === 'scene') {
+            sceneCount++;
+            blocks.push({ cls: 'sp-scene', text: item.text });
+            lastType = 'scene';
+          } else if (item.type === 'transition') {
+            blocks.push({ cls: 'sp-transition', text: item.text });
+            lastType = 'transition';
+          } else if (item.type === 'character') {
+            blocks.push({ cls: 'sp-character', text: item.text });
+            lastType = 'character';
+          } else if (item.type === 'parenthetical') {
+            blocks.push({ cls: 'sp-parenthetical', text: item.text });
+            lastType = 'parenthetical';
+          } else {
+            if (lastType === 'character' || lastType === 'parenthetical' || lastType === 'dialogue') {
+              blocks.push({ cls: 'sp-dialogue', text: item.text });
+              lastType = 'dialogue';
+            } else {
+              blocks.push({ cls: 'sp-action', text: item.text });
+              lastType = 'action';
+            }
+          }
+        }
+
+        output.innerHTML = blocks
+          .map(function (b) {
+            const esc = b.text
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;');
+            return '<div class="' + b.cls + '">' + esc + '</div>';
+          })
+          .join('');
+
+        const wordCount = editor.value.trim()
+          ? editor.value.trim().split(/\s+/).length
+          : 0;
+        stats.textContent = sceneCount + ' scene' + (sceneCount === 1 ? '' : 's') + ' • ' + wordCount + ' words';
+      }
+
+      tabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          tabs.forEach(function (t) { t.classList.remove('is-active'); });
+          btn.classList.add('is-active');
+          const key = btn.getAttribute('data-preset');
+          if (presets[key]) {
+            editor.value = presets[key];
+            renderPreview();
+          }
+        });
+      });
+
+      editor.addEventListener('input', renderPreview);
+      editor.value = presets.raw;
+      renderPreview();
+    })();
+  </script>
 </body>
 </html>

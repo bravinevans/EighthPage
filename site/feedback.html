@@ -56,9 +56,9 @@
 
   <main class="wrap">
     <div class="page-header">
-      <span class="eyebrow">Issue Tracker &amp; Roadmap</span>
-      <h1>Feedback, Upgrades &amp; Bug Reports</h1>
-      <p class="lead">Found a pagination quirk, want a new Fountain/FDX shortcut, or have an idea for the next studio release? Format a structured report below.</p>
+      <span class="kicker">ISSUES &amp; SUGGESTIONS</span>
+      <h1>Bug Reports &amp; Feature Requests</h1>
+      <p class="lead">Run into a formatting edge case, PDF import quirk, or missing shortcut? Prepare a structured report or open an issue on GitHub.</p>
     </div>
 
     <section>
@@ -66,63 +66,108 @@
       <form id="feedback-form" class="form-card">
         <div class="form-grid">
           <div class="form-group">
-            <label for="category">Submission Type</label>
+            <label for="category">Type</label>
             <select id="category" name="category">
               <option value="bug">Bug Report</option>
-              <option value="enhancement">Feature / Upgrade Request</option>
-              <option value="feedback">General Workflow Feedback</option>
+              <option value="enhancement">Feature Request</option>
+              <option value="feedback">Workflow Feedback</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="platform">Operating System</label>
+            <label for="platform">Platform</label>
             <select id="platform" name="platform">
               <option value="Arch Linux">Arch Linux</option>
-              <option value="Linux (Other)">Linux (Ubuntu / Fedora / Other)</option>
+              <option value="Linux (Other)">Linux (Other)</option>
               <option value="Windows 10 / 11">Windows 10 / 11</option>
               <option value="macOS">macOS</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="version">App Version</label>
-            <input id="version" name="version" type="text" value="v0.2.0-20" />
+            <label for="version">Version</label>
+            <input id="version" name="version" type="text" value="0.2.0-20" />
           </div>
         </div>
 
         <div class="form-group">
-          <label for="summary">Short Summary</label>
-          <input id="summary" name="summary" type="text" placeholder="e.g., Add keyboard shortcut to toggle Dual Dialogue" required />
+          <label for="summary">Summary</label>
+          <input id="summary" name="summary" type="text" placeholder="e.g., Shooting-script PDF import on two-column pages" required />
         </div>
 
         <div class="form-group">
-          <label for="details">Details / Steps to Reproduce</label>
-          <textarea id="details" name="details" placeholder="Describe what happened, what you expected, or how the upgrade should behave..." required></textarea>
+          <label for="details">Details</label>
+          <textarea id="details" name="details" placeholder="What happened, what you expected, and any sample input or steps..." required></textarea>
         </div>
 
         <div class="cta-row">
-          <button type="submit" class="btn btn-primary">Open Pre-Filled GitHub Issue</button>
-          <button type="button" id="copy-report" class="btn btn-secondary">Copy Formatted Report</button>
+          <button type="submit" class="btn btn-primary">Open GitHub Issue</button>
+          <button type="button" id="copy-report" class="btn btn-secondary">Copy Report</button>
         </div>
         <p id="status-note" class="status-note" role="status" aria-live="polite"></p>
       </form>
     </section>
 
     <section>
-      <h2>Public Issue Tracker</h2>
+      <h2>GitHub Tracker</h2>
       <div class="license-box">
         <div class="license-copy">
-          <h3>Track Open Bugs &amp; Planned Upgrades</h3>
+          <h3>Public Issues</h3>
           <p>
-            Browse existing bug reports, upvote requested studio features, or follow release milestones directly on the public EighthPage repository.
+            Check open reports and release updates directly on the EighthPage repository.
           </p>
         </div>
-        <a class="btn btn-secondary" href="https://github.com/bravinevans/EighthPage/issues" target="_blank" rel="noopener">View Open Issues</a>
+        <a class="btn btn-secondary" href="https://github.com/bravinevans/EighthPage/issues" target="_blank" rel="noopener">Open Issues</a>
       </div>
     </section>
   </main>
 
   <footer class="wrap">
-    <span>© 2026 Eighth Tech • Built by Bravin Evans Kiplagat</span>
+    <span>© 2026 Eighth Tech</span>
     <span><a href="/">Overview</a> · <a href="/download">Download</a> · <a href="/license">License</a> · <a href="/guide">Guide</a> · <a href="/feedback">Feedback</a></span>
   </footer>
+
+  <script>
+    (function () {
+      const form = document.getElementById('feedback-form');
+      const copyBtn = document.getElementById('copy-report');
+      const statusNote = document.getElementById('status-note');
+
+      function formatReport() {
+        const category = document.getElementById('category').value;
+        const platform = document.getElementById('platform').value;
+        const version = document.getElementById('version').value.trim();
+        const summary = document.getElementById('summary').value.trim();
+        const details = document.getElementById('details').value.trim();
+        return [
+          '**Type:** ' + category,
+          '**Platform:** ' + platform,
+          '**Version:** ' + version,
+          '',
+          '### Details',
+          details
+        ].join('\n');
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const category = document.getElementById('category').value;
+        const summary = document.getElementById('summary').value.trim();
+        const prefix = category === 'bug' ? '[Bug] ' : (category === 'enhancement' ? '[Feature] ' : '');
+        const title = encodeURIComponent(prefix + summary);
+        const body = encodeURIComponent(formatReport());
+        const url = 'https://github.com/bravinevans/EighthPage/issues/new?title=' + title + '&body=' + body;
+        window.open(url, '_blank', 'noopener');
+        statusNote.textContent = 'Opened pre-filled GitHub issue draft in a new tab.';
+      });
+
+      copyBtn.addEventListener('click', function () {
+        const text = formatReport();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            statusNote.textContent = 'Copied formatted report to clipboard.';
+          });
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

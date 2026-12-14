@@ -4,190 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EighthPage — Native Screenwriting Studio for Linux</title>
-  <meta name="description" content="Native WGA-paginated screenplay editor for Linux. Fountain & Final Draft (.fdx) support, zero telemetry, 30-day evaluation, one-time perpetual license." />
-  <style>
-    :root {
-      --bg: #09090b;
-      --surface: #121215;
-      --elevated: #18181b;
-      --border: #27272a;
-      --text: #fafafa;
-      --muted: #a1a1aa;
-      --dim: #71717a;
-      --gold: #dda62b;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-    .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
-    header {
-      border-bottom: 1px solid var(--border);
-      padding: 18px 0;
-    }
-    .nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 600;
-      font-size: 15px;
-      letter-spacing: 0.01em;
-      text-decoration: none;
-      color: var(--text);
-    }
-    .nav-links { display: flex; gap: 20px; align-items: center; }
-    .nav-links a {
-      color: var(--muted);
-      text-decoration: none;
-      font-size: 13.5px;
-    }
-    .nav-links a:hover { color: var(--text); }
-    .hero {
-      padding: 76px 0 60px;
-      border-bottom: 1px solid var(--border);
-    }
-    .eyebrow {
-      display: inline-block;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      padding: 4px 10px;
-      border-radius: 4px;
-      margin-bottom: 20px;
-    }
-    h1 {
-      font-size: clamp(32px, 5vw, 48px);
-      line-height: 1.12;
-      letter-spacing: -0.025em;
-      font-weight: 700;
-      max-width: 720px;
-      margin-bottom: 18px;
-    }
-    .lead {
-      color: var(--muted);
-      font-size: 17px;
-      max-width: 640px;
-      margin-bottom: 32px;
-    }
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 11px 18px;
-      border-radius: 4px;
-      font-size: 14px;
-      font-weight: 600;
-      text-decoration: none;
-      border: 1px solid var(--border);
-      cursor: pointer;
-    }
-    .btn-primary {
-      background: var(--text);
-      color: var(--bg);
-      border-color: var(--text);
-    }
-    .btn-primary:hover { background: #e4e4e7; }
-    .btn-secondary {
-      background: var(--surface);
-      color: var(--text);
-    }
-    .btn-secondary:hover { background: var(--elevated); }
-    .meta-note {
-      margin-top: 14px;
-      font-size: 12.5px;
-      color: var(--dim);
-    }
-    section {
-      padding: 56px 0;
-      border-bottom: 1px solid var(--border);
-    }
-    h2 {
-      font-size: 20px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      margin-bottom: 24px;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 20px;
-    }
-    .card h3 {
-      font-size: 14.5px;
-      font-weight: 600;
-      margin-bottom: 8px;
-    }
-    .card p {
-      color: var(--muted);
-      font-size: 13.5px;
-      line-height: 1.55;
-    }
-    .code-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 16px 18px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 13px;
-      color: var(--text);
-      overflow-x: auto;
-      margin-top: 12px;
-    }
-    .license-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 28px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 24px;
-    }
-    .license-copy { max-width: 540px; }
-    .license-copy h3 { font-size: 17px; margin-bottom: 8px; }
-    .license-copy p { color: var(--muted); font-size: 14px; }
-    footer {
-      padding: 32px 0 48px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 12px;
-      color: var(--dim);
-      font-size: 13px;
-    }
-    footer a { color: var(--muted); text-decoration: none; }
-    footer a:hover { color: var(--text); }
-  </style>
+  <meta name="description" content="Native WGA-paginated screenplay editor for Linux. Fountain and Final Draft (.fdx) support, zero telemetry, 30-day evaluation, one-time perpetual license." />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header>
     <div class="wrap nav">
-      <a href="#" class="brand">
+      <a href="index.html" class="brand">
         <svg width="22" height="22" viewBox="0 0 512 512" aria-hidden="true">
           <rect width="512" height="512" rx="104" fill="#181A1D"/>
           <path d="M 228 66 C 150 66, 114 108, 114 162 C 114 196, 130 222, 156 238 C 122 260, 106 294, 106 336 C 106 352, 110 368, 116 380 C 138 352, 166 322, 184 294 C 172 280, 166 264, 166 246 C 166 226, 178 212, 194 202 C 174 190, 164 174, 164 154 C 164 126, 186 108, 214 108 Z" fill="#F4F4F5"/>
@@ -200,12 +23,12 @@
         </svg>
         <span>EighthPage</span>
       </a>
-      <div class="nav-links">
-        <a href="#features">Features</a>
-        <a href="#install">Install</a>
-        <a href="#license">License</a>
+      <nav class="nav-links">
+        <a href="index.html" class="active">Overview</a>
+        <a href="download.html">Download</a>
+        <a href="guide.html">Guide</a>
         <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
-      </div>
+      </nav>
     </div>
   </header>
 
@@ -217,8 +40,8 @@
         Write in plain-text Fountain or industry Final Draft (.fdx) with real-time US Letter pagination, dual dialogue, scene cards, revision tracking, and press-ready PDF export. Zero cloud accounts, zero telemetry.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/bravinevans/EighthPage/releases/latest">Download for Arch Linux (.pkg.tar.zst)</a>
-        <a class="btn btn-secondary" href="#license">Buy Perpetual License</a>
+        <a class="btn btn-primary" href="download.html">Download EighthPage</a>
+        <a class="btn btn-secondary" href="guide.html">Read Formatting &amp; License Guide</a>
       </div>
       <p class="meta-note">30-day full evaluation • Works 100% offline • Pairs seamlessly with DraftLine on Android</p>
     </section>
@@ -245,12 +68,6 @@
       </div>
     </section>
 
-    <section id="install">
-      <h2>Install on Arch Linux</h2>
-      <p style="color: var(--muted); font-size: 14px;">Download the latest release package from GitHub Releases and install via pacman:</p>
-      <div class="code-box">sudo pacman -U eighthpage-0.2.0-19-x86_64.pkg.tar.zst</div>
-    </section>
-
     <section id="license">
       <h2>Licensing</h2>
       <div class="license-box">
@@ -260,15 +77,14 @@
             Evaluate the full studio edition free for 30 days. Purchase a one-time perpetual license key to register your copy—no recurring subscription, valid across your Linux workstations.
           </p>
         </div>
-        <!-- Replace # with your Paystack checkout URL from Primordia Tech Labs -->
-        <a class="btn btn-primary" href="https://paystack.com/pay/eighthpage" target="_blank" rel="noopener">Buy License Key</a>
+        <a class="btn btn-primary" href="download.html#buy">Get License Key</a>
       </div>
     </section>
   </main>
 
   <footer class="wrap">
     <span>© 2026 Primordia Tech Labs • Built by Bravin Evans Kiplagat</span>
-    <span><a href="https://github.com/bravinevans/EighthPage">Source &amp; Releases</a></span>
+    <span><a href="download.html">Download</a> · <a href="guide.html">Guide</a> · <a href="https://github.com/bravinevans/EighthPage">GitHub</a></span>
   </footer>
 </body>
 </html>

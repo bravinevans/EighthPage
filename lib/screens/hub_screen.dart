@@ -66,7 +66,7 @@ class _HubScreenState extends State<HubScreen> {
     });
     await _checkCrashRecovery();
     if (!mounted) return;
-    if (!license.isPro && (license.isFirstLaunch || license.isExpired)) {
+    if (!license.isPro && license.shouldPromptOnStartup) {
       await _showLicenseDialog(autoPrompt: true);
     }
   }
@@ -321,20 +321,6 @@ class _HubScreenState extends State<HubScreen> {
 
     final ScreenplayDocument parsed;
     if (ext == '.fdx') {
-      final canUsePro = _licenseStatus.isPro || !_licenseStatus.isExpired;
-      if (!canUsePro) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: EighthPageColors.elevatedSurface,
-            content: Text(
-              'Final Draft (.fdx) import requires a EighthPage Pro license.',
-              style: TextStyle(color: EighthPageColors.primaryText),
-            ),
-          ),
-        );
-        return;
-      }
       parsed = FdxCodec.decode(
         id: docId,
         rawXml: content,
@@ -403,32 +389,30 @@ class _HubScreenState extends State<HubScreen> {
     Offset dragOffset = Offset.zero;
 
     final String windowTitle = _licenseStatus.isPro
-        ? 'EighthPage Pro — Licensed Copy'
+        ? 'EighthPage — Licensed Copy'
         : _licenseStatus.isExpired
-            ? 'EighthPage — Pro Trial Ended'
-            : 'EighthPage — Evaluation Copy (${_licenseStatus.daysRemaining}d left)';
+            ? 'EighthPage — Evaluation Period Expired'
+            : 'EighthPage — 30-Day Evaluation Copy';
 
     final String statusHeadline = _licenseStatus.isPro
-        ? 'EighthPage Pro is unlocked'
+        ? 'Licensed to ${_licenseStatus.licensee}'
         : _licenseStatus.isExpired
-            ? 'Your 30-day Pro trial has ended'
+            ? 'Your 30-day evaluation period has expired'
             : _licenseStatus.isFirstLaunch
-                ? 'Welcome — Your 30-day Pro trial has started'
-                : 'Evaluation copy — ${_licenseStatus.daysRemaining} of ${LicenseService.evaluationDurationDays} trial days left';
+                ? 'Welcome — Your 30-day evaluation has started'
+                : 'Evaluation copy — ${_licenseStatus.daysRemaining} of ${LicenseService.evaluationDurationDays} days left';
 
     final String bodyCopy = _licenseStatus.isPro
-        ? 'Licensed to ${_licenseStatus.licensee} • Verified offline with zero telemetry or internet checks.'
+        ? 'Thank you for supporting EighthPage. Your license is verified offline with zero telemetry or internet checks.'
         : _licenseStatus.isExpired
-            ? 'Core screenplay writing, Fountain (.fountain) files, and WGA PDF export stay free forever.\n\nTo keep Pro studio tools unlocked (Final Draft .fdx, Title Page, Dual Dialogue, Scene Cards & Revision Mode), enter a one-time license key or click Use Free Version below.'
-            : 'Every Pro studio feature is unlocked free for 30 days—including Final Draft (.fdx), Title Page, Dual Dialogue, Scene Cards, and Revision Mode.\n\nAfter 30 days, core screenplay writing and WGA PDF export remain free forever, or you can unlock Pro permanently with a one-time key (no subscription).';
+            ? 'Please note that EighthPage is not free software. After a 30-day evaluation period, you must either purchase a license or remove it from your computer.\n\nTo unlock your registered copy, click Buy License or enter your license key below.'
+            : 'EighthPage is commercial screenplay software. You may evaluate the full studio edition free of charge for 30 days—including Final Draft (.fdx), Title Page, Dual Dialogue, Scene Cards, Revision Mode, and WGA PDF export.\n\nAfter the 30-day evaluation period, you must purchase a license to continue using EighthPage.';
 
     final String dismissLabel = _licenseStatus.isPro
         ? 'Close'
         : _licenseStatus.isExpired
-            ? 'Use Free Version'
-            : _licenseStatus.isFirstLaunch
-                ? 'Start 30-Day Trial'
-                : 'Continue Free Trial';
+            ? 'Close'
+            : 'Continue';
 
     final double trialProgress = _licenseStatus.isPro
         ? 1.0
@@ -658,7 +642,7 @@ class _HubScreenState extends State<HubScreen> {
                                               );
                                             }
                                           },
-                                          child: const Text('Buy Pro License'),
+                                          child: const Text('Buy License'),
                                         ),
                                       if (!_licenseStatus.isPro &&
                                           !showKeyInput)

@@ -15,6 +15,7 @@ class LicenseStatus {
     required this.daysRemaining,
     required this.isExpired,
     this.isFirstLaunch = false,
+    this.shouldPromptOnStartup = false,
     this.clockRollbackDetected = false,
     this.licensee,
     this.errorMessage,
@@ -24,6 +25,7 @@ class LicenseStatus {
   final int daysRemaining;
   final bool isExpired;
   final bool isFirstLaunch;
+  final bool shouldPromptOnStartup;
   final bool clockRollbackDetected;
   final String? licensee;
   final String? errorMessage;
@@ -59,6 +61,7 @@ class LicenseService {
     final bool isFirstLaunch = state['firstLaunchMs'] == null;
     final int firstLaunchMs = (state['firstLaunchMs'] as num?)?.toInt() ?? nowMs;
     final int lastSeenMs = (state['lastSeenMs'] as num?)?.toInt() ?? nowMs;
+    final int? lastPromptMs = (state['lastPromptMs'] as num?)?.toInt();
     final storedKey = state['licenseKey'] as String?;
 
     if (storedKey != null && storedKey.trim().isNotEmpty) {
@@ -67,6 +70,7 @@ class LicenseService {
         await _writeRawState({
           'firstLaunchMs': firstLaunchMs,
           'lastSeenMs': nowMs > lastSeenMs ? nowMs : lastSeenMs,
+          'lastPromptMs': ?lastPromptMs,
           'licenseKey': storedKey.trim(),
         });
         return verified;
@@ -79,9 +83,24 @@ class LicenseService {
     final int highWaterMs =
         effectiveNowMs > lastSeenMs ? effectiveNowMs : lastSeenMs;
 
+    final elapsedMs = (effectiveNowMs - firstLaunchMs).clamp(0, 1 << 50);
+    final elapsedDays = elapsedMs ~/ Duration.millisecondsPerDay;
+    final remaining = clockRollback
+        ? 0
+        : (evaluationDurationDays - elapsedDays)
+            .clamp(0, evaluationDurationDays);
+    final bool isExpired = clockRollback || remaining <= 0;
+    final bool dailyReminderDue = isExpired &&
+        (lastPromptMs == null ||
+            (effectiveNowMs - lastPromptMs) >= Duration.millisecondsPerDay);
+    final bool shouldPromptOnStartup = isFirstLaunch || dailyReminderDue;
+    final int? nextLastPromptMs =
+        shouldPromptOnStartup ? effectiveNowMs : lastPromptMs;
+
     await _writeRawState({
       'firstLaunchMs': firstLaunchMs,
       'lastSeenMs': highWaterMs,
+      'lastPromptMs': ?nextLastPromptMs,
       'licenseKey': ?storedKey,
     });
 
@@ -90,22 +109,19 @@ class LicenseService {
         isPro: false,
         daysRemaining: 0,
         isExpired: true,
+        shouldPromptOnStartup: true,
         clockRollbackDetected: true,
         errorMessage:
             'System clock rollback detected. Restore accurate time or enter a Pro key.',
       );
     }
 
-    final elapsedMs = (effectiveNowMs - firstLaunchMs).clamp(0, 1 << 50);
-    final elapsedDays = elapsedMs ~/ Duration.millisecondsPerDay;
-    final remaining =
-        (evaluationDurationDays - elapsedDays).clamp(0, evaluationDurationDays);
-
     return LicenseStatus(
       isPro: false,
       daysRemaining: remaining,
-      isExpired: remaining <= 0,
+      isExpired: isExpired,
       isFirstLaunch: isFirstLaunch,
+      shouldPromptOnStartup: shouldPromptOnStartup,
     );
   }
 

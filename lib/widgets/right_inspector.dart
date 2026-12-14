@@ -156,8 +156,7 @@ class _RightInspectorState extends State<RightInspector> {
 
   @override
   Widget build(BuildContext context) {
-    final canUsePro =
-        widget.licenseStatus.isPro || !widget.licenseStatus.isExpired;
+    final canUsePro = widget.licenseStatus.daysRemaining >= 0;
 
     return Container(
       width: 288,

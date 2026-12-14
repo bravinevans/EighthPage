@@ -399,172 +399,365 @@ class _HubScreenState extends State<HubScreen> {
   Future<void> _showLicenseDialog({bool autoPrompt = false}) async {
     final keyController = TextEditingController();
     String? feedbackError;
+    bool showKeyInput = false;
+    Offset dragOffset = Offset.zero;
 
-    final String heading = _licenseStatus.isPro
-        ? 'EighthPage Pro License'
+    final String windowTitle = _licenseStatus.isPro
+        ? 'EighthPage Pro — Licensed Copy'
         : _licenseStatus.isExpired
-            ? '30-Day Pro Evaluation Ended'
+            ? 'EighthPage — Pro Trial Ended'
+            : 'EighthPage — Evaluation Copy (${_licenseStatus.daysRemaining}d left)';
+
+    final String statusHeadline = _licenseStatus.isPro
+        ? 'EighthPage Pro is unlocked'
+        : _licenseStatus.isExpired
+            ? 'Your 30-day Pro trial has ended'
             : _licenseStatus.isFirstLaunch
-                ? 'Welcome to EighthPage — 30-Day Evaluation'
-                : 'EighthPage License';
+                ? 'Welcome — Your 30-day Pro trial has started'
+                : 'Evaluation copy — ${_licenseStatus.daysRemaining} of ${LicenseService.evaluationDurationDays} trial days left';
 
-    final String subtitle = _licenseStatus.isPro
-        ? 'Licensed to ${_licenseStatus.licensee} • Offline Ed25519 verified'
+    final String bodyCopy = _licenseStatus.isPro
+        ? 'Licensed to ${_licenseStatus.licensee} • Verified offline with zero telemetry or internet checks.'
         : _licenseStatus.isExpired
-            ? 'Core Fountain writing & WGA PDF export remain free forever. Enter a Pro key to unlock Final Draft (.fdx), Title Page, Dual Dialogue, Scene Cards & Revision Mode.'
-            : 'Enjoy full unrestricted access to every Pro feature for 30 days—no account, no telemetry, and no forced subscription.';
+            ? 'Core screenplay writing, Fountain (.fountain) files, and WGA PDF export stay free forever.\n\nTo keep Pro studio tools unlocked (Final Draft .fdx, Title Page, Dual Dialogue, Scene Cards & Revision Mode), enter a one-time license key or click Use Free Version below.'
+            : 'Every Pro studio feature is unlocked free for 30 days—including Final Draft (.fdx), Title Page, Dual Dialogue, Scene Cards, and Revision Mode.\n\nAfter 30 days, core screenplay writing and WGA PDF export remain free forever, or you can unlock Pro permanently with a one-time key (no subscription).';
 
     final String dismissLabel = _licenseStatus.isPro
         ? 'Close'
         : _licenseStatus.isExpired
-            ? 'Continue Free Edition'
-            : 'Continue Evaluation';
+            ? 'Use Free Version'
+            : _licenseStatus.isFirstLaunch
+                ? 'Start 30-Day Trial'
+                : 'Continue Free Trial';
 
-    await showDialog<void>(
+    final double trialProgress = _licenseStatus.isPro
+        ? 1.0
+        : (_licenseStatus.daysRemaining /
+                LicenseService.evaluationDurationDays)
+            .clamp(0.0, 1.0);
+
+    await showGeneralDialog<void>(
       context: context,
       barrierDismissible: !autoPrompt,
-      builder: (ctx) {
+      barrierLabel: 'EighthPage License',
+      barrierColor: const Color(0x99000000),
+      transitionDuration: const Duration(milliseconds: 190),
+      transitionBuilder: (ctx, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+      pageBuilder: (ctx, animation, secondaryAnimation) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
-            return AlertDialog(
-              backgroundColor: EighthPageColors.panelSurface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(4),
-                side: const BorderSide(color: EighthPageColors.border, width: 1),
-              ),
-              title: Text(
-                heading,
-                style: TextStyle(
-                  color: EighthPageColors.primaryText,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              content: SizedBox(
-                width: 420,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: EighthPageColors.elevatedSurface,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: EighthPageColors.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _licenseStatus.badgeLabel,
-                            style: const TextStyle(
-                              color: EighthPageColors.primaryText,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            subtitle,
-                            style: const TextStyle(
-                              color: EighthPageColors.secondaryText,
-                              fontSize: 12,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
+            return Center(
+              child: Transform.translate(
+                offset: dragOffset,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 320,
+                      maxWidth: 440,
                     ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Offline Pro License Key',
-                      style: TextStyle(
-                        color: EighthPageColors.secondaryText,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: keyController,
-                      maxLines: 3,
-                      style: const TextStyle(
-                        fontFamily: EighthPageTheme.screenplayFontFamily,
-                        color: EighthPageColors.primaryText,
-                        fontSize: 11.5,
-                      ),
-                      decoration: const InputDecoration(
-                        hintText: '<base64_payload>.<base64_ed25519_signature>',
-                      ),
-                    ),
-                    if (feedbackError != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        feedbackError!,
-                        style: const TextStyle(
-                          color: EighthPageColors.secondaryText,
-                          fontSize: 12,
+                    child: Material(
+                      color: EighthPageColors.panelSurface,
+                      elevation: 18,
+                      shadowColor: const Color(0xCC000000),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        side: const BorderSide(
+                          color: EighthPageColors.focusedBorder,
+                          width: 1,
                         ),
                       ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                if (!_licenseStatus.isPro)
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: EighthPageColors.border),
-                      foregroundColor: EighthPageColors.primaryText,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
+                      clipBehavior: Clip.antiAlias,
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanUpdate: (details) {
+                                setModalState(() {
+                                  dragOffset += details.delta;
+                                });
+                              },
+                              child: Container(
+                                height: 34,
+                                padding: const EdgeInsets.only(
+                                  left: 12,
+                                  right: 6,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: EighthPageColors.elevatedSurface,
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: EighthPageColors.border,
+                                      width: 1,
+                                    ),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const EighthPageLogo(
+                                      size: 16,
+                                      showTile: false,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        windowTitle,
+                                        style: const TextStyle(
+                                          color: EighthPageColors.secondaryText,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: () => Navigator.of(ctx).pop(),
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 26,
+                                        minHeight: 26,
+                                      ),
+                                      iconSize: 14,
+                                      tooltip: dismissLabel,
+                                      icon: const Icon(
+                                        Icons.close,
+                                        color: EighthPageColors.mutedText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                18,
+                                16,
+                                18,
+                                16,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    statusHeadline,
+                                    style: const TextStyle(
+                                      color: EighthPageColors.primaryText,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (!_licenseStatus.isPro) ...[
+                                    const SizedBox(height: 8),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(2),
+                                      child: Container(
+                                        height: 4,
+                                        width: double.infinity,
+                                        color: EighthPageColors.elevatedSurface,
+                                        alignment: Alignment.centerLeft,
+                                        child: AnimatedFractionallySizedBox(
+                                          duration: const Duration(
+                                            milliseconds: 240,
+                                          ),
+                                          curve: Curves.easeOutCubic,
+                                          widthFactor: trialProgress,
+                                          child: Container(
+                                            color: _licenseStatus.isExpired
+                                                ? EighthPageColors.mutedText
+                                                : EighthPageColors.primaryText,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    bodyCopy,
+                                    style: const TextStyle(
+                                      color: EighthPageColors.secondaryText,
+                                      fontSize: 12.2,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                  if (!_licenseStatus.isPro && showKeyInput) ...[
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: keyController,
+                                      autofocus: true,
+                                      maxLines: 2,
+                                      style: const TextStyle(
+                                        fontFamily:
+                                            EighthPageTheme.screenplayFontFamily,
+                                        color: EighthPageColors.primaryText,
+                                        fontSize: 11.5,
+                                      ),
+                                      decoration: const InputDecoration(
+                                        hintText:
+                                            '<base64_payload>.<base64_ed25519_signature>',
+                                      ),
+                                    ),
+                                    if (feedbackError != null) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        feedbackError!,
+                                        style: const TextStyle(
+                                          color: EighthPageColors.secondaryText,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                  const SizedBox(height: 16),
+                                  Wrap(
+                                    alignment: WrapAlignment.end,
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      if (!_licenseStatus.isPro)
+                                        OutlinedButton(
+                                          style: OutlinedButton.styleFrom(
+                                            side: const BorderSide(
+                                              color: EighthPageColors.border,
+                                            ),
+                                            foregroundColor:
+                                                EighthPageColors.primaryText,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 10,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                          ),
+                                          onPressed: () {
+                                            if (Platform.isLinux) {
+                                              Process.start(
+                                                'xdg-open',
+                                                ['https://eighthpage.com'],
+                                              );
+                                            }
+                                          },
+                                          child: const Text('Buy Pro License'),
+                                        ),
+                                      if (!_licenseStatus.isPro &&
+                                          !showKeyInput)
+                                        OutlinedButton(
+                                          style: OutlinedButton.styleFrom(
+                                            side: const BorderSide(
+                                              color: EighthPageColors.border,
+                                            ),
+                                            foregroundColor:
+                                                EighthPageColors.secondaryText,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 10,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                          ),
+                                          onPressed: () {
+                                            setModalState(() {
+                                              showKeyInput = true;
+                                            });
+                                          },
+                                          child: const Text('Enter License Key'),
+                                        ),
+                                      if (!_licenseStatus.isPro && showKeyInput)
+                                        FilledButton(
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor:
+                                                EighthPageColors.primaryText,
+                                            foregroundColor:
+                                                EighthPageColors.deskVoid,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 10,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                          ),
+                                          onPressed: () async {
+                                            final res = await widget
+                                                .licenseService
+                                                .activateLicenseKey(
+                                                  keyController.text,
+                                                );
+                                            if (!ctx.mounted) return;
+                                            if (res.isPro) {
+                                              setState(
+                                                () => _licenseStatus = res,
+                                              );
+                                              Navigator.of(ctx).pop();
+                                            } else {
+                                              setModalState(() {
+                                                feedbackError =
+                                                    res.errorMessage ??
+                                                        'Invalid license key.';
+                                              });
+                                            }
+                                          },
+                                          child: const Text('Activate Key'),
+                                        ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 10,
+                                          ),
+                                        ),
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(),
+                                        child: Text(
+                                          dismissLabel,
+                                          style: const TextStyle(
+                                            color:
+                                                EighthPageColors.secondaryText,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    onPressed: () {
-                      if (Platform.isLinux) {
-                        Process.start('xdg-open', ['https://eighthpage.com']);
-                      }
-                    },
-                    child: const Text('Buy Pro License'),
-                  ),
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: Text(
-                    dismissLabel,
-                    style: const TextStyle(color: EighthPageColors.secondaryText),
                   ),
                 ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: EighthPageColors.primaryText,
-                    foregroundColor: EighthPageColors.deskVoid,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                  onPressed: () async {
-                    final res = await widget.licenseService
-                        .activateLicenseKey(keyController.text);
-                    if (!ctx.mounted) return;
-                    if (res.isPro) {
-                      setState(() => _licenseStatus = res);
-                      Navigator.of(ctx).pop();
-                    } else {
-                      setModalState(() {
-                        feedbackError =
-                            res.errorMessage ?? 'Invalid license key.';
-                      });
-                    }
-                  },
-                  child: const Text('Activate Key'),
-                ),
-              ],
+              ),
             );
           },
         );
       },
     );
+    keyController.dispose();
   }
 
   String _abbreviatePath(String fullPath) {

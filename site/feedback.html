@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EighthPage Feedback — Report Bugs &amp; Request Features</title>
+  <meta name="description" content="Submit bug reports, feature requests, and workflow upgrades for EighthPage on Linux, Windows, and macOS. Track public improvements directly on GitHub." />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Eighth Tech" />
+  <link rel="canonical" href="https://eighthpage-site.vercel.app/feedback" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/eighthpage-logo.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EighthPage" />
+  <meta property="og:title" content="EighthPage Feedback — Report Bugs &amp; Request Features" />
+  <meta property="og:description" content="Submit bug reports, feature requests, and workflow upgrades for EighthPage on Linux, Windows, and macOS." />
+  <meta property="og:url" content="https://eighthpage-site.vercel.app/feedback" />
+  <meta property="og:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="EighthPage Feedback — Report Bugs &amp; Request Features" />
+  <meta name="twitter:description" content="Submit bug reports, feature requests, and workflow upgrades for EighthPage." />
+  <meta name="twitter:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "EighthPage Feedback — Report Bugs & Request Features",
+    "description": "Submit bug reports, feature requests, and workflow upgrades for EighthPage on Linux, Windows, and macOS.",
+    "url": "https://eighthpage-site.vercel.app/feedback",
+    "dateModified": "2026-12-14",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a href="/" class="brand" aria-label="EighthPage Home">
+        <img src="/favicon.svg" width="22" height="22" alt="EighthPage emblem" />
+        <span>EighthPage</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">Overview</a>
+        <a href="/download">Download</a>
+        <a href="/guide">Guide</a>
+        <a href="/feedback" class="active">Feedback</a>
+        <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-header">
+      <span class="eyebrow">Issue Tracker &amp; Roadmap</span>
+      <h1>Feedback, Upgrades &amp; Bug Reports</h1>
+      <p class="lead">Found a pagination quirk, want a new Fountain/FDX shortcut, or have an idea for the next studio release? Format a structured report below.</p>
+    </div>
+
+    <section>
+      <h2>Submit a Report</h2>
+      <form id="feedback-form" class="form-card">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="category">Submission Type</label>
+            <select id="category" name="category">
+              <option value="bug">Bug Report</option>
+              <option value="enhancement">Feature / Upgrade Request</option>
+              <option value="feedback">General Workflow Feedback</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="platform">Operating System</label>
+            <select id="platform" name="platform">
+              <option value="Arch Linux">Arch Linux</option>
+              <option value="Linux (Other)">Linux (Ubuntu / Fedora / Other)</option>
+              <option value="Windows 10 / 11">Windows 10 / 11</option>
+              <option value="macOS">macOS</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="version">App Version</label>
+            <input id="version" name="version" type="text" value="v0.2.0-20" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="summary">Short Summary</label>
+          <input id="summary" name="summary" type="text" placeholder="e.g., Add keyboard shortcut to toggle Dual Dialogue" required />
+        </div>
+
+        <div class="form-group">
+          <label for="details">Details / Steps to Reproduce</label>
+          <textarea id="details" name="details" placeholder="Describe what happened, what you expected, or how the upgrade should behave..." required></textarea>
+        </div>
+
+        <div class="cta-row">
+          <button type="submit" class="btn btn-primary">Open Pre-Filled GitHub Issue</button>
+          <button type="button" id="copy-report" class="btn btn-secondary">Copy Formatted Report</button>
+        </div>
+        <p id="status-note" class="status-note" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section>
+      <h2>Public Issue Tracker</h2>
+      <div class="license-box">
+        <div class="license-copy">
+          <h3>Track Open Bugs &amp; Planned Upgrades</h3>
+          <p>
+            Browse existing bug reports, upvote requested studio features, or follow release milestones directly on the public EighthPage repository.
+          </p>
+        </div>
+        <a class="btn btn-secondary" href="https://github.com/bravinevans/EighthPage/issues" target="_blank" rel="noopener">View Open Issues</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span>© 2026 Eighth Tech • Built by Bravin Evans Kiplagat</span>
+    <span><a href="/">Overview</a> · <a href="/download">Download</a> · <a href="/guide">Guide</a> · <a href="/feedback">Feedback</a></span>
+  </footer>
+
+  <script>
+    (function () {
+      const form = document.getElementById("feedback-form");
+      const copyBtn = document.getElementById("copy-report");
+      const statusEl = document.getElementById("status-note");
+
+      const prefixMap = {
+        bug: "[Bug] ",
+        enhancement: "[Feature] ",
+        feedback: "[Feedback] "
+      };
+
+      function buildPayload() {
+        const category = document.getElementById("category").value;
+        const platform = document.getElementById("platform").value;
+        const version = document.getElementById("version").value.trim() || "v0.2.0-20";
+        const summary = document.getElementById("summary").value.trim();
+        const details = document.getElementById("details").value.trim();
+
+        const title = (prefixMap[category] || "") + summary;
+        const body = [
+          "### Environment",
+          "- **OS:** " + platform,
+          "- **EighthPage Version:** " + version,
+          "- **Type:** " + category,
+          "",
+          "### Details",
+          details
+        ].join("\n");
+
+        return { category, title, body };
+      }
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const { category, title, body } = buildPayload();
+        const url =
+          "https://github.com/bravinevans/EighthPage/issues/new?labels=" +
+          encodeURIComponent(category) +
+          "&title=" +
+          encodeURIComponent(title) +
+          "&body=" +
+          encodeURIComponent(body);
+        statusEl.textContent = "Opening pre-filled issue on GitHub...";
+        window.open(url, "_blank", "noopener");
+      });
+
+      copyBtn.addEventListener("click", async function () {
+        if (!form.reportValidity()) return;
+        const { title, body } = buildPayload();
+        const text = title + "\n\n" + body;
+        try {
+          await navigator.clipboard.writeText(text);
+          statusEl.textContent = "Formatted report copied to clipboard.";
+        } catch (_) {
+          statusEl.textContent = "Clipboard blocked—select and copy your text above.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EighthPage Changelog — Desktop Release History</title>
+  <meta name="description" content="Release notes and version history for EighthPage across Linux, Windows, and macOS, including shooting-script PDF import, virtualized canvas scrolling, and Ed25519 licensing." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="author" content="Eighth Tech" />
+  <link rel="canonical" href="https://eighthpage-site.vercel.app/changelog" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/eighthpage-logo.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EighthPage" />
+  <meta property="og:title" content="EighthPage Changelog — Desktop Release History" />
+  <meta property="og:description" content="Release notes and version history for EighthPage across Linux, Windows, and macOS." />
+  <meta property="og:url" content="https://eighthpage-site.vercel.app/changelog" />
+  <meta property="og:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="EighthPage Changelog — Desktop Release History" />
+  <meta name="twitter:description" content="Release notes and version history for EighthPage across Linux, Windows, and macOS." />
+  <meta name="twitter:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "EighthPage Changelog — Desktop Release History",
+    "description": "Release notes and version history for EighthPage across Linux, Windows, and macOS.",
+    "url": "https://eighthpage-site.vercel.app/changelog",
+    "dateModified": "2026-12-14",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <span>EighthPage 0.2.0-20 • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span><a href="/changelog">Release Notes</a> · <a href="/guide#fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
+    </div>
+  </div>
+
+  <header>
+    <div class="wrap nav">
+      <a href="/" class="brand" aria-label="EighthPage Home">
+        <img src="/favicon.svg" width="22" height="22" alt="EighthPage emblem" />
+        <span>EighthPage</span>
+        <span class="brand-sub">STUDIO</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">Overview</a>
+        <a href="/download">Download</a>
+        <a href="/license">License</a>
+        <a href="/guide">Guide</a>
+        <a href="/changelog" class="active">Changelog</a>
+        <a href="/feedback">Feedback</a>
+        <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-header">
+      <span class="kicker">RELEASE HISTORY</span>
+      <h1>Desktop Changelog</h1>
+      <p class="lead">Tracked improvements across Linux, Windows, and macOS builds.</p>
+    </div>
+
+    <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-20</h3>
+          <span class="kicker" style="margin: 0;">December 14, 2026 • Arch Linux, Windows x64, macOS</span>
+        </div>
+        <ul class="changelog-list">
+          <li><strong>Shooting-Script PDF Import:</strong> Added multi-page studio PDF extraction with automatic title page metadata parsing, numbered scene heading detection, and revision header cleanup.</li>
+          <li><strong>Virtualized 60 FPS Canvas:</strong> Replaced full-document layout rendering with a virtualized screenplay list for lag-free scrolling on 130+ page feature scripts.</li>
+          <li><strong>Desktop Menu Bar &amp; Native File Dialogs:</strong> Added top-level <code>File</code>, <code>Edit</code>, <code>View</code>, and <code>Format</code> menus with non-blocking OS open/save/export dialogs.</li>
+          <li><strong>Non-Locking Evaluation Dialog:</strong> Refined the draggable WinRAR-style evaluation notice so scripts never lock and exports never block.</li>
+        </ul>
+      </div>
+
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-19</h3>
+          <span class="kicker" style="margin: 0;">December 14, 2026 • Arch Linux, Windows x64, macOS</span>
+        </div>
+        <ul class="changelog-list">
+          <li><strong>Offline Ed25519 Licensing:</strong> Pinned production Ed25519 public key verification for offline perpetual registration without network checks.</li>
+          <li><strong>Cross-Platform Release Packaging:</strong> Standardized release artifacts as <code>eighthpage-0.2.0-20-x86_64.pkg.tar.zst</code>, <code>EighthPage-windows-x64.zip</code>, and <code>EighthPage-macos.dmg</code>.</li>
+          <li><strong>WGA Pagination &amp; Codecs:</strong> Added round-trip <code>.fountain</code> and Final Draft <code>.fdx</code> support, Dual Dialogue, Scenes sidebar, and US Letter PDF compilation.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4>EighthPage</h4>
+          <p>Native desktop screenwriting studio built by Eighth Tech for working writers on Linux, Windows, and macOS.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Software</h4>
+          <ul>
+            <li><a href="/">Overview</a></li>
+            <li><a href="/download">Download Installers</a></li>
+            <li><a href="/license">Perpetual License</a></li>
+            <li><a href="/changelog">Release Changelog</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="/guide#fountain">Fountain Syntax</a></li>
+            <li><a href="/guide#shortcuts">Keyboard Shortcuts</a></li>
+            <li><a href="/guide#pdf-import">Shooting-Script PDF Import</a></li>
+            <li><a href="/guide#licensing">Offline Key Activation</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Support &amp; Source</h4>
+          <ul>
+            <li><a href="/feedback">Report a Bug</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage/releases" target="_blank" rel="noopener">Release Archives</a></li>
+            <li><a href="/sitemap.xml">XML Sitemap</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Eighth Tech</span>
+        <span>Offline-First • Zero Telemetry • Ed25519 Verified</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

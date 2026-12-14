@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="in08yVdHKVrlal_RrKRapTHSEYmbE7mnj9u9vy8F4Vc" />
-  <title>EighthPage — Native Screenwriting Studio for Linux, Windows &amp; macOS</title>
-  <meta name="description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain and Final Draft (.fdx) support, zero telemetry, and offline licensing." />
+  <title>EighthPage — Desktop Screenwriting Studio for Linux, Windows &amp; macOS</title>
+  <meta name="description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain (.fountain), Final Draft (.fdx), shooting-script PDF import, and offline Ed25519 licensing." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="author" content="Eighth Tech" />
   <link rel="canonical" href="https://eighthpage-site.vercel.app/" />
@@ -13,13 +13,13 @@
   <link rel="apple-touch-icon" href="/eighthpage-logo.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="EighthPage" />
-  <meta property="og:title" content="EighthPage — Native Screenwriting Studio for Linux, Windows &amp; macOS" />
-  <meta property="og:description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain and Final Draft (.fdx) support, zero telemetry, and offline licensing." />
+  <meta property="og:title" content="EighthPage — Desktop Screenwriting Studio for Linux, Windows &amp; macOS" />
+  <meta property="og:description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain (.fountain), Final Draft (.fdx), shooting-script PDF import, and offline Ed25519 licensing." />
   <meta property="og:url" content="https://eighthpage-site.vercel.app/" />
   <meta property="og:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="EighthPage — Native Screenwriting Studio for Desktop" />
-  <meta name="twitter:description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain, Final Draft (.fdx), zero telemetry, and offline Ed25519 licensing." />
+  <meta name="twitter:title" content="EighthPage — Desktop Screenwriting Studio" />
+  <meta name="twitter:description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain, Final Draft (.fdx), and offline Ed25519 licensing." />
   <meta name="twitter:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
   <link rel="stylesheet" href="/style.css" />
   <script type="application/ld+json">
@@ -48,17 +48,26 @@
   </script>
 </head>
 <body>
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <span>EighthPage 0.2.0-20 • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span><a href="/changelog">Release Notes</a> · <a href="/guide#fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
+    </div>
+  </div>
+
   <header>
     <div class="wrap nav">
       <a href="/" class="brand" aria-label="EighthPage Home">
         <img src="/favicon.svg" width="22" height="22" alt="EighthPage emblem" />
         <span>EighthPage</span>
+        <span class="brand-sub">STUDIO</span>
       </a>
       <nav class="nav-links" aria-label="Primary Navigation">
         <a href="/" class="active">Overview</a>
         <a href="/download">Download</a>
         <a href="/license">License</a>
         <a href="/guide">Guide</a>
+        <a href="/changelog">Changelog</a>
         <a href="/feedback">Feedback</a>
         <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
       </nav>
@@ -67,82 +76,162 @@
 
   <main class="wrap">
     <section class="hero">
-      <span class="kicker">EIGHTH TECH • DESKTOP SCREENWRITING STUDIO</span>
-      <h1>A screenplay editor that gets out of the way and stays on your machine.</h1>
-      <p class="lead">
-        Native WGA US Letter pagination, shooting-script PDF import, and round-trip Fountain and Final Draft (.fdx) editing for Windows, macOS, and Linux. No subscriptions, no cloud accounts, and no telemetry.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="/download">Download for Desktop</a>
-        <a class="btn btn-secondary" href="#live-preview">Try Live Formatting</a>
+      <div class="hero-split">
+        <div>
+          <span class="kicker">WGA PAGINATION • FOUNTAIN • FINAL DRAFT (.FDX)</span>
+          <h1>Native screenplay software built for offline speed and clean files.</h1>
+          <p class="lead">
+            EighthPage formats plain-text Fountain, Final Draft (.fdx), and studio shooting-script PDFs into strict WGA US Letter pages on Windows, macOS, and Linux. Zero cloud accounts, zero subscriptions, and zero telemetry.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="/download">All Downloads &amp; Installers</a>
+            <a class="btn btn-secondary" href="/guide">Syntax &amp; Shortcuts</a>
+          </div>
+          <p class="meta-note">30-day full evaluation • Never locks your scripts • Local Ed25519 key verification</p>
+        </div>
+
+        <div class="release-box" aria-label="Direct Desktop Downloads">
+          <div class="release-box-head">
+            <span>LATEST RELEASE</span>
+            <span>0.2.0-20</span>
+          </div>
+          <div class="release-row">
+            <div>
+              <span class="release-os">Arch Linux (x86_64)</span>
+              <span class="release-file">eighthpage-0.2.0-20-x86_64.pkg.tar.zst</span>
+            </div>
+            <a class="btn btn-secondary btn-sm" href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-20-x86_64.pkg.tar.zst">Download</a>
+          </div>
+          <div class="release-row">
+            <div>
+              <span class="release-os">Windows 10 / 11 (x64)</span>
+              <span class="release-file">EighthPage-windows-x64.zip</span>
+            </div>
+            <a class="btn btn-secondary btn-sm" href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-windows-x64.zip">Download</a>
+          </div>
+          <div class="release-row">
+            <div>
+              <span class="release-os">macOS (Apple Silicon &amp; Intel)</span>
+              <span class="release-file">EighthPage-macos.dmg</span>
+            </div>
+            <a class="btn btn-secondary btn-sm" href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-macos.dmg">Download</a>
+          </div>
+        </div>
       </div>
-      <p class="meta-note">30-day full evaluation • Never locks your files • Offline Ed25519 license key</p>
 
       <div id="live-preview" class="studio-preview">
         <div class="studio-bar">
           <div class="studio-tabs" role="tablist" aria-label="Sample Script Presets">
-            <button type="button" class="tab-btn is-active" data-preset="raw">Unformatted Plain Text</button>
-            <button type="button" class="tab-btn" data-preset="fountain">Fountain Draft</button>
-            <button type="button" class="tab-btn" data-preset="shooting">Shooting Script Import</button>
+            <button type="button" class="tab-btn is-active" data-preset="raw">Plain Text Auto-Format</button>
+            <button type="button" class="tab-btn" data-preset="fountain">Fountain Markup</button>
+            <button type="button" class="tab-btn" data-preset="shooting">Shooting Script PDF</button>
           </div>
           <span class="studio-meta" id="preview-stats">12pt Courier Prime • US Letter</span>
         </div>
         <div class="studio-panes">
           <div class="pane-raw">
-            <span class="pane-label">Raw Input (Editable)</span>
+            <span class="pane-label">Raw Input (Type or Edit Live)</span>
             <textarea id="raw-script-editor" class="raw-input" spellcheck="false"></textarea>
           </div>
           <div class="pane-page">
-            <span class="pane-label">Formatted WGA Page Output</span>
+            <span class="pane-label">WGA US Letter Output</span>
             <div id="formatted-page-output" class="page-sheet"></div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="features">
-      <h2>Built for Daily Drafting and Revisions</h2>
-      <div class="grid">
-        <div class="card">
-          <span class="card-tag">PAGINATION &amp; LAYOUT</span>
-          <h3>WGA US Letter Pagination</h3>
-          <p>12pt Courier Prime layout with scene-heading widow protection, automatic (MORE) and (CONT'D) markers, eighth-page estimates, and side-by-side Dual Dialogue.</p>
-        </div>
-        <div class="card">
-          <span class="card-tag">FILE FORMATS</span>
-          <h3>Fountain, .FDX &amp; Shooting PDFs</h3>
-          <p>Import and export plain-text .fountain and Final Draft .fdx files, import unformatted plain text, and parse multi-page shooting-script PDFs into editable blocks.</p>
-        </div>
-        <div class="card">
-          <span class="card-tag">BREAKDOWN &amp; REVISIONS</span>
-          <h3>Scenes Sidebar &amp; Revision Colors</h3>
-          <p>Jump straight to numbered scenes, manage title page credits, track production revision colors, and export print-ready US Letter PDFs locally.</p>
-        </div>
-        <div class="card">
-          <span class="card-tag">LOCAL OWNERSHIP</span>
-          <h3>Offline Ed25519 Licensing</h3>
-          <p>Run completely offline with zero network telemetry. After the 30-day evaluation, a non-locking reminder lets you keep writing or register with a local Ed25519 key.</p>
-        </div>
-      </div>
+    <section id="specs">
+      <h2>Technical Specifications &amp; File Compatibility</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 24%;">Subsystem</th>
+            <th>Specification</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Typography &amp; Page</strong></td>
+            <td>12pt Courier Prime, 8.5 × 11 in US Letter, 1.5 in left margin, 1.0 in top/bottom/right margins, automatic <code>(MORE)</code> / <code>(CONT'D)</code> splits, and eighth-of-a-page breakdown tracking.</td>
+          </tr>
+          <tr>
+            <td><strong>Supported Formats</strong></td>
+            <td>Native UTF-8 Fountain (<code>.fountain</code>), Final Draft XML (<code>.fdx</code>) round-trip import/export, heuristic plain-text (<code>.txt</code>) auto-formatting, studio shooting-script <code>.pdf</code> import, and unwatermarked US Letter <code>.pdf</code> export.</td>
+          </tr>
+          <tr>
+            <td><strong>Production Tools</strong></td>
+            <td>Title Page metadata editor, side-by-side Dual Dialogue (<code>^</code>), Scenes navigation sidebar, Character/Location autocomplete, and colored production revision tracking.</td>
+          </tr>
+          <tr>
+            <td><strong>Rendering Engine</strong></td>
+            <td>60 FPS virtualized screenplay canvas built with native desktop toolkits (GTK3/Impeller on Linux, Win32 on Windows, Cocoa/Metal on macOS).</td>
+          </tr>
+          <tr>
+            <td><strong>Privacy &amp; Licensing</strong></td>
+            <td>Zero network requests and zero telemetry. 30-day full evaluation followed by a non-locking WinRAR-style reminder; optional one-time offline Ed25519 perpetual key.</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="license">
-      <h2>Perpetual Licensing, Not Rent</h2>
+      <h2>Perpetual Personal License</h2>
       <div class="license-box">
         <div class="license-copy">
-          <h3>Evaluate Free for 30 Days • Pay Once to Register</h3>
+          <h3>30-Day Full Evaluation • One-Time Registration</h3>
           <p>
-            Your scripts stay yours even if you hold off on registering. When you buy a personal license, you get a compact offline key that works across your Windows, macOS, and Linux machines.
+            Every download is the complete studio edition. After 30 days, a dismissible evaluation reminder appears—your scripts never lock and exports never block. Register once with an offline Ed25519 license key tied to your name.
           </p>
         </div>
-        <a class="btn btn-primary" href="/license">See License Details</a>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="/license">License Details</a>
+          <a class="btn btn-secondary" href="/guide#licensing">Activation Guide</a>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="wrap">
-    <span>© 2026 Eighth Tech</span>
-    <span><a href="/">Overview</a> · <a href="/download">Download</a> · <a href="/license">License</a> · <a href="/guide">Guide</a> · <a href="/feedback">Feedback</a></span>
+  <footer>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4>EighthPage</h4>
+          <p>Native desktop screenwriting studio built by Eighth Tech for working writers on Linux, Windows, and macOS.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Software</h4>
+          <ul>
+            <li><a href="/">Overview</a></li>
+            <li><a href="/download">Download Installers</a></li>
+            <li><a href="/license">Perpetual License</a></li>
+            <li><a href="/changelog">Release Changelog</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="/guide#fountain">Fountain Syntax</a></li>
+            <li><a href="/guide#shortcuts">Keyboard Shortcuts</a></li>
+            <li><a href="/guide#pdf-import">Shooting-Script PDF Import</a></li>
+            <li><a href="/guide#licensing">Offline Key Activation</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Support &amp; Source</h4>
+          <ul>
+            <li><a href="/feedback">Report a Bug</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage/releases" target="_blank" rel="noopener">Release Archives</a></li>
+            <li><a href="/sitemap.xml">XML Sitemap</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Eighth Tech</span>
+        <span>Offline-First • Zero Telemetry • Ed25519 Verified</span>
+      </div>
+    </div>
   </footer>
 
   <script>

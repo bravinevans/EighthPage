@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EighthPage Guide — Fountain Syntax & Offline Activation</title>
+  <title>EighthPage Guide — Fountain Syntax &amp; Offline Activation</title>
   <meta name="description" content="Plain-text Fountain screenplay formatting, desktop shortcuts for Linux, Windows, and macOS, WGA US Letter layout rules, and offline Ed25519 license activation." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="author" content="Eighth Tech" />
@@ -12,46 +12,55 @@
   <link rel="apple-touch-icon" href="/eighthpage-logo.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="EighthPage" />
-  <meta property="og:title" content="EighthPage Guide — Fountain Syntax & Offline Activation" />
+  <meta property="og:title" content="EighthPage Guide — Fountain Syntax &amp; Offline Activation" />
   <meta property="og:description" content="Plain-text Fountain screenplay formatting, desktop shortcuts for Linux, Windows, and macOS, WGA US Letter layout rules, and offline Ed25519 license activation." />
   <meta property="og:url" content="https://eighthpage-site.vercel.app/guide" />
   <meta property="og:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="EighthPage Guide — Fountain Syntax & Offline Activation" />
-  <meta name="twitter:description" content="Plain-text Fountain screenplay formatting, desktop shortcuts for Linux, Windows, and macOS, WGA US Letter layout rules, and offline Ed25519 license activation." />
+  <meta name="twitter:title" content="EighthPage Guide — Fountain Syntax &amp; Offline Activation" />
+  <meta name="twitter:description" content="Plain-text Fountain screenplay formatting, keyboard shortcuts, and offline Ed25519 license activation for EighthPage." />
   <meta name="twitter:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
   <link rel="stylesheet" href="/style.css" />
   <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "TechArticle",
-  "headline": "EighthPage Screenwriting & Offline License Guide",
-  "description": "Plain-text Fountain screenplay formatting, desktop shortcuts for Linux, Windows, and macOS, WGA US Letter layout rules, and offline Ed25519 license activation.",
-  "url": "https://eighthpage-site.vercel.app/guide",
-  "dateModified": "2026-12-14",
-  "author": {
-    "@type": "Organization",
-    "name": "Eighth Tech"
-  },
-  "publisher": {
-    "@type": "Organization",
-    "name": "Eighth Tech"
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "EighthPage Screenwriting & Offline License Guide",
+    "description": "Plain-text Fountain screenplay formatting, desktop shortcuts for Linux, Windows, and macOS, WGA US Letter layout rules, and offline Ed25519 license activation.",
+    "url": "https://eighthpage-site.vercel.app/guide",
+    "dateModified": "2026-12-14",
+    "author": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    }
   }
-}
   </script>
 </head>
 <body>
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <span>EighthPage 0.2.0-20 • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span><a href="/changelog">Release Notes</a> · <a href="/guide#fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
+    </div>
+  </div>
+
   <header>
     <div class="wrap nav">
       <a href="/" class="brand" aria-label="EighthPage Home">
         <img src="/favicon.svg" width="22" height="22" alt="EighthPage emblem" />
         <span>EighthPage</span>
+        <span class="brand-sub">STUDIO</span>
       </a>
       <nav class="nav-links" aria-label="Primary Navigation">
         <a href="/">Overview</a>
         <a href="/download">Download</a>
         <a href="/license">License</a>
         <a href="/guide" class="active">Guide</a>
+        <a href="/changelog">Changelog</a>
         <a href="/feedback">Feedback</a>
         <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
       </nav>
@@ -60,17 +69,29 @@
 
   <main class="wrap">
     <div class="page-header">
-      <span class="kicker">REFERENCE</span>
-      <h1>Formatting, Shortcuts &amp; Activation</h1>
-      <p class="lead">Plain-text Fountain structure, WGA page layout rules, desktop shortcuts, and offline license activation.</p>
+      <span class="kicker">DOCUMENTATION • SYNTAX &amp; WORKFLOW</span>
+      <h1>Screenwriting &amp; Studio Reference</h1>
+      <p class="lead">Fountain syntax conventions, plain-text auto-formatting rules, shooting-script PDF import behavior, keyboard shortcuts, and offline key activation.</p>
     </div>
 
-    <section>
-      <h2>Fountain Structure</h2>
-      <p style="color: var(--muted); font-size: 14px;">Native <code style="color: var(--text);">.fountain</code> files are readable plain text that render into WGA US Letter blocks on the canvas:</p>
-      <div class="code-box">Title: SANTA MANIAC
+    <div class="doc-layout">
+      <aside class="doc-sidebar" aria-label="Documentation Sections">
+        <span class="doc-sidebar-title">Contents</span>
+        <ul>
+          <li><a href="#fountain">Fountain Syntax</a></li>
+          <li><a href="#pdf-import">Shooting-Script PDF Import</a></li>
+          <li><a href="#shortcuts">Keyboard Shortcuts</a></li>
+          <li><a href="#licensing">Offline Key Activation</a></li>
+        </ul>
+      </aside>
+
+      <div class="doc-main">
+        <section id="fountain">
+          <h2>Fountain Syntax &amp; Plain Text</h2>
+          <p style="color: var(--muted);">EighthPage stores native scripts as clean UTF-8 <code>.fountain</code> files and automatically formats elements into WGA US Letter blocks as you type:</p>
+          <div class="code-box">Title: SANTA MANIAC
 Credit: Written by
-Author: Bravin Evans Kiplagat
+Author: Eighth Tech
 Draft date: December 2026
 
 INT. SUBWAY PLATFORM - NIGHT
@@ -84,61 +105,110 @@ COLE
 He's already ten minutes late.
 
 CUT TO:</div>
-    </section>
+        </section>
 
-    <section>
-      <h2>Shortcuts &amp; Tools</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Action</th>
-            <th>Shortcut / Menu</th>
-            <th>Behavior</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>New Screenplay</td>
-            <td><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>N</kbd></td>
-            <td>Starts a new screenplay document</td>
-          </tr>
-          <tr>
-            <td>Open Script</td>
-            <td><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>O</kbd></td>
-            <td>Opens <code>.fountain</code>, <code>.fdx</code>, <code>.txt</code>, or shooting-script <code>.pdf</code> files</td>
-          </tr>
-          <tr>
-            <td>Save / Export</td>
-            <td><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>S</kbd></td>
-            <td>Saves Fountain source or exports WGA US Letter PDF / <code>.fdx</code></td>
-          </tr>
-          <tr>
-            <td>Dual Dialogue</td>
-            <td><code>Format</code> menu or <code>^</code></td>
-            <td>Aligns two speaking blocks side-by-side</td>
-          </tr>
-          <tr>
-            <td>Scenes &amp; Revisions</td>
-            <td>Side Panels</td>
-            <td>Jump between scenes, edit title page fields, and toggle revision colors</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
+        <section id="pdf-import">
+          <h2>Shooting-Script PDF &amp; Plain-Text Import</h2>
+          <p style="color: var(--muted);">Opening a <code>.pdf</code> or <code>.txt</code> file runs EighthPage's structural importer to reconstruct editable screenplay elements:</p>
+          <ul class="steps" style="margin-top: 10px;">
+            <li><strong>Title Page Extraction:</strong> Captures Title, Credit, Author, and Draft Date metadata into the Title Page inspector.</li>
+            <li><strong>Numbered &amp; Unpunctuated Scenes:</strong> Normalizes numbered studio scene headings (<code>14 INT. ROOM - DAY 14</code>) as well as lowercase plain-text cues (<code>int room day</code>).</li>
+            <li><strong>Noise Stripping:</strong> Filters running revision date headers, page numbers, <code>(MORE)</code> markers, and trailing OCR artifacts after <code>THE END</code>.</li>
+          </ul>
+        </section>
 
-    <section id="licensing">
-      <h2>Offline Key Activation</h2>
-      <ol class="steps">
-        <li><strong>Copy the license key:</strong> Copy the full <code>&lt;payload&gt;.&lt;signature&gt;</code> string.</li>
-        <li><strong>Open the license prompt:</strong> Click the evaluation status badge in the Hub.</li>
-        <li><strong>Paste and confirm:</strong> Submit the key to verify the Ed25519 signature offline and register your copy.</li>
-      </ol>
-    </section>
+        <section id="shortcuts">
+          <h2>Core Shortcuts &amp; Studio Tools</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>Shortcut / Menu</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>New Screenplay</strong></td>
+                <td><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>N</kbd></td>
+                <td>Creates a new screenplay with starter scene heading</td>
+              </tr>
+              <tr>
+                <td><strong>Open / Import Script</strong></td>
+                <td><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>O</kbd></td>
+                <td>Opens <code>.fountain</code>, Final Draft <code>.fdx</code>, <code>.txt</code>, or <code>.pdf</code></td>
+              </tr>
+              <tr>
+                <td><strong>Save / Export</strong></td>
+                <td><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>S</kbd></td>
+                <td>Writes UTF-8 Fountain or exports WGA US Letter PDF / <code>.fdx</code></td>
+              </tr>
+              <tr>
+                <td><strong>Dual Dialogue</strong></td>
+                <td><code>Format</code> menu or <code>^</code></td>
+                <td>Places two speaking blocks side-by-side on the page</td>
+              </tr>
+              <tr>
+                <td><strong>Scenes &amp; Revisions</strong></td>
+                <td>Right Inspector Panel</td>
+                <td>Jump between numbered scenes and toggle production revision colors</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="licensing">
+          <h2>Activating Your Offline License Key</h2>
+          <ol class="steps">
+            <li><strong>Copy your license string:</strong> Copy the full <code>&lt;payload&gt;.&lt;signature&gt;</code> key.</li>
+            <li><strong>Open the license prompt:</strong> Launch EighthPage and click the evaluation status badge in the Project Hub.</li>
+            <li><strong>Paste and confirm:</strong> Submit the key to verify the Ed25519 signature locally with zero internet access.</li>
+          </ol>
+        </section>
+      </div>
+    </div>
   </main>
 
-  <footer class="wrap">
-    <span>© 2026 Eighth Tech</span>
-    <span><a href="/">Overview</a> · <a href="/download">Download</a> · <a href="/license">License</a> · <a href="/guide">Guide</a> · <a href="/feedback">Feedback</a></span>
+  <footer>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4>EighthPage</h4>
+          <p>Native desktop screenwriting studio built by Eighth Tech for working writers on Linux, Windows, and macOS.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Software</h4>
+          <ul>
+            <li><a href="/">Overview</a></li>
+            <li><a href="/download">Download Installers</a></li>
+            <li><a href="/license">Perpetual License</a></li>
+            <li><a href="/changelog">Release Changelog</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="/guide#fountain">Fountain Syntax</a></li>
+            <li><a href="/guide#shortcuts">Keyboard Shortcuts</a></li>
+            <li><a href="/guide#pdf-import">Shooting-Script PDF Import</a></li>
+            <li><a href="/guide#licensing">Offline Key Activation</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Support &amp; Source</h4>
+          <ul>
+            <li><a href="/feedback">Report a Bug</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage/releases" target="_blank" rel="noopener">Release Archives</a></li>
+            <li><a href="/sitemap.xml">XML Sitemap</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Eighth Tech</span>
+        <span>Offline-First • Zero Telemetry • Ed25519 Verified</span>
+      </div>
+    </div>
   </footer>
 </body>
 </html>

@@ -65,6 +65,10 @@ class _HubScreenState extends State<HubScreen> {
       _loading = false;
     });
     await _checkCrashRecovery();
+    if (!mounted) return;
+    if (!license.isPro && (license.isFirstLaunch || license.isExpired)) {
+      await _showLicenseDialog(autoPrompt: true);
+    }
   }
 
   Future<void> _checkCrashRecovery() async {
@@ -392,18 +396,44 @@ class _HubScreenState extends State<HubScreen> {
     setState(() => _recentProjects = updated);
   }
 
-  Future<void> _showLicenseDialog() async {
+  Future<void> _showLicenseDialog({bool autoPrompt = false}) async {
     final keyController = TextEditingController();
     String? feedbackError;
 
+    final String heading = _licenseStatus.isPro
+        ? 'EighthPage Pro License'
+        : _licenseStatus.isExpired
+            ? '30-Day Pro Evaluation Ended'
+            : _licenseStatus.isFirstLaunch
+                ? 'Welcome to EighthPage — 30-Day Evaluation'
+                : 'EighthPage License';
+
+    final String subtitle = _licenseStatus.isPro
+        ? 'Licensed to ${_licenseStatus.licensee} • Offline Ed25519 verified'
+        : _licenseStatus.isExpired
+            ? 'Core Fountain writing & WGA PDF export remain free forever. Enter a Pro key to unlock Final Draft (.fdx), Title Page, Dual Dialogue, Scene Cards & Revision Mode.'
+            : 'Enjoy full unrestricted access to every Pro feature for 30 days—no account, no telemetry, and no forced subscription.';
+
+    final String dismissLabel = _licenseStatus.isPro
+        ? 'Close'
+        : _licenseStatus.isExpired
+            ? 'Continue Free Edition'
+            : 'Continue Evaluation';
+
     await showDialog<void>(
       context: context,
+      barrierDismissible: !autoPrompt,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             return AlertDialog(
-              title: const Text(
-                'EighthPage License',
+              backgroundColor: EighthPageColors.panelSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+                side: const BorderSide(color: EighthPageColors.border, width: 1),
+              ),
+              title: Text(
+                heading,
                 style: TextStyle(
                   color: EighthPageColors.primaryText,
                   fontSize: 15,
@@ -437,12 +467,11 @@ class _HubScreenState extends State<HubScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            _licenseStatus.isPro
-                                ? 'Licensed to ${_licenseStatus.licensee} • Offline Ed25519 verified'
-                                : '30-day offline evaluation • Zero telemetry or network calls',
+                            subtitle,
                             style: const TextStyle(
                               color: EighthPageColors.secondaryText,
                               fontSize: 12,
+                              height: 1.4,
                             ),
                           ),
                         ],
@@ -483,11 +512,27 @@ class _HubScreenState extends State<HubScreen> {
                 ),
               ),
               actions: [
+                if (!_licenseStatus.isPro)
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: EighthPageColors.border),
+                      foregroundColor: EighthPageColors.primaryText,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    onPressed: () {
+                      if (Platform.isLinux) {
+                        Process.start('xdg-open', ['https://eighthpage.com']);
+                      }
+                    },
+                    child: const Text('Buy Pro License'),
+                  ),
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text(
-                    'Close',
-                    style: TextStyle(color: EighthPageColors.secondaryText),
+                  child: Text(
+                    dismissLabel,
+                    style: const TextStyle(color: EighthPageColors.secondaryText),
                   ),
                 ),
                 FilledButton(

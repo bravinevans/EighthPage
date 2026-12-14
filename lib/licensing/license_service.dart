@@ -14,6 +14,7 @@ class LicenseStatus {
     required this.isPro,
     required this.daysRemaining,
     required this.isExpired,
+    this.isFirstLaunch = false,
     this.clockRollbackDetected = false,
     this.licensee,
     this.errorMessage,
@@ -22,6 +23,7 @@ class LicenseStatus {
   final bool isPro;
   final int daysRemaining;
   final bool isExpired;
+  final bool isFirstLaunch;
   final bool clockRollbackDetected;
   final String? licensee;
   final String? errorMessage;
@@ -54,6 +56,7 @@ class LicenseService {
   Future<LicenseStatus> evaluate() async {
     final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
     final state = await _readRawState();
+    final bool isFirstLaunch = state['firstLaunchMs'] == null;
     final int firstLaunchMs = (state['firstLaunchMs'] as num?)?.toInt() ?? nowMs;
     final int lastSeenMs = (state['lastSeenMs'] as num?)?.toInt() ?? nowMs;
     final storedKey = state['licenseKey'] as String?;
@@ -102,6 +105,7 @@ class LicenseService {
       isPro: false,
       daysRemaining: remaining,
       isExpired: remaining <= 0,
+      isFirstLaunch: isFirstLaunch,
     );
   }
 

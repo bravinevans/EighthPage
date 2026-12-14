@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shooting-Script PDF & .FDX Import — EighthPage Guide</title>
+  <meta name="description" content="Import studio shooting-script PDFs, Final Draft (.fdx) files, and plain-text (.txt) drafts into EighthPage with automatic scene heading and metadata parsing." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="author" content="Eighth Tech" />
+  <link rel="canonical" href="https://www.eighthpage.app/guide/pdf-import" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/eighthpage-logo.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="EighthPage" />
+  <meta property="og:title" content="Shooting-Script PDF & .FDX Import — EighthPage Guide" />
+  <meta property="og:description" content="Import studio shooting-script PDFs, Final Draft (.fdx) files, and plain-text (.txt) drafts into EighthPage with automatic scene heading and metadata parsing." />
+  <meta property="og:url" content="https://www.eighthpage.app/guide/pdf-import" />
+  <meta property="og:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Shooting-Script PDF & .FDX Import — EighthPage Guide" />
+  <meta name="twitter:description" content="Import studio shooting-script PDFs, Final Draft (.fdx) files, and plain-text (.txt) drafts into EighthPage with automatic scene heading and metadata parsing." />
+  <meta name="twitter:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Importing an Existing Script",
+    "description": "Import studio shooting-script PDFs, Final Draft (.fdx) files, and plain-text (.txt) drafts into EighthPage with automatic scene heading and metadata parsing.",
+    "url": "https://www.eighthpage.app/guide/pdf-import",
+    "dateModified": "2026-12-15",
+    "author": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <span>EighthPage 0.2.0-20 • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span><a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
+    </div>
+  </div>
+
+  <header>
+    <div class="wrap nav">
+      <a href="/" class="brand" aria-label="EighthPage Home">
+        <img src="/favicon.svg" width="22" height="22" alt="EighthPage emblem" />
+        <span>EighthPage</span>
+        <span class="brand-sub">STUDIO</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">Overview</a>
+        <a href="/download">Download</a>
+        <a href="/license">License</a>
+        <a href="/guide" class="active">Guide</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/feedback">Feedback</a>
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-header">
+      <span class="kicker">GUIDE 02 • SCRIPT IMPORT</span>
+      <h1>Importing an Existing Script</h1>
+      <p class="lead">Already have a screenplay? Here's how EighthPage brings shooting-script .pdf, Final Draft .fdx, and plain .txt files into the editor.</p>
+    </div>
+
+    <div class="doc-layout">
+      <aside class="doc-sidebar" aria-label="Documentation Sections">
+        <span class="doc-sidebar-title">Guide Topics</span>
+        <ul>
+          <li><a href="/guide">Guide Overview</a></li>
+          <li><a href="/guide/fountain">Fountain Syntax</a></li>
+          <li><a href="/guide/pdf-import" style="color: var(--text); border-left-color: var(--text); font-weight: 600;">PDF & Text Import</a></li>
+          <li><a href="/guide/shortcuts">Keyboard Shortcuts</a></li>
+          <li><a href="/guide/licensing">Offline Key Activation</a></li>
+        </ul>
+      </aside>
+
+      <div class="doc-main">
+        <section>
+          <h2>How Structural Import Works</h2>
+          <p style="color: var(--muted);">Opening a <code>.pdf</code>, <code>.fdx</code>, or <code>.txt</code> file runs EighthPage's parser to reconstruct editable screenplay blocks:</p>
+          <ul class="steps" style="margin-top: 12px;">
+            <li><strong>Final Draft (.fdx) Round-Trip:</strong> Preserves scene headings, action, character cues, parentheticals, dialogue, dual dialogue, transitions, and title page fields.</li>
+            <li><strong>Title Page Extraction:</strong> Captures Title, Credit, Author, and Draft Date metadata into the Title Page inspector when importing studio PDFs.</li>
+            <li><strong>Numbered &amp; Unpunctuated Scenes:</strong> Normalizes numbered shooting-script headings (<code>14 INT. ROOM - DAY 14</code>) as well as lowercase plain-text cues (<code>int room day</code>).</li>
+            <li><strong>Header &amp; Page-Number Cleanup:</strong> Strips running revision headers, page numbers, <code>(MORE)</code> markers, and trailing OCR noise after <code>THE END</code>.</li>
+          </ul>
+        </section>
+        <div class="cta-row" style="justify-content: space-between;">
+          <a class="btn btn-secondary" href="/guide/fountain">&larr; Working with Fountain</a>
+          <a class="btn btn-primary" href="/guide/shortcuts">Next: Keyboard Shortcuts &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4>EighthPage</h4>
+          <p>Native desktop screenwriting studio built by Eighth Tech for working writers on Linux, Windows, and macOS.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Software</h4>
+          <ul>
+            <li><a href="/">Overview</a></li>
+            <li><a href="/download">Download Installers</a></li>
+            <li><a href="/license">Perpetual License</a></li>
+            <li><a href="/changelog">Release Changelog</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="/guide/fountain">Fountain Syntax</a></li>
+            <li><a href="/guide/shortcuts">Keyboard Shortcuts</a></li>
+            <li><a href="/guide/pdf-import">Shooting-Script PDF Import</a></li>
+            <li><a href="/guide/licensing">Offline Key Activation</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Support &amp; Source</h4>
+          <ul>
+            <li><a href="/feedback">Report a Bug</a></li>
+            <li><a href="/privacy">Privacy Policy</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="/sitemap.xml">XML Sitemap</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Eighth Tech</span>
+        <span>Offline-First • Zero Telemetry • Ed25519 Verified</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

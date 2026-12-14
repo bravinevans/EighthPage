@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline License Key Activation — EighthPage Guide</title>
+  <meta name="description" content="How to activate an offline Ed25519 personal license key in EighthPage across Linux, Windows, and macOS without internet access." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="author" content="Eighth Tech" />
+  <link rel="canonical" href="https://www.eighthpage.app/guide/licensing" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/eighthpage-logo.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="EighthPage" />
+  <meta property="og:title" content="Offline License Key Activation — EighthPage Guide" />
+  <meta property="og:description" content="How to activate an offline Ed25519 personal license key in EighthPage across Linux, Windows, and macOS without internet access." />
+  <meta property="og:url" content="https://www.eighthpage.app/guide/licensing" />
+  <meta property="og:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Offline License Key Activation — EighthPage Guide" />
+  <meta name="twitter:description" content="How to activate an offline Ed25519 personal license key in EighthPage across Linux, Windows, and macOS without internet access." />
+  <meta name="twitter:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Activating Your License",
+    "description": "How to activate an offline Ed25519 personal license key in EighthPage across Linux, Windows, and macOS without internet access.",
+    "url": "https://www.eighthpage.app/guide/licensing",
+    "dateModified": "2026-12-15",
+    "author": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <span>EighthPage 0.2.0-20 • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span><a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
+    </div>
+  </div>
+
+  <header>
+    <div class="wrap nav">
+      <a href="/" class="brand" aria-label="EighthPage Home">
+        <img src="/favicon.svg" width="22" height="22" alt="EighthPage emblem" />
+        <span>EighthPage</span>
+        <span class="brand-sub">STUDIO</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">Overview</a>
+        <a href="/download">Download</a>
+        <a href="/license">License</a>
+        <a href="/guide" class="active">Guide</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/feedback">Feedback</a>
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-header">
+      <span class="kicker">GUIDE 04 • OFFLINE ACTIVATION</span>
+      <h1>Activating Your License</h1>
+      <p class="lead">What to do once you have an offline Ed25519 key string or when your 30-day evaluation window ends.</p>
+    </div>
+
+    <div class="doc-layout">
+      <aside class="doc-sidebar" aria-label="Documentation Sections">
+        <span class="doc-sidebar-title">Guide Topics</span>
+        <ul>
+          <li><a href="/guide">Guide Overview</a></li>
+          <li><a href="/guide/fountain">Fountain Syntax</a></li>
+          <li><a href="/guide/pdf-import">PDF & Text Import</a></li>
+          <li><a href="/guide/shortcuts">Keyboard Shortcuts</a></li>
+          <li><a href="/guide/licensing" style="color: var(--text); border-left-color: var(--text); font-weight: 600;">Offline Key Activation</a></li>
+        </ul>
+      </aside>
+
+      <div class="doc-main">
+        <section>
+          <h2>Three-Step Local Activation</h2>
+          <ol class="steps">
+            <li><strong>Copy your license string:</strong> Copy the full <code>&lt;payload&gt;.&lt;signature&gt;</code> key issued to your name.</li>
+            <li><strong>Open the license prompt:</strong> Launch EighthPage and click the evaluation status badge in the Project Hub (or open the license dialog).</li>
+            <li><strong>Paste and confirm:</strong> Submit the key to verify the Ed25519 signature locally against the embedded public key—no internet access required.</li>
+          </ol>
+          <p style="color: var(--muted); margin-top: 14px;">
+            Even without a key after 30 days, EighthPage never locks your scripts or blocks exports—you can dismiss the evaluation reminder and keep writing. See <a href="/license" style="color: var(--text);">Licensing &amp; Terms</a> for full details.
+          </p>
+        </section>
+        <div class="cta-row" style="justify-content: space-between;">
+          <a class="btn btn-secondary" href="/guide/shortcuts">&larr; Keyboard Shortcuts</a>
+          <a class="btn btn-primary" href="/download">Download EighthPage &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4>EighthPage</h4>
+          <p>Native desktop screenwriting studio built by Eighth Tech for working writers on Linux, Windows, and macOS.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Software</h4>
+          <ul>
+            <li><a href="/">Overview</a></li>
+            <li><a href="/download">Download Installers</a></li>
+            <li><a href="/license">Perpetual License</a></li>
+            <li><a href="/changelog">Release Changelog</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="/guide/fountain">Fountain Syntax</a></li>
+            <li><a href="/guide/shortcuts">Keyboard Shortcuts</a></li>
+            <li><a href="/guide/pdf-import">Shooting-Script PDF Import</a></li>
+            <li><a href="/guide/licensing">Offline Key Activation</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Support &amp; Source</h4>
+          <ul>
+            <li><a href="/feedback">Report a Bug</a></li>
+            <li><a href="/privacy">Privacy Policy</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="/sitemap.xml">XML Sitemap</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Eighth Tech</span>
+        <span>Offline-First • Zero Telemetry • Ed25519 Verified</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

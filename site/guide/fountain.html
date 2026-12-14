@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fountain Syntax Guide — EighthPage Desktop Studio</title>
+  <meta name="description" content="Write WGA-paginated screenplays in plain-text Fountain (.fountain) with scene headings, character cues, extensions, and dual dialogue in EighthPage." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="author" content="Eighth Tech" />
+  <link rel="canonical" href="https://www.eighthpage.app/guide/fountain" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/eighthpage-logo.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="EighthPage" />
+  <meta property="og:title" content="Fountain Syntax Guide — EighthPage Desktop Studio" />
+  <meta property="og:description" content="Write WGA-paginated screenplays in plain-text Fountain (.fountain) with scene headings, character cues, extensions, and dual dialogue in EighthPage." />
+  <meta property="og:url" content="https://www.eighthpage.app/guide/fountain" />
+  <meta property="og:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Fountain Syntax Guide — EighthPage Desktop Studio" />
+  <meta name="twitter:description" content="Write WGA-paginated screenplays in plain-text Fountain (.fountain) with scene headings, character cues, extensions, and dual dialogue in EighthPage." />
+  <meta name="twitter:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Working with Fountain",
+    "description": "Write WGA-paginated screenplays in plain-text Fountain (.fountain) with scene headings, character cues, extensions, and dual dialogue in EighthPage.",
+    "url": "https://www.eighthpage.app/guide/fountain",
+    "dateModified": "2026-12-15",
+    "author": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <span>EighthPage 0.2.0-20 • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span><a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
+    </div>
+  </div>
+
+  <header>
+    <div class="wrap nav">
+      <a href="/" class="brand" aria-label="EighthPage Home">
+        <img src="/favicon.svg" width="22" height="22" alt="EighthPage emblem" />
+        <span>EighthPage</span>
+        <span class="brand-sub">STUDIO</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">Overview</a>
+        <a href="/download">Download</a>
+        <a href="/license">License</a>
+        <a href="/guide" class="active">Guide</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/feedback">Feedback</a>
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-header">
+      <span class="kicker">GUIDE 01 • FOUNTAIN SYNTAX</span>
+      <h1>Working with Fountain</h1>
+      <p class="lead">A quick look at the plain-text format EighthPage uses. Scripts save as clean UTF-8 .fountain files and format into WGA US Letter blocks as you type.</p>
+    </div>
+
+    <div class="doc-layout">
+      <aside class="doc-sidebar" aria-label="Documentation Sections">
+        <span class="doc-sidebar-title">Guide Topics</span>
+        <ul>
+          <li><a href="/guide">Guide Overview</a></li>
+          <li><a href="/guide/fountain" style="color: var(--text); border-left-color: var(--text); font-weight: 600;">Fountain Syntax</a></li>
+          <li><a href="/guide/pdf-import">PDF & Text Import</a></li>
+          <li><a href="/guide/shortcuts">Keyboard Shortcuts</a></li>
+          <li><a href="/guide/licensing">Offline Key Activation</a></li>
+        </ul>
+      </aside>
+
+      <div class="doc-main">
+        <section>
+          <h2>Basic Scene &amp; Dialogue Structure</h2>
+          <p style="color: var(--muted);">Title page metadata sits at the top of the file, followed by scene headings (<code>INT.</code> / <code>EXT.</code>), action lines, uppercase character cues, parentheticals, and transitions:</p>
+          <div class="code-box">Title: LATE TRAIN
+Credit: Written by
+Author: Eighth Tech
+Draft date: December 2026
+
+INT. SUBWAY PLATFORM - NIGHT
+
+Fluorescent tubes flicker above wet concrete.
+
+DETECTIVE COLE (40s) checks his watch.
+
+COLE
+(under his breath)
+The last train is three minutes behind schedule.
+
+CUT TO:</div>
+        </section>
+
+        <section>
+          <h2>Extensions &amp; Dual Dialogue</h2>
+          <p style="color: var(--muted);">Character extensions (<code>(V.O.)</code>, <code>(O.S.)</code>) and simultaneous dual dialogue (<code>^</code>) format cleanly in the same plain-text flow:</p>
+          <div class="code-box">MARA (V.O.)
+Check the corridor before you unlock the door.
+
+TOMAS
+I already checked it.
+
+TOMAS ^
+(whispering)
+Nobody's on this floor.</div>
+        </section>
+        <div class="cta-row" style="justify-content: space-between;">
+          <a class="btn btn-secondary" href="/guide">&larr; All Guide Topics</a>
+          <a class="btn btn-primary" href="/guide/pdf-import">Next: Importing an Existing Script &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4>EighthPage</h4>
+          <p>Native desktop screenwriting studio built by Eighth Tech for working writers on Linux, Windows, and macOS.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Software</h4>
+          <ul>
+            <li><a href="/">Overview</a></li>
+            <li><a href="/download">Download Installers</a></li>
+            <li><a href="/license">Perpetual License</a></li>
+            <li><a href="/changelog">Release Changelog</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="/guide/fountain">Fountain Syntax</a></li>
+            <li><a href="/guide/shortcuts">Keyboard Shortcuts</a></li>
+            <li><a href="/guide/pdf-import">Shooting-Script PDF Import</a></li>
+            <li><a href="/guide/licensing">Offline Key Activation</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Support &amp; Source</h4>
+          <ul>
+            <li><a href="/feedback">Report a Bug</a></li>
+            <li><a href="/privacy">Privacy Policy</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="/sitemap.xml">XML Sitemap</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Eighth Tech</span>
+        <span>Offline-First • Zero Telemetry • Ed25519 Verified</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

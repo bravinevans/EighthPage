@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Keyboard Shortcuts & Studio Tools — EighthPage Guide</title>
+  <meta name="description" content="Desktop keyboard shortcuts and inspector tools for EighthPage on Arch Linux, Windows, and macOS." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="author" content="Eighth Tech" />
+  <link rel="canonical" href="https://www.eighthpage.app/guide/shortcuts" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/eighthpage-logo.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="EighthPage" />
+  <meta property="og:title" content="Keyboard Shortcuts & Studio Tools — EighthPage Guide" />
+  <meta property="og:description" content="Desktop keyboard shortcuts and inspector tools for EighthPage on Arch Linux, Windows, and macOS." />
+  <meta property="og:url" content="https://www.eighthpage.app/guide/shortcuts" />
+  <meta property="og:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Keyboard Shortcuts & Studio Tools — EighthPage Guide" />
+  <meta name="twitter:description" content="Desktop keyboard shortcuts and inspector tools for EighthPage on Arch Linux, Windows, and macOS." />
+  <meta name="twitter:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Keyboard Shortcuts",
+    "description": "Desktop keyboard shortcuts and inspector tools for EighthPage on Arch Linux, Windows, and macOS.",
+    "url": "https://www.eighthpage.app/guide/shortcuts",
+    "dateModified": "2026-12-15",
+    "author": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Eighth Tech"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <span>EighthPage 0.2.0-20 • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span><a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
+    </div>
+  </div>
+
+  <header>
+    <div class="wrap nav">
+      <a href="/" class="brand" aria-label="EighthPage Home">
+        <img src="/favicon.svg" width="22" height="22" alt="EighthPage emblem" />
+        <span>EighthPage</span>
+        <span class="brand-sub">STUDIO</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">Overview</a>
+        <a href="/download">Download</a>
+        <a href="/license">License</a>
+        <a href="/guide" class="active">Guide</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/feedback">Feedback</a>
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-header">
+      <span class="kicker">GUIDE 03 • KEYBOARD SHORTCUTS</span>
+      <h1>Keyboard Shortcuts</h1>
+      <p class="lead">The shortcuts and studio panels worth knowing while you draft on Linux, Windows, or macOS.</p>
+    </div>
+
+    <div class="doc-layout">
+      <aside class="doc-sidebar" aria-label="Documentation Sections">
+        <span class="doc-sidebar-title">Guide Topics</span>
+        <ul>
+          <li><a href="/guide">Guide Overview</a></li>
+          <li><a href="/guide/fountain">Fountain Syntax</a></li>
+          <li><a href="/guide/pdf-import">PDF & Text Import</a></li>
+          <li><a href="/guide/shortcuts" style="color: var(--text); border-left-color: var(--text); font-weight: 600;">Keyboard Shortcuts</a></li>
+          <li><a href="/guide/licensing">Offline Key Activation</a></li>
+        </ul>
+      </aside>
+
+      <div class="doc-main">
+        <section>
+          <h2>Core Shortcuts &amp; Panels</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>Shortcut / Menu</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>New Screenplay</strong></td>
+                <td><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>N</kbd></td>
+                <td>Creates a new screenplay with a starter scene heading</td>
+              </tr>
+              <tr>
+                <td><strong>Open / Import Script</strong></td>
+                <td><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>O</kbd></td>
+                <td>Opens <code>.fountain</code>, Final Draft <code>.fdx</code>, <code>.txt</code>, or <code>.pdf</code></td>
+              </tr>
+              <tr>
+                <td><strong>Save / Export</strong></td>
+                <td><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>S</kbd></td>
+                <td>Writes UTF-8 Fountain or exports WGA US Letter PDF / <code>.fdx</code></td>
+              </tr>
+              <tr>
+                <td><strong>Dual Dialogue</strong></td>
+                <td><code>Format</code> menu or <code>^</code></td>
+                <td>Places two speaking blocks side-by-side on the page</td>
+              </tr>
+              <tr>
+                <td><strong>Scenes &amp; Revisions</strong></td>
+                <td>Right Inspector Panel</td>
+                <td>Jump between numbered scenes and toggle production revision colors</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <div class="cta-row" style="justify-content: space-between;">
+          <a class="btn btn-secondary" href="/guide/pdf-import">&larr; Importing an Existing Script</a>
+          <a class="btn btn-primary" href="/guide/licensing">Next: Activating Your License &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4>EighthPage</h4>
+          <p>Native desktop screenwriting studio built by Eighth Tech for working writers on Linux, Windows, and macOS.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Software</h4>
+          <ul>
+            <li><a href="/">Overview</a></li>
+            <li><a href="/download">Download Installers</a></li>
+            <li><a href="/license">Perpetual License</a></li>
+            <li><a href="/changelog">Release Changelog</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="/guide/fountain">Fountain Syntax</a></li>
+            <li><a href="/guide/shortcuts">Keyboard Shortcuts</a></li>
+            <li><a href="/guide/pdf-import">Shooting-Script PDF Import</a></li>
+            <li><a href="/guide/licensing">Offline Key Activation</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Support &amp; Source</h4>
+          <ul>
+            <li><a href="/feedback">Report a Bug</a></li>
+            <li><a href="/privacy">Privacy Policy</a></li>
+            <li><a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="/sitemap.xml">XML Sitemap</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Eighth Tech</span>
+        <span>Offline-First • Zero Telemetry • Ed25519 Verified</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

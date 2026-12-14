@@ -16,11 +16,13 @@
   <meta property="og:title" content="EighthPage — Desktop Screenwriting Studio for Linux, Windows &amp; macOS" />
   <meta property="og:description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain (.fountain), Final Draft (.fdx), shooting-script PDF import, and offline Ed25519 licensing." />
   <meta property="og:url" content="https://www.eighthpage.app/" />
-  <meta property="og:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://www.eighthpage.app/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="EighthPage — Desktop Screenwriting Studio" />
   <meta name="twitter:description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain, Final Draft (.fdx), and offline Ed25519 licensing." />
-  <meta name="twitter:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
+  <meta name="twitter:image" content="https://www.eighthpage.app/og-card.png" />
   <link rel="stylesheet" href="/style.css" />
   <script type="application/ld+json">
   {
@@ -51,7 +53,8 @@
   <div class="topbar">
     <div class="wrap topbar-inner">
       <span>EighthPage 0.2.0-20 • Native Desktop Studio (Linux, Windows, macOS)</span>
-      <span><a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
+      <span><a href="/compare">Vs Final Draft</a>
+        <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
   </div>
 
@@ -215,6 +218,21 @@
         </div>
       </div>
     </section>
+      <section id="interface-tour">
+      <h2>Inside EighthPage 0.2.0</h2>
+      <p style="color: var(--muted); margin-bottom: 14px;">Captured directly on Linux: 12pt Courier Prime US Letter canvas, scene navigator, production locking, export deliverables, and night-reading paper.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;" role="tablist" aria-label="EighthPage Interface Screenshots">
+        <button type="button" class="btn btn-primary btn-sm shot-tab" data-shot="/screenshots/editor-main.png" data-caption="Editor &amp; Title Page Inspector — 386 scenes indexed on the left, WGA US Letter pagination in the center, and revision draft colors + title metadata on the right.">Editor &amp; Title Page</button>
+        <button type="button" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/editor-format.png" data-caption="Format Menu &amp; Production Inspector — Quick block shortcuts (Ctrl+1–6, Ctrl+D), shooting-script scene locking, draft snapshots, and cast/location breakdown export.">Production &amp; Locking</button>
+        <button type="button" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/editor-export.png" data-caption="Script Metrics &amp; Export Deliverables — Live page/scene/word/runtime counts with one-click WGA PDF, Fountain (.fountain), Final Draft (.fdx), and plain text (.txt) export.">Metrics &amp; Export</button>
+        <button type="button" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/editor-night.png" data-caption="Paper: Night Reading Mode — Low-glare dark charcoal page surface for late-night drafting and table reads.">Night Reading Paper</button>
+        <button type="button" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/hub.png" data-caption="Project Hub — Instant offline startup, workspace directory overview, and recent screenplay tracking.">Project Hub</button>
+      </div>
+      <div style="background: var(--surface); border: 1px solid var(--border); padding: 10px;">
+        <img id="shot-preview" src="/screenshots/editor-main.png" alt="EighthPage 0.2.0 desktop screenplay editor interface" style="width: 100%; height: auto; display: block; border: 1px solid var(--border);" />
+        <p id="shot-caption" style="margin: 10px 4px 2px; font-size: 13px; color: var(--muted);">Editor &amp; Title Page Inspector — 386 scenes indexed on the left, WGA US Letter pagination in the center, and revision draft colors + title metadata on the right.</p>
+      </div>
+    </section>
   </main>
 
   <footer>
@@ -223,6 +241,10 @@
         <div class="footer-col">
           <h4>EighthPage</h4>
           <p>Native desktop screenwriting studio built by Eighth Tech for working writers on Linux, Windows, and macOS.</p>
+          <p style="margin-top: 10px;">
+            <a href="https://www.instagram.com/eighthpage/" target="_blank" rel="noopener">Instagram</a> ·
+            <a href="https://www.facebook.com/profile.php?id=61597635658226" target="_blank" rel="noopener">Facebook</a>
+          </p>
         </div>
         <div class="footer-col">
           <h4>Software</h4>
@@ -230,6 +252,7 @@
             <li><a href="/">Overview</a></li>
             <li><a href="/download">Download Installers</a></li>
             <li><a href="/license">Perpetual License</a></li>
+            <li><a href="/compare">EighthPage vs Final Draft</a></li>
             <li><a href="/changelog">Release Changelog</a></li>
           </ul>
         </div>
@@ -243,13 +266,15 @@
           </ul>
         </div>
         <div class="footer-col">
-          <h4>Support &amp; Source</h4>
+          <h4>Contact &amp; Support</h4>
           <ul>
             <li><a href="/feedback">Report a Bug</a></li>
+            <li><a href="mailto:support@eighthpage.app">support@eighthpage.app</a></li>
+            <li><a href="mailto:billing@eighthpage.app">billing@eighthpage.app</a></li>
+            <li><a href="mailto:inquiries@eighthpage.app">inquiries@eighthpage.app</a></li>
+            <li><a href="mailto:bravinevans@eighthpage.app">bravinevans@eighthpage.app</a></li>
             <li><a href="/privacy">Privacy Policy</a></li>
             <li><a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub Repository</a></li>
-            <li><a href="https://github.com/bravinevans/EighthPage/releases" target="_blank" rel="noopener">Release Archives</a></li>
-            <li><a href="/sitemap.xml">XML Sitemap</a></li>
           </ul>
         </div>
       </div>
@@ -405,5 +430,5 @@
     })();
   </script>
 </body>
-<!-- build: 2026-12-14T21:52:42Z -->
+<!-- build: 2026-12-14T22:38:51Z -->
 </html>

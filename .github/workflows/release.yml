@@ -32,6 +32,17 @@ jobs:
       - name: Build Windows release
         run: flutter build windows --release
 
+      - name: Smoke-test Windows executable startup
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath "build\windows\x64\runner\Release\eighthpage.exe" -PassThru
+          Start-Sleep -Seconds 5
+          if ($proc.HasExited) {
+            Write-Error "eighthpage.exe exited prematurely with code $($proc.ExitCode)"
+            exit 1
+          }
+          Stop-Process -Id $proc.Id -Force
+
       - name: Package Windows ZIP
         shell: pwsh
         run: |

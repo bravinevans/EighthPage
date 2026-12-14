@@ -1,7 +1,7 @@
 # Maintainer: Bravin Evans Kiplagat <bravinevans1@gmail.com>
 pkgname=eighthpage
 pkgver=0.2.0
-pkgrel=14
+pkgrel=15
 pkgdesc="Native WGA-compliant screenwriting studio for Linux (Fountain, Final Draft .fdx, Hollywood PDF)"
 arch=('x86_64')
 url="https://eighthpage.com"
@@ -46,4 +46,6 @@ package() {
     "$pkgdir/usr/share/icons/hicolor/512x512/apps/io.github.bravinevans.eighthpage.png"
   install -Dm644 "$srcdir/eighthpage-logo.png" \
     "$pkgdir/usr/share/pixmaps/eighthpage.png"
+  install -Dm644 "$repo_root/assets/icons/eighthpage.svg" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/eighthpage.svg"
 }

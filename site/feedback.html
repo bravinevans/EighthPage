@@ -46,6 +46,7 @@
       <nav class="nav-links" aria-label="Primary Navigation">
         <a href="/">Overview</a>
         <a href="/download">Download</a>
+        <a href="/license">License</a>
         <a href="/guide">Guide</a>
         <a href="/feedback" class="active">Feedback</a>
         <a href="https://github.com/bravinevans/EighthPage" target="_blank" rel="noopener">GitHub</a>
@@ -121,68 +122,7 @@
 
   <footer class="wrap">
     <span>© 2026 Eighth Tech • Built by Bravin Evans Kiplagat</span>
-    <span><a href="/">Overview</a> · <a href="/download">Download</a> · <a href="/guide">Guide</a> · <a href="/feedback">Feedback</a></span>
+    <span><a href="/">Overview</a> · <a href="/download">Download</a> · <a href="/license">License</a> · <a href="/guide">Guide</a> · <a href="/feedback">Feedback</a></span>
   </footer>
-
-  <script>
-    (function () {
-      const form = document.getElementById("feedback-form");
-      const copyBtn = document.getElementById("copy-report");
-      const statusEl = document.getElementById("status-note");
-
-      const prefixMap = {
-        bug: "[Bug] ",
-        enhancement: "[Feature] ",
-        feedback: "[Feedback] "
-      };
-
-      function buildPayload() {
-        const category = document.getElementById("category").value;
-        const platform = document.getElementById("platform").value;
-        const version = document.getElementById("version").value.trim() || "v0.2.0-20";
-        const summary = document.getElementById("summary").value.trim();
-        const details = document.getElementById("details").value.trim();
-
-        const title = (prefixMap[category] || "") + summary;
-        const body = [
-          "### Environment",
-          "- **OS:** " + platform,
-          "- **EighthPage Version:** " + version,
-          "- **Type:** " + category,
-          "",
-          "### Details",
-          details
-        ].join("\n");
-
-        return { category, title, body };
-      }
-
-      form.addEventListener("submit", function (e) {
-        e.preventDefault();
-        const { category, title, body } = buildPayload();
-        const url =
-          "https://github.com/bravinevans/EighthPage/issues/new?labels=" +
-          encodeURIComponent(category) +
-          "&title=" +
-          encodeURIComponent(title) +
-          "&body=" +
-          encodeURIComponent(body);
-        statusEl.textContent = "Opening pre-filled issue on GitHub...";
-        window.open(url, "_blank", "noopener");
-      });
-
-      copyBtn.addEventListener("click", async function () {
-        if (!form.reportValidity()) return;
-        const { title, body } = buildPayload();
-        const text = title + "\n\n" + body;
-        try {
-          await navigator.clipboard.writeText(text);
-          statusEl.textContent = "Formatted report copied to clipboard.";
-        } catch (_) {
-          statusEl.textContent = "Clipboard blocked—select and copy your text above.";
-        }
-      });
-    })();
-  </script>
 </body>
 </html>

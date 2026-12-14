@@ -430,6 +430,175 @@
       });
     })();
   </script>
+
+  <script id="eighthpage-ui">
+    (function () {
+      // 1. Inside EighthPage 0.2.0 screenshot tabs
+      var shotTabs = document.querySelectorAll(".shot-tab");
+      var shotPreview = document.getElementById("shot-preview");
+      var shotCaption = document.getElementById("shot-caption");
+
+      shotTabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          shotTabs.forEach(function (btn) {
+            btn.classList.remove("btn-primary");
+            btn.classList.add("btn-secondary");
+            btn.setAttribute("aria-selected", "false");
+          });
+          tab.classList.remove("btn-secondary");
+          tab.classList.add("btn-primary");
+          tab.setAttribute("aria-selected", "true");
+
+          var src = tab.getAttribute("data-shot");
+          var caption = tab.getAttribute("data-caption") || "";
+          if (shotPreview && src) {
+            shotPreview.src = src;
+            shotPreview.alt = tab.textContent.trim() + " — EighthPage 0.2.0";
+          }
+          if (shotCaption) {
+            shotCaption.textContent = caption;
+          }
+        });
+      });
+
+      // 2. Live WGA screenplay preview presets & live editor
+      var presets = {
+        raw: [
+          "FADE IN:",
+          "",
+          "INT. HARBOR WAREHOUSE - NIGHT",
+          "",
+          "Rain drums against corrugated steel. A single overhead bulb swings over wet crates.",
+          "",
+          "MARA",
+          "(lowering her coat)",
+          "Tell me you didn't leave it on the boat.",
+          "",
+          "TOMAS",
+          "I put it in the trunk before the bridge closed.",
+          "",
+          "CUT TO:"
+        ].join("\n"),
+        fountain: [
+          "Title: NIGHT HARBOR",
+          "Credit: Written by",
+          "Author: Eighth Tech",
+          "",
+          "INT. PIER 9 OFFICE - NIGHT",
+          "",
+          "Harbor lights bleed through salt-streaked glass.",
+          "",
+          "@ELENA",
+          "The manifest is signed.",
+          "",
+          "@KAI ^",
+          "Then we leave on the tide.",
+          "",
+          "> SMASH CUT TO:"
+        ].join("\n"),
+        shooting: [
+          "14   EXT. ROOFTOP HELIPAD - DAWN   14",
+          "",
+          "Wind whips across wet concrete. Engine rotors spin up.",
+          "",
+          "WARD",
+          "(into radio)",
+          "Package is secure. Clear the airspace.",
+          "",
+          "14   CONTINUED:   14",
+          "",
+          "PILOT (V.O.)",
+          "Copy. Lifting in ten."
+        ].join("\n")
+      };
+
+      var rawEditor = document.getElementById("raw-script-editor");
+      var pageOutput = document.getElementById("formatted-page-output");
+      var statsEl = document.getElementById("preview-stats");
+      var presetBtns = document.querySelectorAll(".tab-btn[data-preset]");
+
+      function esc(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function renderScript(text) {
+        if (!pageOutput) return;
+        var lines = text.split(/\r?\n/);
+        var out = [];
+        var scenes = 0;
+        var expectDialogue = false;
+
+        for (var i = 0; i < lines.length; i++) {
+          var raw = lines[i];
+          var line = raw.trim();
+          if (!line) {
+            expectDialogue = false;
+            continue;
+          }
+          if (/^(Title|Credit|Author|Draft date|Contact):/i.test(line)) {
+            continue;
+          }
+          if (/^(\d+\s+)?(INT\.|EXT\.|INT\/EXT\.|I\/E\.)/i.test(line)) {
+            scenes++;
+            expectDialogue = false;
+            out.push('<div class="sp-scene">' + esc(line.toUpperCase()) + "</div>");
+          } else if (/^(FADE IN:|FADE OUT\.|CUT TO:|SMASH CUT TO:|DISSOLVE TO:|>\s*.+TO:)$/i.test(line)) {
+            expectDialogue = false;
+            out.push('<div class="sp-transition">' + esc(line.replace(/^>\s*/, "").toUpperCase()) + "</div>");
+          } else if (/^\(.*\)$/.test(line)) {
+            out.push('<div class="sp-parenthetical">' + esc(line) + "</div>");
+          } else if (
+            !expectDialogue &&
+            line === line.toUpperCase() &&
+            /[A-Z]/.test(line) &&
+            line.length <= 42 &&
+            !/[.!?]$/.test(line)
+          ) {
+            expectDialogue = true;
+            out.push('<div class="sp-character">' + esc(line.replace(/^@/, "")) + "</div>");
+          } else if (expectDialogue) {
+            out.push('<div class="sp-dialogue">' + esc(line) + "</div>");
+          } else {
+            out.push('<div class="sp-action">' + esc(line) + "</div>");
+          }
+        }
+
+        pageOutput.innerHTML = out.join("");
+        if (statsEl) {
+          var words = text.trim() ? text.trim().split(/\s+/).length : 0;
+          statsEl.textContent = scenes + (scenes === 1 ? " scene" : " scenes") + " \u2022 " + words + " words";
+        }
+      }
+
+      if (rawEditor && pageOutput) {
+        if (!rawEditor.value.trim()) {
+          rawEditor.value = presets.raw;
+        }
+        renderScript(rawEditor.value);
+        rawEditor.addEventListener("input", function () {
+          renderScript(rawEditor.value);
+        });
+      }
+
+      presetBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          presetBtns.forEach(function (b) { b.classList.remove("is-active"); });
+          btn.classList.add("is-active");
+          var key = btn.getAttribute("data-preset");
+          if (rawEditor && presets[key]) {
+            rawEditor.value = presets[key];
+            renderScript(rawEditor.value);
+          }
+        });
+      });
+    })();
+  </script>
+
 </body>
-<!-- build: 2026-12-14T23:40:43Z -->
+<!-- build: 2026-12-14T23:48:38Z -->
 </html>

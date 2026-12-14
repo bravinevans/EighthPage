@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:draftline/licensing/license_service.dart';
-import 'package:draftline/models/screenplay_document.dart';
-import 'package:draftline/models/title_page_metadata.dart';
+import 'package:eighthpage/licensing/license_service.dart';
+import 'package:eighthpage/models/screenplay_document.dart';
+import 'package:eighthpage/models/title_page_metadata.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

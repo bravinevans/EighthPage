@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=DraftLine
+Name=EighthPage
 GenericName=Screenwriting Studio
 Comment=WGA-compliant screenplay editor for Fountain, Final Draft (.fdx), and Hollywood PDF
-Exec=/usr/bin/draftline %f
-Icon=draftline-desktop
+Exec=/usr/bin/eighthpage %f
+Icon=eighthpage
 Terminal=false
 Categories=Office;WordProcessor;AudioVideo;
 MimeType=text/x-fountain;application/x-final-draft;
-StartupWMClass=draftline
-Keywords=screenplay;script;fountain;fdx;wga;screenwriting;
+StartupWMClass=io.github.bravinevans.eighthpage
+Keywords=screenplay;script;fountain;fdx;wga;screenwriting;draftline;

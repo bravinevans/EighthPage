@@ -13,17 +13,17 @@ import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const DraftLineApp());
+  runApp(const EighthPageApp());
 }
 
-class DraftLineApp extends StatefulWidget {
-  const DraftLineApp({super.key});
+class EighthPageApp extends StatefulWidget {
+  const EighthPageApp({super.key});
 
   @override
-  State<DraftLineApp> createState() => _DraftLineAppState();
+  State<EighthPageApp> createState() => _EighthPageAppState();
 }
 
-class _DraftLineAppState extends State<DraftLineApp> {
+class _EighthPageAppState extends State<EighthPageApp> {
   final RecentProjectsStore _recentProjectsStore = RecentProjectsStore();
   final LicenseService _licenseService = LicenseService();
   final AutosaveService _autosaveService = AutosaveService();
@@ -66,9 +66,9 @@ class _DraftLineAppState extends State<DraftLineApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'DraftLine',
+      title: 'EighthPage',
       debugShowCheckedModeBanner: false,
-      theme: DraftLineTheme.darkTheme,
+      theme: EighthPageTheme.darkTheme,
       home: _showingHub || _openDocuments.isEmpty
           ? HubScreen(
               recentProjectsStore: _recentProjectsStore,

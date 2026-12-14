@@ -162,9 +162,9 @@ class _RightInspectorState extends State<RightInspector> {
     return Container(
       width: 288,
       decoration: const BoxDecoration(
-        color: DraftLineColors.panelSurface,
+        color: EighthPageColors.panelSurface,
         border: Border(
-          left: BorderSide(color: DraftLineColors.border, width: 1),
+          left: BorderSide(color: EighthPageColors.border, width: 1),
         ),
       ),
       child: Column(
@@ -174,7 +174,7 @@ class _RightInspectorState extends State<RightInspector> {
             height: 36,
             decoration: const BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: DraftLineColors.border, width: 1),
+                bottom: BorderSide(color: EighthPageColors.border, width: 1),
               ),
             ),
             child: Row(
@@ -219,7 +219,7 @@ class _RightInspectorState extends State<RightInspector> {
         const Text(
           'WGA REVISION DRAFT COLOR',
           style: TextStyle(
-            color: DraftLineColors.secondaryText,
+            color: EighthPageColors.secondaryText,
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.8,
@@ -241,13 +241,13 @@ class _RightInspectorState extends State<RightInspector> {
                   ),
                   decoration: BoxDecoration(
                     color: widget.revisionColor == color
-                        ? DraftLineColors.elevatedSurface
-                        : DraftLineColors.panelSurface,
+                        ? EighthPageColors.elevatedSurface
+                        : EighthPageColors.panelSurface,
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(
                       color: widget.revisionColor == color
-                          ? DraftLineColors.focusedBorder
-                          : DraftLineColors.border,
+                          ? EighthPageColors.focusedBorder
+                          : EighthPageColors.border,
                       width: 1,
                     ),
                   ),
@@ -267,8 +267,8 @@ class _RightInspectorState extends State<RightInspector> {
                         color.name.toUpperCase(),
                         style: TextStyle(
                           color: widget.revisionColor == color
-                              ? DraftLineColors.primaryText
-                              : DraftLineColors.secondaryText,
+                              ? EighthPageColors.primaryText
+                              : EighthPageColors.secondaryText,
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                         ),
@@ -283,7 +283,7 @@ class _RightInspectorState extends State<RightInspector> {
         const Text(
           'WGA TITLE PAGE METADATA',
           style: TextStyle(
-            color: DraftLineColors.secondaryText,
+            color: EighthPageColors.secondaryText,
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.8,
@@ -346,7 +346,7 @@ class _RightInspectorState extends State<RightInspector> {
             const Text(
               'SHOOTING SCRIPT LOCKING',
               style: TextStyle(
-                color: DraftLineColors.secondaryText,
+                color: EighthPageColors.secondaryText,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.8,
@@ -357,8 +357,8 @@ class _RightInspectorState extends State<RightInspector> {
               locked ? 'LOCKED' : 'UNLOCKED',
               style: TextStyle(
                 color: locked
-                    ? DraftLineColors.primaryText
-                    : DraftLineColors.mutedText,
+                    ? EighthPageColors.primaryText
+                    : EighthPageColors.mutedText,
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),
@@ -369,7 +369,7 @@ class _RightInspectorState extends State<RightInspector> {
         const Text(
           'Freezes existing scene numbers so inserted scenes receive 4A/4B suffixes without shifting call sheets.',
           style: TextStyle(
-            color: DraftLineColors.mutedText,
+            color: EighthPageColors.mutedText,
             fontSize: 11,
             height: 1.35,
           ),
@@ -402,7 +402,7 @@ class _RightInspectorState extends State<RightInspector> {
         const Text(
           'DRAFT SNAPSHOTS',
           style: TextStyle(
-            color: DraftLineColors.secondaryText,
+            color: EighthPageColors.secondaryText,
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.8,
@@ -417,18 +417,18 @@ class _RightInspectorState extends State<RightInspector> {
                 child: TextField(
                   controller: _snapshotLabelCtrl,
                   style: const TextStyle(
-                    color: DraftLineColors.primaryText,
+                    color: EighthPageColors.primaryText,
                     fontSize: 11.5,
                   ),
                   decoration: InputDecoration(
                     hintText: 'Checkpoint label...',
                     hintStyle: const TextStyle(
-                      color: DraftLineColors.mutedText,
+                      color: EighthPageColors.mutedText,
                       fontSize: 11,
                     ),
                     isDense: true,
                     filled: true,
-                    fillColor: DraftLineColors.elevatedSurface,
+                    fillColor: EighthPageColors.elevatedSurface,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 6,
@@ -436,13 +436,13 @@ class _RightInspectorState extends State<RightInspector> {
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(4),
                       borderSide: const BorderSide(
-                        color: DraftLineColors.border,
+                        color: EighthPageColors.border,
                       ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(4),
                       borderSide: const BorderSide(
-                        color: DraftLineColors.border,
+                        color: EighthPageColors.border,
                       ),
                     ),
                   ),
@@ -468,7 +468,7 @@ class _RightInspectorState extends State<RightInspector> {
           const Text(
             'No checkpoints saved yet.',
             style: TextStyle(
-              color: DraftLineColors.mutedText,
+              color: EighthPageColors.mutedText,
               fontSize: 11,
             ),
           )
@@ -478,9 +478,9 @@ class _RightInspectorState extends State<RightInspector> {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
               decoration: BoxDecoration(
-                color: DraftLineColors.elevatedSurface,
+                color: EighthPageColors.elevatedSurface,
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: DraftLineColors.border, width: 1),
+                border: Border.all(color: EighthPageColors.border, width: 1),
               ),
               child: Row(
                 children: [
@@ -493,7 +493,7 @@ class _RightInspectorState extends State<RightInspector> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: DraftLineColors.primaryText,
+                            color: EighthPageColors.primaryText,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
                           ),
@@ -502,7 +502,7 @@ class _RightInspectorState extends State<RightInspector> {
                         Text(
                           '${snap.pageCount} pg • ${snap.sceneCount} sc • ${snap.createdAt.toString().substring(0, 16)}',
                           style: const TextStyle(
-                            color: DraftLineColors.mutedText,
+                            color: EighthPageColors.mutedText,
                             fontSize: 10,
                           ),
                         ),
@@ -516,7 +516,7 @@ class _RightInspectorState extends State<RightInspector> {
                       child: Text(
                         'Restore',
                         style: TextStyle(
-                          color: DraftLineColors.primaryText,
+                          color: EighthPageColors.primaryText,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -530,7 +530,7 @@ class _RightInspectorState extends State<RightInspector> {
                       child: Text(
                         '×',
                         style: TextStyle(
-                          color: DraftLineColors.mutedText,
+                          color: EighthPageColors.mutedText,
                           fontSize: 13,
                         ),
                       ),
@@ -545,7 +545,7 @@ class _RightInspectorState extends State<RightInspector> {
             const Text(
               'CAST & LOCATIONS',
               style: TextStyle(
-                color: DraftLineColors.secondaryText,
+                color: EighthPageColors.secondaryText,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.8,
@@ -555,7 +555,7 @@ class _RightInspectorState extends State<RightInspector> {
             Text(
               '${breakdown.characters.length} cast • ${breakdown.locations.length} loc',
               style: const TextStyle(
-                color: DraftLineColors.mutedText,
+                color: EighthPageColors.mutedText,
                 fontSize: 10,
               ),
             ),
@@ -565,15 +565,15 @@ class _RightInspectorState extends State<RightInspector> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: DraftLineColors.elevatedSurface,
+            color: EighthPageColors.elevatedSurface,
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: DraftLineColors.border, width: 1),
+            border: Border.all(color: EighthPageColors.border, width: 1),
           ),
           child: breakdown.characters.isEmpty
               ? const Text(
                   'No speaking characters detected.',
                   style: TextStyle(
-                    color: DraftLineColors.mutedText,
+                    color: EighthPageColors.mutedText,
                     fontSize: 11,
                   ),
                 )
@@ -591,7 +591,7 @@ class _RightInspectorState extends State<RightInspector> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: DraftLineColors.primaryText,
+                                  color: EighthPageColors.primaryText,
                                   fontSize: 11,
                                 ),
                               ),
@@ -599,7 +599,7 @@ class _RightInspectorState extends State<RightInspector> {
                             Text(
                               '${c.cueCount} lines • ${c.wordCount}w',
                               style: const TextStyle(
-                                color: DraftLineColors.mutedText,
+                                color: EighthPageColors.mutedText,
                                 fontSize: 10,
                               ),
                             ),
@@ -628,7 +628,7 @@ class _RightInspectorState extends State<RightInspector> {
         const Text(
           'SCRIPT METRICS',
           style: TextStyle(
-            color: DraftLineColors.secondaryText,
+            color: EighthPageColors.secondaryText,
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.8,
@@ -638,9 +638,9 @@ class _RightInspectorState extends State<RightInspector> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: DraftLineColors.elevatedSurface,
+            color: EighthPageColors.elevatedSurface,
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: DraftLineColors.border, width: 1),
+            border: Border.all(color: EighthPageColors.border, width: 1),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -656,7 +656,7 @@ class _RightInspectorState extends State<RightInspector> {
         const Text(
           'PDF OPTIONS',
           style: TextStyle(
-            color: DraftLineColors.secondaryText,
+            color: EighthPageColors.secondaryText,
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.8,
@@ -685,7 +685,7 @@ class _RightInspectorState extends State<RightInspector> {
         const Text(
           'EXPORT DELIVERABLES',
           style: TextStyle(
-            color: DraftLineColors.secondaryText,
+            color: EighthPageColors.secondaryText,
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.8,
@@ -747,12 +747,12 @@ class _InspectorTab extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: active
-                ? DraftLineColors.elevatedSurface
-                : DraftLineColors.panelSurface,
+                ? EighthPageColors.elevatedSurface
+                : EighthPageColors.panelSurface,
             border: Border(
               bottom: BorderSide(
                 color: active
-                    ? DraftLineColors.primaryText
+                    ? EighthPageColors.primaryText
                     : Colors.transparent,
                 width: 1.5,
               ),
@@ -762,8 +762,8 @@ class _InspectorTab extends StatelessWidget {
             label,
             style: TextStyle(
               color: active
-                  ? DraftLineColors.primaryText
-                  : DraftLineColors.secondaryText,
+                  ? EighthPageColors.primaryText
+                  : EighthPageColors.secondaryText,
               fontSize: 11,
               fontWeight: active ? FontWeight.w600 : FontWeight.w400,
             ),
@@ -793,14 +793,14 @@ class _ActionButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: DraftLineColors.elevatedSurface,
+          color: EighthPageColors.elevatedSurface,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: DraftLineColors.border, width: 1),
+          border: Border.all(color: EighthPageColors.border, width: 1),
         ),
         child: Text(
           label,
           style: const TextStyle(
-            color: DraftLineColors.primaryText,
+            color: EighthPageColors.primaryText,
             fontSize: 11,
             fontWeight: FontWeight.w500,
           ),
@@ -835,7 +835,7 @@ class _MetaField extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              color: DraftLineColors.secondaryText,
+              color: EighthPageColors.secondaryText,
               fontSize: 11,
             ),
           ),
@@ -846,29 +846,29 @@ class _MetaField extends StatelessWidget {
             maxLines: maxLines,
             onChanged: onChanged,
             style: const TextStyle(
-              color: DraftLineColors.primaryText,
+              color: EighthPageColors.primaryText,
               fontSize: 12,
             ),
             decoration: InputDecoration(
               isDense: true,
               filled: true,
-              fillColor: DraftLineColors.elevatedSurface,
+              fillColor: EighthPageColors.elevatedSurface,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 8,
                 vertical: 7,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: DraftLineColors.border),
+                borderSide: const BorderSide(color: EighthPageColors.border),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: DraftLineColors.border),
+                borderSide: const BorderSide(color: EighthPageColors.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
                 borderSide: const BorderSide(
-                  color: DraftLineColors.focusedBorder,
+                  color: EighthPageColors.focusedBorder,
                 ),
               ),
             ),
@@ -892,7 +892,7 @@ class _StatChip extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            color: DraftLineColors.mutedText,
+            color: EighthPageColors.mutedText,
             fontSize: 9.5,
             letterSpacing: 0.5,
           ),
@@ -901,7 +901,7 @@ class _StatChip extends StatelessWidget {
         Text(
           value,
           style: const TextStyle(
-            color: DraftLineColors.primaryText,
+            color: EighthPageColors.primaryText,
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
           ),
@@ -930,9 +930,9 @@ class _ToggleRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         decoration: BoxDecoration(
-          color: DraftLineColors.elevatedSurface,
+          color: EighthPageColors.elevatedSurface,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: DraftLineColors.border, width: 1),
+          border: Border.all(color: EighthPageColors.border, width: 1),
         ),
         child: Row(
           children: [
@@ -940,7 +940,7 @@ class _ToggleRow extends StatelessWidget {
               child: Text(
                 label,
                 style: const TextStyle(
-                  color: DraftLineColors.primaryText,
+                  color: EighthPageColors.primaryText,
                   fontSize: 11.5,
                 ),
               ),
@@ -949,8 +949,8 @@ class _ToggleRow extends StatelessWidget {
               value ? 'ON' : 'OFF',
               style: TextStyle(
                 color: value
-                    ? DraftLineColors.primaryText
-                    : DraftLineColors.mutedText,
+                    ? EighthPageColors.primaryText
+                    : EighthPageColors.mutedText,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -985,9 +985,9 @@ class _ExportActionTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: DraftLineColors.elevatedSurface,
+          color: EighthPageColors.elevatedSurface,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: DraftLineColors.border, width: 1),
+          border: Border.all(color: EighthPageColors.border, width: 1),
         ),
         child: Row(
           children: [
@@ -999,8 +999,8 @@ class _ExportActionTile extends StatelessWidget {
                     title,
                     style: TextStyle(
                       color: locked
-                          ? DraftLineColors.secondaryText
-                          : DraftLineColors.primaryText,
+                          ? EighthPageColors.secondaryText
+                          : EighthPageColors.primaryText,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1009,7 +1009,7 @@ class _ExportActionTile extends StatelessWidget {
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      color: DraftLineColors.mutedText,
+                      color: EighthPageColors.mutedText,
                       fontSize: 10.5,
                     ),
                   ),
@@ -1020,14 +1020,14 @@ class _ExportActionTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               decoration: BoxDecoration(
-                color: DraftLineColors.panelSurface,
+                color: EighthPageColors.panelSurface,
                 borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: DraftLineColors.border, width: 1),
+                border: Border.all(color: EighthPageColors.border, width: 1),
               ),
               child: Text(
                 badge,
                 style: const TextStyle(
-                  color: DraftLineColors.secondaryText,
+                  color: EighthPageColors.secondaryText,
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                 ),

@@ -22,7 +22,7 @@ import '../services/production_tools_service.dart';
 import '../services/snapshot_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/beat_board_view.dart';
-import '../widgets/draftline_logo.dart';
+import '../widgets/eighthpage_logo.dart';
 import '../widgets/find_replace_bar.dart';
 import '../widgets/right_inspector.dart';
 import '../widgets/scene_navigator.dart';
@@ -473,15 +473,15 @@ class _StudioScreenState extends State<StudioScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: DraftLineColors.panelSurface,
+          backgroundColor: EighthPageColors.panelSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(4),
-            side: const BorderSide(color: DraftLineColors.border, width: 1),
+            side: const BorderSide(color: EighthPageColors.border, width: 1),
           ),
           title: const Text(
-            'DraftLine Pro License',
+            'EighthPage Pro License',
             style: TextStyle(
-              color: DraftLineColors.primaryText,
+              color: EighthPageColors.primaryText,
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
@@ -495,7 +495,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 Text(
                   _licenseStatus.badgeLabel,
                   style: const TextStyle(
-                    color: DraftLineColors.secondaryText,
+                    color: EighthPageColors.secondaryText,
                     fontSize: 12,
                   ),
                 ),
@@ -504,13 +504,13 @@ class _StudioScreenState extends State<StudioScreen> {
                   controller: keyCtrl,
                   maxLines: 3,
                   style: const TextStyle(
-                    color: DraftLineColors.primaryText,
+                    color: EighthPageColors.primaryText,
                     fontSize: 12,
                   ),
                   decoration: const InputDecoration(
                     hintText: 'Paste signed Ed25519 license key...',
                     filled: true,
-                    fillColor: DraftLineColors.elevatedSurface,
+                    fillColor: EighthPageColors.elevatedSurface,
                   ),
                 ),
                 if (errorMsg != null) ...[
@@ -518,7 +518,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   Text(
                     errorMsg!,
                     style: const TextStyle(
-                      color: DraftLineColors.primaryText,
+                      color: EighthPageColors.primaryText,
                       fontSize: 11.5,
                     ),
                   ),
@@ -646,15 +646,15 @@ class _StudioScreenState extends State<StudioScreen> {
             _jumpScene(-1),
       },
       child: Scaffold(
-        backgroundColor: DraftLineColors.deskVoid,
+        backgroundColor: EighthPageColors.deskVoid,
         body: Column(
           children: [
             Container(
               height: 40,
               decoration: const BoxDecoration(
-                color: DraftLineColors.panelSurface,
+                color: EighthPageColors.panelSurface,
                 border: Border(
-                  bottom: BorderSide(color: DraftLineColors.border, width: 1),
+                  bottom: BorderSide(color: EighthPageColors.border, width: 1),
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -669,22 +669,22 @@ class _StudioScreenState extends State<StudioScreen> {
                         height: 28,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         decoration: BoxDecoration(
-                          color: DraftLineColors.elevatedSurface,
+                          color: EighthPageColors.elevatedSurface,
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(
-                            color: DraftLineColors.border,
+                            color: EighthPageColors.border,
                             width: 1,
                           ),
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            DraftLineLogo(size: 20, showTile: false),
+                            EighthPageLogo(size: 20, showTile: false),
                             SizedBox(width: 6),
                             Text(
                               'Hub',
                               style: TextStyle(
-                                color: DraftLineColors.primaryText,
+                                color: EighthPageColors.primaryText,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -865,13 +865,13 @@ class _StudioScreenState extends State<StudioScreen> {
                                   const EdgeInsets.symmetric(horizontal: 10),
                               decoration: BoxDecoration(
                                 color: active
-                                    ? DraftLineColors.elevatedSurface
-                                    : DraftLineColors.panelSurface,
+                                    ? EighthPageColors.elevatedSurface
+                                    : EighthPageColors.panelSurface,
                                 borderRadius: BorderRadius.circular(4),
                                 border: Border.all(
                                   color: active
-                                      ? DraftLineColors.focusedBorder
-                                      : DraftLineColors.border,
+                                      ? EighthPageColors.focusedBorder
+                                      : EighthPageColors.border,
                                   width: 1,
                                 ),
                               ),
@@ -884,7 +884,7 @@ class _StudioScreenState extends State<StudioScreen> {
                                       height: 5,
                                       margin: const EdgeInsets.only(right: 6),
                                       decoration: const BoxDecoration(
-                                        color: DraftLineColors.primaryText,
+                                        color: EighthPageColors.primaryText,
                                         shape: BoxShape.circle,
                                       ),
                                     ),
@@ -892,8 +892,8 @@ class _StudioScreenState extends State<StudioScreen> {
                                     doc.displayTitle,
                                     style: TextStyle(
                                       color: active
-                                          ? DraftLineColors.primaryText
-                                          : DraftLineColors.secondaryText,
+                                          ? EighthPageColors.primaryText
+                                          : EighthPageColors.secondaryText,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -903,7 +903,7 @@ class _StudioScreenState extends State<StudioScreen> {
                                     child: const Text(
                                       '×',
                                       style: TextStyle(
-                                        color: DraftLineColors.mutedText,
+                                        color: EighthPageColors.mutedText,
                                         fontSize: 14,
                                         height: 1.0,
                                       ),
@@ -932,7 +932,7 @@ class _StudioScreenState extends State<StudioScreen> {
                         ? _statusFlash
                         : 'Pg $totalPages • ~$totalPages min • ${(_zoom * 100).round()}% • ${_activeDoc.isDirty ? 'Unsaved' : 'Saved'}',
                     style: const TextStyle(
-                      color: DraftLineColors.mutedText,
+                      color: EighthPageColors.mutedText,
                       fontSize: 11.5,
                     ),
                   ),
@@ -1058,11 +1058,11 @@ class _TopMenuButton extends StatelessWidget {
     return PopupMenuButton<int>(
       tooltip: '',
       offset: const Offset(0, 32),
-      color: DraftLineColors.elevatedSurface,
+      color: EighthPageColors.elevatedSurface,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(4),
-        side: const BorderSide(color: DraftLineColors.border, width: 1),
+        side: const BorderSide(color: EighthPageColors.border, width: 1),
       ),
       onSelected: (idx) {
         items[idx].onTap();
@@ -1083,7 +1083,7 @@ class _TopMenuButton extends StatelessWidget {
             child: Text(
               items[i].label,
               style: const TextStyle(
-                color: DraftLineColors.primaryText,
+                color: EighthPageColors.primaryText,
                 fontSize: 12,
               ),
             ),
@@ -1094,7 +1094,7 @@ class _TopMenuButton extends StatelessWidget {
         child: Text(
           label,
           style: const TextStyle(
-            color: DraftLineColors.secondaryText,
+            color: EighthPageColors.secondaryText,
             fontSize: 12,
           ),
         ),

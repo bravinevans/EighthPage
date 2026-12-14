@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-abstract final class DraftLineColors {
+abstract final class EighthPageColors {
   static const Color deskVoid = Color(0xFF09090B);
   static const Color panelSurface = Color(0xFF121215);
   static const Color elevatedSurface = Color(0xFF18181B);
@@ -17,73 +17,73 @@ abstract final class DraftLineColors {
   static const Color inkNight = Color(0xFFE4E4E7);
 }
 
-abstract final class DraftLineTheme {
+abstract final class EighthPageTheme {
   static const String screenplayFontFamily = 'CourierPrime';
 
   static ThemeData get darkTheme {
     const colorScheme = ColorScheme.dark(
       brightness: Brightness.dark,
-      primary: DraftLineColors.primaryText,
-      onPrimary: DraftLineColors.deskVoid,
-      secondary: DraftLineColors.secondaryText,
-      onSecondary: DraftLineColors.deskVoid,
-      surface: DraftLineColors.panelSurface,
-      onSurface: DraftLineColors.primaryText,
-      outline: DraftLineColors.border,
-      outlineVariant: DraftLineColors.focusedBorder,
+      primary: EighthPageColors.primaryText,
+      onPrimary: EighthPageColors.deskVoid,
+      secondary: EighthPageColors.secondaryText,
+      onSecondary: EighthPageColors.deskVoid,
+      surface: EighthPageColors.panelSurface,
+      onSurface: EighthPageColors.primaryText,
+      outline: EighthPageColors.border,
+      outlineVariant: EighthPageColors.focusedBorder,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: DraftLineColors.deskVoid,
-      canvasColor: DraftLineColors.panelSurface,
-      cardColor: DraftLineColors.elevatedSurface,
-      dividerColor: DraftLineColors.border,
+      scaffoldBackgroundColor: EighthPageColors.deskVoid,
+      canvasColor: EighthPageColors.panelSurface,
+      cardColor: EighthPageColors.elevatedSurface,
+      dividerColor: EighthPageColors.border,
       splashFactory: NoSplash.splashFactory,
       highlightColor: Colors.transparent,
-      hoverColor: DraftLineColors.elevatedSurface,
-      focusColor: DraftLineColors.elevatedSurface,
+      hoverColor: EighthPageColors.elevatedSurface,
+      focusColor: EighthPageColors.elevatedSurface,
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: const Color(0xFF3B82F6),
         selectionColor: const Color(0xFF3B82F6).withValues(alpha: 0.35),
         selectionHandleColor: const Color(0xFF3B82F6),
       ),
       dialogTheme: const DialogThemeData(
-        backgroundColor: DraftLineColors.panelSurface,
+        backgroundColor: EighthPageColors.panelSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(6)),
-          side: BorderSide(color: DraftLineColors.border, width: 1),
+          side: BorderSide(color: EighthPageColors.border, width: 1),
         ),
       ),
       dividerTheme: const DividerThemeData(
-        color: DraftLineColors.border,
+        color: EighthPageColors.border,
         thickness: 1,
         space: 1,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: DraftLineColors.elevatedSurface,
+        fillColor: EighthPageColors.elevatedSurface,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         hintStyle: const TextStyle(
-          color: DraftLineColors.mutedText,
+          color: EighthPageColors.mutedText,
           fontSize: 12.5,
         ),
         labelStyle: const TextStyle(
-          color: DraftLineColors.secondaryText,
+          color: EighthPageColors.secondaryText,
           fontSize: 12,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: DraftLineColors.border, width: 1),
+          borderSide: const BorderSide(color: EighthPageColors.border, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(
-            color: DraftLineColors.focusedBorder,
+            color: EighthPageColors.focusedBorder,
             width: 1,
           ),
         ),
@@ -91,12 +91,12 @@ abstract final class DraftLineTheme {
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 500),
         decoration: BoxDecoration(
-          color: DraftLineColors.elevatedSurface,
+          color: EighthPageColors.elevatedSurface,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: DraftLineColors.border, width: 1),
+          border: Border.all(color: EighthPageColors.border, width: 1),
         ),
         textStyle: const TextStyle(
-          color: DraftLineColors.primaryText,
+          color: EighthPageColors.primaryText,
           fontSize: 11.5,
         ),
       ),
@@ -116,7 +116,7 @@ abstract final class DraftLineTheme {
       letterSpacing: 0.0,
       fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
       fontStyle: italic ? FontStyle.italic : FontStyle.normal,
-      color: nightMode ? DraftLineColors.inkNight : DraftLineColors.inkLight,
+      color: nightMode ? EighthPageColors.inkNight : EighthPageColors.inkLight,
     );
   }
 }

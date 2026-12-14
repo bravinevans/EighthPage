@@ -139,9 +139,9 @@ class SceneNavigator extends StatelessWidget {
     return Container(
       width: 248,
       decoration: const BoxDecoration(
-        color: DraftLineColors.panelSurface,
+        color: EighthPageColors.panelSurface,
         border: Border(
-          right: BorderSide(color: DraftLineColors.border, width: 1),
+          right: BorderSide(color: EighthPageColors.border, width: 1),
         ),
       ),
       child: Column(
@@ -152,7 +152,7 @@ class SceneNavigator extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: const BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: DraftLineColors.border, width: 1),
+                bottom: BorderSide(color: EighthPageColors.border, width: 1),
               ),
             ),
             child: Row(
@@ -160,7 +160,7 @@ class SceneNavigator extends StatelessWidget {
                 const Text(
                   'SCENES',
                   style: TextStyle(
-                    color: DraftLineColors.secondaryText,
+                    color: EighthPageColors.secondaryText,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.8,
@@ -170,7 +170,7 @@ class SceneNavigator extends StatelessWidget {
                 Text(
                   '${scenes.length}',
                   style: const TextStyle(
-                    color: DraftLineColors.mutedText,
+                    color: EighthPageColors.mutedText,
                     fontSize: 11,
                   ),
                 ),
@@ -186,7 +186,7 @@ class SceneNavigator extends StatelessWidget {
                         'Type INT. or EXT. to add a scene heading.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: DraftLineColors.mutedText,
+                          color: EighthPageColors.mutedText,
                           fontSize: 12,
                         ),
                       ),
@@ -198,7 +198,7 @@ class SceneNavigator extends StatelessWidget {
                     itemCount: scenes.length,
                     onReorderItem: onReorderScene,
                     proxyDecorator: (child, _, _) => Material(
-                      color: DraftLineColors.elevatedSurface,
+                      color: EighthPageColors.elevatedSurface,
                       child: child,
                     ),
                     itemBuilder: (context, index) {
@@ -212,12 +212,12 @@ class SceneNavigator extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: isActive
-                              ? DraftLineColors.elevatedSurface
+                              ? EighthPageColors.elevatedSurface
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(
                             color: isActive
-                                ? DraftLineColors.focusedBorder
+                                ? EighthPageColors.focusedBorder
                                 : Colors.transparent,
                             width: 1,
                           ),
@@ -240,7 +240,7 @@ class SceneNavigator extends StatelessWidget {
                                     child: Text(
                                       '⋮⋮',
                                       style: TextStyle(
-                                        color: DraftLineColors.mutedText,
+                                        color: EighthPageColors.mutedText,
                                         fontSize: 11,
                                       ),
                                     ),
@@ -251,7 +251,7 @@ class SceneNavigator extends StatelessWidget {
                                   child: Text(
                                     scene.displayNumber,
                                     style: const TextStyle(
-                                      color: DraftLineColors.mutedText,
+                                      color: EighthPageColors.mutedText,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -264,8 +264,8 @@ class SceneNavigator extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: isActive
-                                          ? DraftLineColors.primaryText
-                                          : DraftLineColors.secondaryText,
+                                          ? EighthPageColors.primaryText
+                                          : EighthPageColors.secondaryText,
                                       fontSize: 11.5,
                                       fontWeight: isActive
                                           ? FontWeight.w600
@@ -278,7 +278,7 @@ class SceneNavigator extends StatelessWidget {
                                 Text(
                                   'p.${scene.startPage}',
                                   style: const TextStyle(
-                                    color: DraftLineColors.mutedText,
+                                    color: EighthPageColors.mutedText,
                                     fontSize: 10.5,
                                   ),
                                 ),

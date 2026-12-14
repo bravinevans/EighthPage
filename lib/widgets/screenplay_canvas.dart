@@ -380,8 +380,8 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     final pageMap = widget.pagination.elementStartPage;
 
     final paperColor = widget.nightPaperMode
-        ? DraftLineColors.paperNight
-        : DraftLineColors.paperLight;
+        ? EighthPageColors.paperNight
+        : EighthPageColors.paperLight;
 
     int sceneCounter = 0;
     int lastRenderedPage = 1;
@@ -496,7 +496,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
           constraints: BoxConstraints(minHeight: pageMinHeightPt * zoom),
           decoration: BoxDecoration(
             color: paperColor,
-            border: Border.all(color: DraftLineColors.border, width: 1),
+            border: Border.all(color: EighthPageColors.border, width: 1),
           ),
           padding: EdgeInsets.only(
             top: 72.0 * zoom,

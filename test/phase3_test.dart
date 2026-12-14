@@ -1,15 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:draftline/codecs/fdx_codec.dart';
-import 'package:draftline/codecs/smart_text_importer.dart';
-import 'package:draftline/export/wga_pdf_exporter.dart';
-import 'package:draftline/models/screenplay_document.dart';
-import 'package:draftline/models/screenplay_element.dart';
-import 'package:draftline/models/title_page_metadata.dart';
-import 'package:draftline/pagination/wga_paginator.dart';
-import 'package:draftline/services/autosave_service.dart';
-import 'package:draftline/widgets/scene_navigator.dart';
+import 'package:eighthpage/codecs/fdx_codec.dart';
+import 'package:eighthpage/codecs/smart_text_importer.dart';
+import 'package:eighthpage/export/wga_pdf_exporter.dart';
+import 'package:eighthpage/models/screenplay_document.dart';
+import 'package:eighthpage/models/screenplay_element.dart';
+import 'package:eighthpage/models/title_page_metadata.dart';
+import 'package:eighthpage/pagination/wga_paginator.dart';
+import 'package:eighthpage/services/autosave_service.dart';
+import 'package:eighthpage/widgets/scene_navigator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -183,7 +183,7 @@ ELENA: (breathless) Did you bring the drive?
 
   group('AutosaveService crash recovery', () {
     test('writes atomic snapshot, lists it, restores document, and clears it', () async {
-      final tempDir = await Directory.systemTemp.createTemp('draftline_rec_');
+      final tempDir = await Directory.systemTemp.createTemp('eighthpage_rec_');
       try {
         final service = AutosaveService(overrideDirectory: tempDir);
         const doc = ScreenplayDocument(

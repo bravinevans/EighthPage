@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:draftline/models/screenplay_document.dart';
-import 'package:draftline/models/screenplay_element.dart';
-import 'package:draftline/models/title_page_metadata.dart';
-import 'package:draftline/pagination/wga_paginator.dart';
-import 'package:draftline/services/production_tools_service.dart';
-import 'package:draftline/services/snapshot_service.dart';
+import 'package:eighthpage/models/screenplay_document.dart';
+import 'package:eighthpage/models/screenplay_element.dart';
+import 'package:eighthpage/models/title_page_metadata.dart';
+import 'package:eighthpage/pagination/wga_paginator.dart';
+import 'package:eighthpage/services/production_tools_service.dart';
+import 'package:eighthpage/services/snapshot_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -198,7 +198,7 @@ void main() {
 
   group('SnapshotService manual draft checkpoints', () {
     test('creates, lists, restores, and deletes checkpoints', () async {
-      final tempDir = await Directory.systemTemp.createTemp('draftline_snap_');
+      final tempDir = await Directory.systemTemp.createTemp('eighthpage_snap_');
       try {
         final service = SnapshotService(overrideDirectory: tempDir);
         const doc = ScreenplayDocument(

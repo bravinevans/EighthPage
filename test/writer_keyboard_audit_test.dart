@@ -1,15 +1,15 @@
-import 'package:draftline/models/screenplay_editor_controller.dart';
-import 'package:draftline/models/screenplay_element.dart';
-import 'package:draftline/pagination/wga_paginator.dart';
-import 'package:draftline/theme/app_theme.dart';
-import 'package:draftline/widgets/screenplay_canvas.dart';
+import 'package:eighthpage/models/screenplay_editor_controller.dart';
+import 'package:eighthpage/models/screenplay_element.dart';
+import 'package:eighthpage/pagination/wga_paginator.dart';
+import 'package:eighthpage/theme/app_theme.dart';
+import 'package:eighthpage/widgets/screenplay_canvas.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _wrapCanvas(ScreenplayEditorController ctrl) {
   return MaterialApp(
-    theme: DraftLineTheme.darkTheme,
+    theme: EighthPageTheme.darkTheme,
     home: Scaffold(
       body: ScreenplayCanvas(
         controller: ctrl,

@@ -59,7 +59,7 @@ class WgaPdfExporter {
     final pdf = pw.Document(
       title: doc.displayTitle,
       author: doc.titlePage.author,
-      creator: 'DraftLine Desktop',
+      creator: 'EighthPage',
       theme: theme,
     );
 

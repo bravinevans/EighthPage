@@ -124,9 +124,9 @@ class ElementAutocompletePopup extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minWidth: 200, maxWidth: 320, maxHeight: 196),
       decoration: BoxDecoration(
-        color: DraftLineColors.elevatedSurface,
+        color: EighthPageColors.elevatedSurface,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: DraftLineColors.border, width: 1),
+        border: Border.all(color: EighthPageColors.border, width: 1),
       ),
       child: ListView.builder(
         shrinkWrap: true,
@@ -139,7 +139,7 @@ class ElementAutocompletePopup extends StatelessWidget {
             onTap: () => onSelect(item),
             child: Container(
               color: isSelected
-                  ? DraftLineColors.focusedBorder
+                  ? EighthPageColors.focusedBorder
                   : Colors.transparent,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Text(
@@ -147,11 +147,11 @@ class ElementAutocompletePopup extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: DraftLineTheme.screenplayFontFamily,
+                  fontFamily: EighthPageTheme.screenplayFontFamily,
                   fontSize: 12,
                   color: isSelected
-                      ? DraftLineColors.primaryText
-                      : DraftLineColors.secondaryText,
+                      ? EighthPageColors.primaryText
+                      : EighthPageColors.secondaryText,
                 ),
               ),
             ),

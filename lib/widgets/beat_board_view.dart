@@ -45,7 +45,7 @@ class BeatBoardView extends StatelessWidget {
       return const Center(
         child: Text(
           'No scenes yet. Press Ctrl+B to return to the script and add INT. or EXT. headings.',
-          style: TextStyle(color: DraftLineColors.secondaryText, fontSize: 13),
+          style: TextStyle(color: EighthPageColors.secondaryText, fontSize: 13),
         ),
       );
     }
@@ -70,9 +70,9 @@ class BeatBoardView extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: DraftLineColors.panelSurface,
+              color: EighthPageColors.panelSurface,
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: DraftLineColors.border, width: 1),
+              border: Border.all(color: EighthPageColors.border, width: 1),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,14 +85,14 @@ class BeatBoardView extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: DraftLineColors.elevatedSurface,
+                        color: EighthPageColors.elevatedSurface,
                         borderRadius: BorderRadius.circular(3),
-                        border: Border.all(color: DraftLineColors.border),
+                        border: Border.all(color: EighthPageColors.border),
                       ),
                       child: Text(
                         'SC ${scene.displayNumber}',
                         style: const TextStyle(
-                          color: DraftLineColors.primaryText,
+                          color: EighthPageColors.primaryText,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -102,7 +102,7 @@ class BeatBoardView extends StatelessWidget {
                     Text(
                       'p.${scene.startPage}',
                       style: const TextStyle(
-                        color: DraftLineColors.mutedText,
+                        color: EighthPageColors.mutedText,
                         fontSize: 11,
                       ),
                     ),
@@ -114,8 +114,8 @@ class BeatBoardView extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontFamily: DraftLineTheme.screenplayFontFamily,
-                    color: DraftLineColors.primaryText,
+                    fontFamily: EighthPageTheme.screenplayFontFamily,
+                    color: EighthPageColors.primaryText,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     height: 1.25,
@@ -128,7 +128,7 @@ class BeatBoardView extends StatelessWidget {
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: DraftLineColors.secondaryText,
+                      color: EighthPageColors.secondaryText,
                       fontSize: 11.5,
                       height: 1.35,
                     ),

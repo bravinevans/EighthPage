@@ -1,18 +1,18 @@
 # Maintainer: Bravin Evans Kiplagat <bravinevans1@gmail.com>
-pkgname=draftline-desktop
+pkgname=eighthpage
 pkgver=0.2.0
-pkgrel=12
+pkgrel=13
 pkgdesc="Native WGA-compliant screenwriting studio for Linux (Fountain, Final Draft .fdx, Hollywood PDF)"
 arch=('x86_64')
-url="https://github.com/bravinevans/DraftLine-Desktop"
+url="https://eighthpage.com"
 license=('MIT')
 depends=('gtk3' 'xz')
-conflicts=('draftline')
-replaces=('draftline')
+conflicts=('draftline-desktop' 'draftline')
+replaces=('draftline-desktop' 'draftline')
 makedepends=('clang' 'cmake' 'ninja' 'pkgconf')
 options=('!strip' '!debug')
-source=("draftline-desktop.desktop"
-        "draftline-logo.png")
+source=("eighthpage.desktop"
+        "eighthpage-logo.png")
 sha256sums=('SKIP'
             'SKIP')
 
@@ -36,16 +36,14 @@ package() {
   cp -a "$bundle_dir/." "$pkgdir/opt/$pkgname/"
 
   install -dm755 "$pkgdir/usr/bin"
-  ln -s "/opt/$pkgname/draftline" "$pkgdir/usr/bin/draftline"
+  ln -s "/opt/$pkgname/eighthpage" "$pkgdir/usr/bin/eighthpage"
 
-  install -Dm644 "$srcdir/draftline-desktop.desktop" \
-    "$pkgdir/usr/share/applications/draftline-desktop.desktop"
-  install -Dm644 "$srcdir/draftline-logo.png" \
-    "$pkgdir/usr/share/icons/hicolor/512x512/apps/draftline-desktop.png"
-  install -Dm644 "$srcdir/draftline-logo.png" \
-    "$pkgdir/usr/share/icons/hicolor/512x512/apps/draftline.png"
-  install -Dm644 "$srcdir/draftline-logo.png" \
-    "$pkgdir/usr/share/pixmaps/draftline-desktop.png"
-  install -Dm644 "$srcdir/draftline-logo.png" \
-    "$pkgdir/usr/share/pixmaps/draftline.png"
+  install -Dm644 "$srcdir/eighthpage.desktop" \
+    "$pkgdir/usr/share/applications/eighthpage.desktop"
+  install -Dm644 "$srcdir/eighthpage-logo.png" \
+    "$pkgdir/usr/share/icons/hicolor/512x512/apps/eighthpage.png"
+  install -Dm644 "$srcdir/eighthpage-logo.png" \
+    "$pkgdir/usr/share/icons/hicolor/512x512/apps/io.github.bravinevans.eighthpage.png"
+  install -Dm644 "$srcdir/eighthpage-logo.png" \
+    "$pkgdir/usr/share/pixmaps/eighthpage.png"
 }

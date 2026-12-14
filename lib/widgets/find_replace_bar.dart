@@ -140,9 +140,9 @@ class FindReplaceBarState extends State<FindReplaceBar> {
       },
       child: Container(
         decoration: const BoxDecoration(
-          color: DraftLineColors.panelSurface,
+          color: EighthPageColors.panelSurface,
           border: Border(
-            bottom: BorderSide(color: DraftLineColors.border, width: 1),
+            bottom: BorderSide(color: EighthPageColors.border, width: 1),
           ),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -165,18 +165,18 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                     focusNode: _findFocus,
                     onChanged: (_) => _recomputeMatches(jumpToActive: true),
                     style: const TextStyle(
-                      color: DraftLineColors.primaryText,
+                      color: EighthPageColors.primaryText,
                       fontSize: 12,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Find in script...',
                       hintStyle: const TextStyle(
-                        color: DraftLineColors.mutedText,
+                        color: EighthPageColors.mutedText,
                         fontSize: 11.5,
                       ),
                       isDense: true,
                       filled: true,
-                      fillColor: DraftLineColors.elevatedSurface,
+                      fillColor: EighthPageColors.elevatedSurface,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 6,
@@ -184,19 +184,19 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(4),
                         borderSide: const BorderSide(
-                          color: DraftLineColors.border,
+                          color: EighthPageColors.border,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(4),
                         borderSide: const BorderSide(
-                          color: DraftLineColors.border,
+                          color: EighthPageColors.border,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(4),
                         borderSide: const BorderSide(
-                          color: DraftLineColors.focusedBorder,
+                          color: EighthPageColors.focusedBorder,
                         ),
                       ),
                     ),
@@ -216,7 +216,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                 Text(
                   countLabel,
                   style: const TextStyle(
-                    color: DraftLineColors.secondaryText,
+                    color: EighthPageColors.secondaryText,
                     fontSize: 11.5,
                   ),
                 ),
@@ -251,18 +251,18 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                     child: TextField(
                       controller: _replaceCtrl,
                       style: const TextStyle(
-                        color: DraftLineColors.primaryText,
+                        color: EighthPageColors.primaryText,
                         fontSize: 12,
                       ),
                       decoration: InputDecoration(
                         hintText: 'Replace with...',
                         hintStyle: const TextStyle(
-                          color: DraftLineColors.mutedText,
+                          color: EighthPageColors.mutedText,
                           fontSize: 11.5,
                         ),
                         isDense: true,
                         filled: true,
-                        fillColor: DraftLineColors.elevatedSurface,
+                        fillColor: EighthPageColors.elevatedSurface,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 6,
@@ -270,19 +270,19 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(4),
                           borderSide: const BorderSide(
-                            color: DraftLineColors.border,
+                            color: EighthPageColors.border,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(4),
                           borderSide: const BorderSide(
-                            color: DraftLineColors.border,
+                            color: EighthPageColors.border,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(4),
                           borderSide: const BorderSide(
-                            color: DraftLineColors.focusedBorder,
+                            color: EighthPageColors.focusedBorder,
                           ),
                         ),
                       ),
@@ -334,13 +334,13 @@ class _SmallIconButton extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: active
-                ? DraftLineColors.primaryText
-                : DraftLineColors.elevatedSurface,
+                ? EighthPageColors.primaryText
+                : EighthPageColors.elevatedSurface,
             borderRadius: BorderRadius.circular(4),
             border: Border.all(
               color: active
-                  ? DraftLineColors.primaryText
-                  : DraftLineColors.border,
+                  ? EighthPageColors.primaryText
+                  : EighthPageColors.border,
               width: 1,
             ),
           ),
@@ -348,8 +348,8 @@ class _SmallIconButton extends StatelessWidget {
             label,
             style: TextStyle(
               color: active
-                  ? DraftLineColors.deskVoid
-                  : DraftLineColors.primaryText,
+                  ? EighthPageColors.deskVoid
+                  : EighthPageColors.primaryText,
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
             ),
@@ -380,16 +380,16 @@ class _SmallTextButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 9),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: DraftLineColors.elevatedSurface,
+          color: EighthPageColors.elevatedSurface,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: DraftLineColors.border, width: 1),
+          border: Border.all(color: EighthPageColors.border, width: 1),
         ),
         child: Text(
           label,
           style: TextStyle(
             color: enabled
-                ? DraftLineColors.primaryText
-                : DraftLineColors.mutedText,
+                ? EighthPageColors.primaryText
+                : EighthPageColors.mutedText,
             fontSize: 11,
             fontWeight: FontWeight.w500,
           ),

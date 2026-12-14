@@ -16,7 +16,7 @@ import '../parser/fountain_parser.dart';
 import '../services/autosave_service.dart';
 import '../storage/recent_projects_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/draftline_logo.dart';
+import '../widgets/eighthpage_logo.dart';
 
 class HubScreen extends StatefulWidget {
   const HubScreen({
@@ -76,15 +76,15 @@ class _HubScreenState extends State<HubScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: DraftLineColors.panelSurface,
+        backgroundColor: EighthPageColors.panelSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(4),
-          side: const BorderSide(color: DraftLineColors.border, width: 1),
+          side: const BorderSide(color: EighthPageColors.border, width: 1),
         ),
         title: const Text(
           'Recover Unsaved Draft?',
           style: TextStyle(
-            color: DraftLineColors.primaryText,
+            color: EighthPageColors.primaryText,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -94,7 +94,7 @@ class _HubScreenState extends State<HubScreen> {
           child: Text(
             'Found an unsaved recovery snapshot for "${latest.displayTitle}" from ${latest.savedAt.toLocal().toString().substring(0, 16)}.',
             style: const TextStyle(
-              color: DraftLineColors.secondaryText,
+              color: EighthPageColors.secondaryText,
               fontSize: 12.5,
             ),
           ),
@@ -138,7 +138,7 @@ class _HubScreenState extends State<HubScreen> {
           title: const Text(
             'New Screenplay',
             style: TextStyle(
-              color: DraftLineColors.primaryText,
+              color: EighthPageColors.primaryText,
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
@@ -152,7 +152,7 @@ class _HubScreenState extends State<HubScreen> {
                 const Text(
                   'Working Title (optional)',
                   style: TextStyle(
-                    color: DraftLineColors.secondaryText,
+                    color: EighthPageColors.secondaryText,
                     fontSize: 12,
                   ),
                 ),
@@ -161,7 +161,7 @@ class _HubScreenState extends State<HubScreen> {
                   controller: titleController,
                   autofocus: true,
                   style: const TextStyle(
-                    color: DraftLineColors.primaryText,
+                    color: EighthPageColors.primaryText,
                     fontSize: 13,
                   ),
                   decoration: const InputDecoration(
@@ -178,7 +178,7 @@ class _HubScreenState extends State<HubScreen> {
                 Text(
                   'Default directory: ${_abbreviatePath(_defaultFolderPath)}',
                   style: const TextStyle(
-                    color: DraftLineColors.mutedText,
+                    color: EighthPageColors.mutedText,
                     fontSize: 11.5,
                   ),
                 ),
@@ -190,13 +190,13 @@ class _HubScreenState extends State<HubScreen> {
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text(
                 'Cancel',
-                style: TextStyle(color: DraftLineColors.secondaryText),
+                style: TextStyle(color: EighthPageColors.secondaryText),
               ),
             ),
             OutlinedButton(
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: DraftLineColors.border),
-                foregroundColor: DraftLineColors.primaryText,
+                side: const BorderSide(color: EighthPageColors.border),
+                foregroundColor: EighthPageColors.primaryText,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -211,8 +211,8 @@ class _HubScreenState extends State<HubScreen> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: DraftLineColors.primaryText,
-                foregroundColor: DraftLineColors.deskVoid,
+                backgroundColor: EighthPageColors.primaryText,
+                foregroundColor: EighthPageColors.deskVoid,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -300,10 +300,10 @@ class _HubScreenState extends State<HubScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: DraftLineColors.elevatedSurface,
+          backgroundColor: EighthPageColors.elevatedSurface,
           content: Text(
             'File not found: $path',
-            style: const TextStyle(color: DraftLineColors.primaryText),
+            style: const TextStyle(color: EighthPageColors.primaryText),
           ),
         ),
       );
@@ -322,10 +322,10 @@ class _HubScreenState extends State<HubScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            backgroundColor: DraftLineColors.elevatedSurface,
+            backgroundColor: EighthPageColors.elevatedSurface,
             content: Text(
-              'Final Draft (.fdx) import requires a DraftLine Pro license.',
-              style: TextStyle(color: DraftLineColors.primaryText),
+              'Final Draft (.fdx) import requires a EighthPage Pro license.',
+              style: TextStyle(color: EighthPageColors.primaryText),
             ),
           ),
         );
@@ -403,9 +403,9 @@ class _HubScreenState extends State<HubScreen> {
           builder: (ctx, setModalState) {
             return AlertDialog(
               title: const Text(
-                'DraftLine Desktop License',
+                'EighthPage License',
                 style: TextStyle(
-                  color: DraftLineColors.primaryText,
+                  color: EighthPageColors.primaryText,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -420,9 +420,9 @@ class _HubScreenState extends State<HubScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: DraftLineColors.elevatedSurface,
+                        color: EighthPageColors.elevatedSurface,
                         borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: DraftLineColors.border),
+                        border: Border.all(color: EighthPageColors.border),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -430,7 +430,7 @@ class _HubScreenState extends State<HubScreen> {
                           Text(
                             _licenseStatus.badgeLabel,
                             style: const TextStyle(
-                              color: DraftLineColors.primaryText,
+                              color: EighthPageColors.primaryText,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -441,7 +441,7 @@ class _HubScreenState extends State<HubScreen> {
                                 ? 'Licensed to ${_licenseStatus.licensee} • Offline Ed25519 verified'
                                 : '30-day offline evaluation • Zero telemetry or network calls',
                             style: const TextStyle(
-                              color: DraftLineColors.secondaryText,
+                              color: EighthPageColors.secondaryText,
                               fontSize: 12,
                             ),
                           ),
@@ -452,7 +452,7 @@ class _HubScreenState extends State<HubScreen> {
                     const Text(
                       'Offline Pro License Key',
                       style: TextStyle(
-                        color: DraftLineColors.secondaryText,
+                        color: EighthPageColors.secondaryText,
                         fontSize: 12,
                       ),
                     ),
@@ -461,8 +461,8 @@ class _HubScreenState extends State<HubScreen> {
                       controller: keyController,
                       maxLines: 3,
                       style: const TextStyle(
-                        fontFamily: DraftLineTheme.screenplayFontFamily,
-                        color: DraftLineColors.primaryText,
+                        fontFamily: EighthPageTheme.screenplayFontFamily,
+                        color: EighthPageColors.primaryText,
                         fontSize: 11.5,
                       ),
                       decoration: const InputDecoration(
@@ -474,7 +474,7 @@ class _HubScreenState extends State<HubScreen> {
                       Text(
                         feedbackError!,
                         style: const TextStyle(
-                          color: DraftLineColors.secondaryText,
+                          color: EighthPageColors.secondaryText,
                           fontSize: 12,
                         ),
                       ),
@@ -487,13 +487,13 @@ class _HubScreenState extends State<HubScreen> {
                   onPressed: () => Navigator.of(ctx).pop(),
                   child: const Text(
                     'Close',
-                    style: TextStyle(color: DraftLineColors.secondaryText),
+                    style: TextStyle(color: EighthPageColors.secondaryText),
                   ),
                 ),
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: DraftLineColors.primaryText,
-                    foregroundColor: DraftLineColors.deskVoid,
+                    backgroundColor: EighthPageColors.primaryText,
+                    foregroundColor: EighthPageColors.deskVoid,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(4),
                     ),
@@ -557,26 +557,26 @@ class _HubScreenState extends State<HubScreen> {
             _openExistingFile,
       },
       child: Scaffold(
-        backgroundColor: DraftLineColors.deskVoid,
+        backgroundColor: EighthPageColors.deskVoid,
         body: Column(
           children: [
             Container(
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: const BoxDecoration(
-                color: DraftLineColors.panelSurface,
+                color: EighthPageColors.panelSurface,
                 border: Border(
-                  bottom: BorderSide(color: DraftLineColors.border, width: 1),
+                  bottom: BorderSide(color: EighthPageColors.border, width: 1),
                 ),
               ),
               child: Row(
                 children: [
-                  const DraftLineLogo(size: 20),
+                  const EighthPageLogo(size: 20),
                   const SizedBox(width: 10),
                   const Text(
-                    'DraftLine',
+                    'EighthPage',
                     style: TextStyle(
-                      color: DraftLineColors.primaryText,
+                      color: EighthPageColors.primaryText,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.2,
@@ -586,7 +586,7 @@ class _HubScreenState extends State<HubScreen> {
                   const Text(
                     '0.2.0',
                     style: TextStyle(
-                      color: DraftLineColors.mutedText,
+                      color: EighthPageColors.mutedText,
                       fontSize: 11.5,
                     ),
                   ),
@@ -598,10 +598,10 @@ class _HubScreenState extends State<HubScreen> {
                       height: 26,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: BoxDecoration(
-                        color: DraftLineColors.elevatedSurface,
+                        color: EighthPageColors.elevatedSurface,
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
-                          color: DraftLineColors.border,
+                          color: EighthPageColors.border,
                           width: 1,
                         ),
                       ),
@@ -609,7 +609,7 @@ class _HubScreenState extends State<HubScreen> {
                       child: Text(
                         _licenseStatus.badgeLabel,
                         style: const TextStyle(
-                          color: DraftLineColors.secondaryText,
+                          color: EighthPageColors.secondaryText,
                           fontSize: 11.5,
                         ),
                       ),
@@ -634,8 +634,8 @@ class _HubScreenState extends State<HubScreen> {
                             children: [
                               FilledButton(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: DraftLineColors.primaryText,
-                                  foregroundColor: DraftLineColors.deskVoid,
+                                  backgroundColor: EighthPageColors.primaryText,
+                                  foregroundColor: EighthPageColors.deskVoid,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
                                     vertical: 13,
@@ -659,7 +659,7 @@ class _HubScreenState extends State<HubScreen> {
                                       'Ctrl+N',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: DraftLineColors.mutedText,
+                                        color: EighthPageColors.mutedText,
                                       ),
                                     ),
                                   ],
@@ -669,10 +669,10 @@ class _HubScreenState extends State<HubScreen> {
                               OutlinedButton(
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor:
-                                      DraftLineColors.panelSurface,
-                                  foregroundColor: DraftLineColors.primaryText,
+                                      EighthPageColors.panelSurface,
+                                  foregroundColor: EighthPageColors.primaryText,
                                   side: const BorderSide(
-                                    color: DraftLineColors.border,
+                                    color: EighthPageColors.border,
                                     width: 1,
                                   ),
                                   padding: const EdgeInsets.symmetric(
@@ -695,7 +695,7 @@ class _HubScreenState extends State<HubScreen> {
                                       'Ctrl+O',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: DraftLineColors.mutedText,
+                                        color: EighthPageColors.mutedText,
                                       ),
                                     ),
                                   ],
@@ -705,10 +705,10 @@ class _HubScreenState extends State<HubScreen> {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: DraftLineColors.panelSurface,
+                                  color: EighthPageColors.panelSurface,
                                   borderRadius: BorderRadius.circular(4),
                                   border: Border.all(
-                                    color: DraftLineColors.border,
+                                    color: EighthPageColors.border,
                                     width: 1,
                                   ),
                                 ),
@@ -718,7 +718,7 @@ class _HubScreenState extends State<HubScreen> {
                                     const Text(
                                       'Workspace Directory',
                                       style: TextStyle(
-                                        color: DraftLineColors.secondaryText,
+                                        color: EighthPageColors.secondaryText,
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -727,7 +727,7 @@ class _HubScreenState extends State<HubScreen> {
                                     Text(
                                       _abbreviatePath(_defaultFolderPath),
                                       style: const TextStyle(
-                                        color: DraftLineColors.mutedText,
+                                        color: EighthPageColors.mutedText,
                                         fontSize: 11.5,
                                       ),
                                     ),
@@ -735,7 +735,7 @@ class _HubScreenState extends State<HubScreen> {
                                     const Text(
                                       'Supported Formats',
                                       style: TextStyle(
-                                        color: DraftLineColors.secondaryText,
+                                        color: EighthPageColors.secondaryText,
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -744,7 +744,7 @@ class _HubScreenState extends State<HubScreen> {
                                     const Text(
                                       'Fountain (.fountain), Final Draft (.fdx), Plain Text (.txt), WGA PDF',
                                       style: TextStyle(
-                                        color: DraftLineColors.mutedText,
+                                        color: EighthPageColors.mutedText,
                                         fontSize: 11.5,
                                         height: 1.35,
                                       ),
@@ -759,10 +759,10 @@ class _HubScreenState extends State<HubScreen> {
                         Expanded(
                           child: Container(
                             decoration: BoxDecoration(
-                              color: DraftLineColors.panelSurface,
+                              color: EighthPageColors.panelSurface,
                               borderRadius: BorderRadius.circular(4),
                               border: Border.all(
-                                color: DraftLineColors.border,
+                                color: EighthPageColors.border,
                                 width: 1,
                               ),
                             ),
@@ -781,7 +781,7 @@ class _HubScreenState extends State<HubScreen> {
                                       const Text(
                                         'Recent Projects',
                                         style: TextStyle(
-                                          color: DraftLineColors.primaryText,
+                                          color: EighthPageColors.primaryText,
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -791,7 +791,7 @@ class _HubScreenState extends State<HubScreen> {
                                         width: 220,
                                         child: TextField(
                                           style: const TextStyle(
-                                            color: DraftLineColors.primaryText,
+                                            color: EighthPageColors.primaryText,
                                             fontSize: 12,
                                           ),
                                           decoration: const InputDecoration(
@@ -812,7 +812,7 @@ class _HubScreenState extends State<HubScreen> {
                                           child: Text(
                                             'Loading workspace...',
                                             style: TextStyle(
-                                              color: DraftLineColors.mutedText,
+                                              color: EighthPageColors.mutedText,
                                               fontSize: 12,
                                             ),
                                           ),
@@ -825,7 +825,7 @@ class _HubScreenState extends State<HubScreen> {
                                                   Text(
                                                     'No recent screenplays.',
                                                     style: TextStyle(
-                                                      color: DraftLineColors
+                                                      color: EighthPageColors
                                                           .secondaryText,
                                                       fontSize: 13,
                                                     ),
@@ -834,7 +834,7 @@ class _HubScreenState extends State<HubScreen> {
                                                   Text(
                                                     'Create a new .fountain script or open an existing file to begin.',
                                                     style: TextStyle(
-                                                      color: DraftLineColors
+                                                      color: EighthPageColors
                                                           .mutedText,
                                                       fontSize: 12,
                                                     ),
@@ -870,7 +870,7 @@ class _HubScreenState extends State<HubScreen> {
                                                                 item.title,
                                                                 style:
                                                                     const TextStyle(
-                                                                  color: DraftLineColors
+                                                                  color: EighthPageColors
                                                                       .primaryText,
                                                                   fontSize: 13,
                                                                   fontWeight:
@@ -891,7 +891,7 @@ class _HubScreenState extends State<HubScreen> {
                                                                         .ellipsis,
                                                                 style:
                                                                     const TextStyle(
-                                                                  color: DraftLineColors
+                                                                  color: EighthPageColors
                                                                       .mutedText,
                                                                   fontSize:
                                                                       11.5,
@@ -908,7 +908,7 @@ class _HubScreenState extends State<HubScreen> {
                                                           style:
                                                               const TextStyle(
                                                             color:
-                                                                DraftLineColors
+                                                                EighthPageColors
                                                                     .secondaryText,
                                                             fontSize: 12,
                                                           ),
@@ -923,7 +923,7 @@ class _HubScreenState extends State<HubScreen> {
                                                           style:
                                                               const TextStyle(
                                                             color:
-                                                                DraftLineColors
+                                                                EighthPageColors
                                                                     .mutedText,
                                                             fontSize: 11.5,
                                                           ),
@@ -933,7 +933,7 @@ class _HubScreenState extends State<HubScreen> {
                                                         ),
                                                         PopupMenuButton<String>(
                                                           tooltip: 'Actions',
-                                                          color: DraftLineColors
+                                                          color: EighthPageColors
                                                               .elevatedSurface,
                                                           elevation: 0,
                                                           shape:
@@ -944,7 +944,7 @@ class _HubScreenState extends State<HubScreen> {
                                                             side:
                                                                 const BorderSide(
                                                               color:
-                                                                  DraftLineColors
+                                                                  EighthPageColors
                                                                       .border,
                                                             ),
                                                           ),
@@ -970,7 +970,7 @@ class _HubScreenState extends State<HubScreen> {
                                                                 'Reveal in File Manager',
                                                                 style:
                                                                     TextStyle(
-                                                                  color: DraftLineColors
+                                                                  color: EighthPageColors
                                                                       .primaryText,
                                                                   fontSize: 12,
                                                                 ),
@@ -983,7 +983,7 @@ class _HubScreenState extends State<HubScreen> {
                                                                 'Remove from Recent',
                                                                 style:
                                                                     TextStyle(
-                                                                  color: DraftLineColors
+                                                                  color: EighthPageColors
                                                                       .secondaryText,
                                                                   fontSize: 12,
                                                                 ),
@@ -998,7 +998,7 @@ class _HubScreenState extends State<HubScreen> {
                                                             child: Text(
                                                               '•••',
                                                               style: TextStyle(
-                                                                color: DraftLineColors
+                                                                color: EighthPageColors
                                                                     .mutedText,
                                                                 fontSize: 12,
                                                               ),

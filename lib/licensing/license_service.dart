@@ -37,7 +37,7 @@ class LicenseStatus {
 class LicenseService {
   static const int evaluationDurationDays = 30;
   static const String _stateFileName = 'license_state.json';
-  static const String expectedAppId = 'io.github.bravinevans.draftline';
+  static const String expectedAppId = 'io.github.bravinevans.eighthpage';
   static const String pinnedPublicKeyBase64Url =
       'm8n2X4p9Q7vR1kL5wZ8tB3yC6fH0jM4sP9dG2xV7aN0=';
 
@@ -167,7 +167,7 @@ class LicenseService {
           isPro: false,
           daysRemaining: 0,
           isExpired: false,
-          errorMessage: 'License payload does not match DraftLine Desktop Pro.',
+          errorMessage: 'License payload does not match EighthPage Pro.',
         );
       }
 

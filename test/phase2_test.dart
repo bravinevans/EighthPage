@@ -1,8 +1,8 @@
-import 'package:draftline/models/screenplay_editor_controller.dart';
-import 'package:draftline/models/screenplay_element.dart';
-import 'package:draftline/pagination/wga_paginator.dart';
-import 'package:draftline/parser/fountain_parser.dart';
-import 'package:draftline/parser/fountain_serializer.dart';
+import 'package:eighthpage/models/screenplay_editor_controller.dart';
+import 'package:eighthpage/models/screenplay_element.dart';
+import 'package:eighthpage/pagination/wga_paginator.dart';
+import 'package:eighthpage/parser/fountain_parser.dart';
+import 'package:eighthpage/parser/fountain_serializer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -19,9 +19,9 @@ class WgaPageBreakMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final paperColor = nightPaperMode
-        ? DraftLineColors.paperNight
-        : DraftLineColors.paperLight;
-    final textStyle = DraftLineTheme.screenplayTextStyle(
+        ? EighthPageColors.paperNight
+        : EighthPageColors.paperLight;
+    final textStyle = EighthPageTheme.screenplayTextStyle(
       nightMode: nightPaperMode,
       zoom: zoom,
     );
@@ -40,9 +40,9 @@ class WgaPageBreakMarker extends StatelessWidget {
         Container(
           height: 24.0 * zoom,
           decoration: const BoxDecoration(
-            color: DraftLineColors.deskVoid,
+            color: EighthPageColors.deskVoid,
             border: Border.symmetric(
-              horizontal: BorderSide(color: DraftLineColors.border, width: 1),
+              horizontal: BorderSide(color: EighthPageColors.border, width: 1),
             ),
           ),
         ),

@@ -15,7 +15,20 @@ class RecentProjectsStore {
     if (!await supportDir.exists()) {
       await supportDir.create(recursive: true);
     }
-    return File(p.join(supportDir.path, _storeFileName));
+    final target = File(p.join(supportDir.path, _storeFileName));
+    if (!await target.exists()) {
+      final legacy = File(
+        p.join(
+          supportDir.parent.path,
+          'io.github.bravinevans.draftline',
+          _storeFileName,
+        ),
+      );
+      if (await legacy.exists()) {
+        await legacy.copy(target.path);
+      }
+    }
+    return target;
   }
 
   Future<Directory> defaultProjectsDirectory() async {
@@ -28,7 +41,7 @@ class RecentProjectsStore {
           Directory.current.path;
       baseDocs = Directory(p.join(home, 'Documents'));
     }
-    final draftLineDir = Directory(p.join(baseDocs.path, 'DraftLine'));
+    final draftLineDir = Directory(p.join(baseDocs.path, 'EighthPage'));
     if (!await draftLineDir.exists()) {
       await draftLineDir.create(recursive: true);
     }

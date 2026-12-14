@@ -148,10 +148,10 @@ class ScreenplayBlockRow extends StatelessWidget {
     final geom = _BlockGeometry.forElement(element, compact: compactColumn);
     final lineHeightPt = 12.0 * zoom;
     final inkColor = nightPaperMode
-        ? DraftLineColors.inkNight
-        : DraftLineColors.inkLight;
+        ? EighthPageColors.inkNight
+        : EighthPageColors.inkLight;
 
-    final textStyle = DraftLineTheme.screenplayTextStyle(
+    final textStyle = EighthPageTheme.screenplayTextStyle(
       nightMode: nightPaperMode,
       zoom: zoom,
       bold: geom.bold,

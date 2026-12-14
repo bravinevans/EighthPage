@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-class DraftLineLogo extends StatelessWidget {
-  const DraftLineLogo({
+class EighthPageLogo extends StatelessWidget {
+  const EighthPageLogo({
     super.key,
     this.size = 32,
     this.showTile = true,
@@ -18,7 +18,7 @@ class DraftLineLogo extends StatelessWidget {
     final image = ClipRRect(
       borderRadius: radius,
       child: Image.asset(
-        'assets/images/draftline_logo.png',
+        'assets/images/eighthpage_logo.png',
         width: size,
         height: size,
         fit: BoxFit.cover,
@@ -34,7 +34,7 @@ class DraftLineLogo extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF1A1B1D),
         borderRadius: radius,
-        border: Border.all(color: DraftLineColors.border, width: 1),
+        border: Border.all(color: EighthPageColors.border, width: 1),
       ),
       child: image,
     );

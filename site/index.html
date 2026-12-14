@@ -8,19 +8,19 @@
   <meta name="description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain (.fountain), Final Draft (.fdx), shooting-script PDF import, and offline Ed25519 licensing." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="author" content="Eighth Tech" />
-  <link rel="canonical" href="https://eighthpage-site.vercel.app/" />
+  <link rel="canonical" href="https://www.eighthpage.app/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" href="/eighthpage-logo.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="EighthPage" />
   <meta property="og:title" content="EighthPage — Desktop Screenwriting Studio for Linux, Windows &amp; macOS" />
   <meta property="og:description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain (.fountain), Final Draft (.fdx), shooting-script PDF import, and offline Ed25519 licensing." />
-  <meta property="og:url" content="https://eighthpage-site.vercel.app/" />
-  <meta property="og:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
+  <meta property="og:url" content="https://www.eighthpage.app/" />
+  <meta property="og:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="EighthPage — Desktop Screenwriting Studio" />
   <meta name="twitter:description" content="Native WGA-paginated screenplay editor for Linux, Windows, and macOS with Fountain, Final Draft (.fdx), and offline Ed25519 licensing." />
-  <meta name="twitter:image" content="https://eighthpage-site.vercel.app/eighthpage-logo.png" />
+  <meta name="twitter:image" content="https://www.eighthpage.app/eighthpage-logo.png" />
   <link rel="stylesheet" href="/style.css" />
   <script type="application/ld+json">
   {
@@ -30,9 +30,9 @@
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Linux, Windows, macOS",
     "softwareVersion": "0.2.0-20",
-    "url": "https://eighthpage-site.vercel.app/",
+    "url": "https://www.eighthpage.app/",
     "downloadUrl": "https://github.com/bravinevans/EighthPage/releases/latest",
-    "image": "https://eighthpage-site.vercel.app/eighthpage-logo.png",
+    "image": "https://www.eighthpage.app/eighthpage-logo.png",
     "description": "Native WGA-paginated screenplay editor for Linux, Windows, and macOS supporting Fountain (.fountain), Final Draft (.fdx), shooting-script PDF import, dual dialogue, scene cards, and press-ready US Letter PDF export.",
     "author": {
       "@type": "Organization",
@@ -87,6 +87,7 @@
           <div class="cta-row">
             <a class="btn btn-primary" href="/download">Get EighthPage</a>
             <a class="btn btn-secondary" href="/guide">See how it works &rarr;</a>
+            <a class="btn btn-secondary" href="/sample-scene.fountain" download="eighthpage-sample.fountain">Sample .fountain</a>
           </div>
           <p class="meta-note">30-day full evaluation • Never locks your scripts • Local Ed25519 key verification</p>
         </div>
@@ -174,6 +175,12 @@
           </tr>
         </tbody>
       </table>
+      <details style="margin-top: 14px; background: var(--surface); border: 1px solid var(--border); padding: 12px 16px;">
+        <summary style="cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--text);">Under-the-hood engine &amp; licensing notes</summary>
+        <p style="margin-top: 10px; color: var(--muted); font-size: 13px;">
+          Native desktop binary with a virtualized 60 FPS screenplay canvas, local file I/O (<code>.fountain</code>, <code>.fdx</code>, <code>.txt</code>, <code>.pdf</code>), and offline Ed25519 signature verification (<code>&lt;payload&gt;.&lt;signature&gt;</code>) with zero network requests during normal editing.
+        </p>
+      </details>
     </section>
 
     <section id="about">
@@ -375,6 +382,26 @@
       editor.addEventListener('input', renderPreview);
       editor.value = presets.raw;
       renderPreview();
+    })();
+  </script>
+  <script>
+    (function () {
+      var ua = (navigator.userAgent || '').toLowerCase();
+      var target = ua.indexOf('mac') !== -1 ? 'macos' : (ua.indexOf('win') !== -1 ? 'windows' : 'linux');
+      document.querySelectorAll('.release-row').forEach(function (row) {
+        var text = row.textContent.toLowerCase();
+        var isMatch = (target === 'macos' && text.indexOf('macos') !== -1) ||
+                      (target === 'windows' && text.indexOf('windows') !== -1) ||
+                      (target === 'linux' && text.indexOf('linux') !== -1);
+        if (isMatch) {
+          row.style.background = 'var(--elevated)';
+          var btn = row.querySelector('a.btn');
+          if (btn) {
+            btn.classList.remove('btn-secondary');
+            btn.classList.add('btn-primary');
+          }
+        }
+      });
     })();
   </script>
 </body>

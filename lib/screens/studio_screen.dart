@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -22,6 +21,7 @@ import '../services/production_tools_service.dart';
 import '../services/snapshot_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/beat_board_view.dart';
+import '../widgets/cross_platform_file_dialog.dart';
 import '../widgets/eighthpage_logo.dart';
 import '../widgets/find_replace_bar.dart';
 import '../widgets/right_inspector.dart';
@@ -84,6 +84,7 @@ class _StudioScreenState extends State<StudioScreen> {
   WgaRevisionColor _revisionColor = WgaRevisionColor.white;
   String _watermarkText = '';
   String _statusFlash = '';
+  int? _openMenuIndex;
 
   ScreenplayDocument get _activeDoc => _openDocuments[_activeIndex];
 
@@ -339,13 +340,16 @@ class _StudioScreenState extends State<StudioScreen> {
     var path = doc.filePath;
 
     if (path == null || path.isEmpty) {
-      final savedUri = await FilePicker.saveFile(
+      final pickedPath = await CrossPlatformFileDialog.saveFile(
+        context,
         dialogTitle: 'Save Screenplay',
         fileName: '${_baseFileStem()}.fountain',
-        bytes: Uint8List.fromList(utf8.encode(FountainSerializer.serialize(doc))),
+        bytes: Uint8List.fromList(
+          utf8.encode(FountainSerializer.serialize(doc)),
+        ),
       );
-      if (savedUri == null) return;
-      path = savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+      if (pickedPath == null || pickedPath.isEmpty) return;
+      path = pickedPath;
       doc = doc.copyWith(filePath: path);
     } else {
       final serialized = FountainSerializer.serialize(doc);
@@ -377,17 +381,14 @@ class _StudioScreenState extends State<StudioScreen> {
         watermarkText: _watermarkText,
       ),
     );
-    final savedUri = await FilePicker.saveFile(
+    if (!mounted) return;
+    final outPath = await CrossPlatformFileDialog.saveFile(
+      context,
       dialogTitle: 'Export Hollywood PDF',
       fileName: '${_baseFileStem()}.pdf',
       bytes: bytes,
     );
-    if (savedUri == null) return;
-    final outPath =
-        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
-    if (outPath.isNotEmpty && !await File(outPath).exists()) {
-      await File(outPath).writeAsBytes(bytes, flush: true);
-    }
+    if (outPath == null || outPath.isEmpty) return;
     _flashStatus('Exported PDF');
   }
 
@@ -396,34 +397,26 @@ class _StudioScreenState extends State<StudioScreen> {
     final bytes = Uint8List.fromList(
       utf8.encode(FountainSerializer.serialize(doc)),
     );
-    final savedUri = await FilePicker.saveFile(
+    final outPath = await CrossPlatformFileDialog.saveFile(
+      context,
       dialogTitle: 'Export Fountain (.fountain)',
       fileName: '${_baseFileStem()}.fountain',
       bytes: bytes,
     );
-    if (savedUri == null) return;
-    final outPath =
-        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
-    if (outPath.isNotEmpty && !await File(outPath).exists()) {
-      await File(outPath).writeAsBytes(bytes, flush: true);
-    }
+    if (outPath == null || outPath.isEmpty) return;
     _flashStatus('Exported .fountain');
   }
 
   Future<void> _exportFdx() async {
     final doc = _activeDoc.copyWith(elements: _editorController.elements);
     final bytes = Uint8List.fromList(utf8.encode(FdxCodec.encode(doc)));
-    final savedUri = await FilePicker.saveFile(
+    final outPath = await CrossPlatformFileDialog.saveFile(
+      context,
       dialogTitle: 'Export Final Draft (.fdx)',
       fileName: '${_baseFileStem()}.fdx',
       bytes: bytes,
     );
-    if (savedUri == null) return;
-    final outPath =
-        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
-    if (outPath.isNotEmpty && !await File(outPath).exists()) {
-      await File(outPath).writeAsBytes(bytes, flush: true);
-    }
+    if (outPath == null || outPath.isEmpty) return;
     _flashStatus('Exported .fdx');
   }
 
@@ -432,17 +425,13 @@ class _StudioScreenState extends State<StudioScreen> {
     final bytes = Uint8List.fromList(
       utf8.encode(SmartTextImporter.exportPlainText(doc)),
     );
-    final savedUri = await FilePicker.saveFile(
+    final outPath = await CrossPlatformFileDialog.saveFile(
+      context,
       dialogTitle: 'Export Plain Text (.txt)',
       fileName: '${_baseFileStem()}.txt',
       bytes: bytes,
     );
-    if (savedUri == null) return;
-    final outPath =
-        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
-    if (outPath.isNotEmpty && !await File(outPath).exists()) {
-      await File(outPath).writeAsBytes(bytes, flush: true);
-    }
+    if (outPath == null || outPath.isEmpty) return;
     _flashStatus('Exported .txt');
   }
 
@@ -451,17 +440,13 @@ class _StudioScreenState extends State<StudioScreen> {
     final pagination = WgaPaginator.paginate(doc.elements);
     final report = ProductionToolsService.formatBreakdownText(doc, pagination);
     final bytes = Uint8List.fromList(utf8.encode(report));
-    final savedUri = await FilePicker.saveFile(
+    final outPath = await CrossPlatformFileDialog.saveFile(
+      context,
       dialogTitle: 'Export Cast & Location Breakdown',
       fileName: '${_baseFileStem()}_breakdown.txt',
       bytes: bytes,
     );
-    if (savedUri == null) return;
-    final outPath =
-        savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
-    if (outPath.isNotEmpty && !await File(outPath).exists()) {
-      await File(outPath).writeAsBytes(bytes, flush: true);
-    }
+    if (outPath == null || outPath.isEmpty) return;
     _flashStatus('Exported Breakdown');
   }
 
@@ -696,6 +681,9 @@ class _StudioScreenState extends State<StudioScreen> {
                   ),
                   const SizedBox(width: 8),
                   _TopMenuButton(
+                    menuIndex: 0,
+                    activeMenuIndex: _openMenuIndex,
+                    onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
                     onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
                     label: 'File',
                     items: [
@@ -713,6 +701,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     ],
                   ),
                   _TopMenuButton(
+                    menuIndex: 1,
+                    activeMenuIndex: _openMenuIndex,
+                    onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
                     onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
                     label: 'Edit',
                     items: [
@@ -732,6 +723,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     ],
                   ),
                   _TopMenuButton(
+                    menuIndex: 2,
+                    activeMenuIndex: _openMenuIndex,
+                    onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
                     onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
                     label: 'View',
                     items: [
@@ -785,6 +779,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     ],
                   ),
                   _TopMenuButton(
+                    menuIndex: 3,
+                    activeMenuIndex: _openMenuIndex,
+                    onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
                     onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
                     label: 'Format',
                     items: [
@@ -1042,60 +1039,177 @@ class _MenuEntry {
   final VoidCallback onTap;
 }
 
-class _TopMenuButton extends StatelessWidget {
+class _TopMenuButton extends StatefulWidget {
   const _TopMenuButton({
+    required this.menuIndex,
+    required this.activeMenuIndex,
+    required this.onActiveMenuChanged,
     required this.label,
     required this.items,
     this.onMenuClosed,
   });
 
+  final int menuIndex;
+  final int? activeMenuIndex;
+  final ValueChanged<int?> onActiveMenuChanged;
   final String label;
   final List<_MenuEntry> items;
   final VoidCallback? onMenuClosed;
 
   @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<int>(
-      tooltip: '',
-      offset: const Offset(0, 32),
-      color: EighthPageColors.elevatedSurface,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(4),
-        side: const BorderSide(color: EighthPageColors.border, width: 1),
-      ),
-      onSelected: (idx) {
-        items[idx].onTap();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          onMenuClosed?.call();
-        });
-      },
-      onCanceled: () {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          onMenuClosed?.call();
-        });
-      },
-      itemBuilder: (context) => [
-        for (int i = 0; i < items.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            height: 30,
-            child: Text(
-              items[i].label,
-              style: const TextStyle(
-                color: EighthPageColors.primaryText,
-                fontSize: 12,
+  State<_TopMenuButton> createState() => _TopMenuButtonState();
+}
+
+class _TopMenuButtonState extends State<_TopMenuButton> {
+  final LayerLink _layerLink = LayerLink();
+  OverlayEntry? _overlayEntry;
+
+  bool get _isOpen => widget.activeMenuIndex == widget.menuIndex;
+
+  @override
+  void didUpdateWidget(covariant _TopMenuButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_isOpen && _overlayEntry == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isOpen) _showOverlay();
+      });
+    } else if (!_isOpen && _overlayEntry != null) {
+      _removeOverlay();
+    }
+  }
+
+  @override
+  void dispose() {
+    _removeOverlay();
+    super.dispose();
+  }
+
+  void _showOverlay() {
+    if (_overlayEntry != null) return;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    _overlayEntry = OverlayEntry(
+      builder: (ctx) => Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTapDown: (_) => _closeMenu(restoreFocus: true),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            child: CompositedTransformFollower(
+            link: _layerLink,
+            showWhenUnlinked: false,
+            offset: const Offset(0, 30),
+            child: Material(
+              color: EighthPageColors.elevatedSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+                side: const BorderSide(color: EighthPageColors.border, width: 1),
+              ),
+              child: IntrinsicWidth(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 210),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final item in widget.items)
+                          InkWell(
+                            onTap: () {
+                              _closeMenu(restoreFocus: false);
+                              item.onTap();
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                widget.onMenuClosed?.call();
+                              });
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 7,
+                              ),
+                              child: Text(
+                                item.label,
+                                style: const TextStyle(
+                                  color: EighthPageColors.primaryText,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: EighthPageColors.secondaryText,
-            fontSize: 12,
+          ),
+        ],
+      ),
+    );
+    overlay.insert(_overlayEntry!);
+  }
+
+  void _removeOverlay() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+  }
+
+  void _closeMenu({required bool restoreFocus}) {
+    _removeOverlay();
+    if (widget.activeMenuIndex == widget.menuIndex) {
+      widget.onActiveMenuChanged(null);
+    }
+    if (restoreFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        widget.onMenuClosed?.call();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final open = _isOpen;
+    return CompositedTransformTarget(
+      link: _layerLink,
+      child: MouseRegion(
+        onEnter: (_) {
+          if (widget.activeMenuIndex != null &&
+              widget.activeMenuIndex != widget.menuIndex) {
+            widget.onActiveMenuChanged(widget.menuIndex);
+          }
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (open) {
+              _closeMenu(restoreFocus: true);
+            } else {
+              widget.onActiveMenuChanged(widget.menuIndex);
+            }
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: open
+                  ? EighthPageColors.elevatedSurface
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              widget.label,
+              style: TextStyle(
+                color: open
+                    ? EighthPageColors.primaryText
+                    : EighthPageColors.secondaryText,
+                fontSize: 12,
+              ),
+            ),
           ),
         ),
       ),

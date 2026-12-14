@@ -12,6 +12,44 @@ typedef ControllerMap = Map<String, TextEditingController>;
 typedef FocusNodeMap = Map<String, FocusNode>;
 typedef GlobalKeyMap = Map<String, GlobalKey>;
 
+sealed class _CanvasEntry {
+  const _CanvasEntry();
+}
+
+class _PageBreakEntry extends _CanvasEntry {
+  const _PageBreakEntry({
+    required this.nextPageNumber,
+    this.continuedCharacter,
+  });
+
+  final int nextPageNumber;
+  final String? continuedCharacter;
+}
+
+class _SingleElementEntry extends _CanvasEntry {
+  const _SingleElementEntry({
+    required this.elementIndex,
+    this.sceneLabel,
+  });
+
+  final int elementIndex;
+  final String? sceneLabel;
+}
+
+class _DualDialogueEntry extends _CanvasEntry {
+  const _DualDialogueEntry({
+    required this.leftStart,
+    required this.leftEnd,
+    required this.rightStart,
+    required this.rightEnd,
+  });
+
+  final int leftStart;
+  final int leftEnd;
+  final int rightStart;
+  final int rightEnd;
+}
+
 class ScreenplayCanvas extends StatefulWidget {
   const ScreenplayCanvas({
     super.key,
@@ -46,6 +84,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
   String? _autocompleteElementId;
   int _lastStructureVersion = -1;
   int _lastFocusedIndex = -1;
+  List<_CanvasEntry> _latestEntries = const [];
 
   @override
   void initState() {
@@ -167,11 +206,29 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
   }
 
   Future<void> scrollToElement(String elementId) async {
-    final idx =
-        widget.controller.elements.indexWhere((el) => el.id == elementId);
+    final els = widget.controller.elements;
+    final idx = els.indexWhere((el) => el.id == elementId);
     if (idx < 0) return;
     widget.controller.setFocusedIndex(idx);
     if (mounted) setState(() {});
+
+    final sc = widget.scrollController;
+    if (sc != null && sc.hasClients && _latestEntries.isNotEmpty) {
+      final entryIdx = _latestEntries.indexWhere((entry) {
+        if (entry is _SingleElementEntry) return entry.elementIndex == idx;
+        if (entry is _DualDialogueEntry) {
+          return idx >= entry.leftStart && idx < entry.rightEnd;
+        }
+        return false;
+      });
+      if (entryIdx >= 0 && sc.position.maxScrollExtent > 0) {
+        final approxOffset = ((entryIdx / _latestEntries.length) *
+                sc.position.maxScrollExtent)
+            .clamp(0.0, sc.position.maxScrollExtent);
+        sc.jumpTo(approxOffset);
+      }
+    }
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _focusNodes[elementId]?.requestFocus();
@@ -179,7 +236,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       if (ctx != null) {
         Scrollable.ensureVisible(
           ctx,
-          duration: const Duration(milliseconds: 180),
+          duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           alignment: 0.2,
         );
@@ -303,6 +360,11 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
               el.id,
               cursorOffset: el.text.length,
             );
+          } else if (_focusNodes[el.id]?.hasFocus != true) {
+            _scheduleFocusAndSelection(
+              el.id,
+              cursorOffset: el.text.length,
+            );
           }
         },
         onChanged: (val) {
@@ -370,23 +432,12 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    const double pageWidthPt = 612.0;
-    const double pageMinHeightPt = 792.0;
-    final zoom = widget.zoom;
-    final elements = widget.controller.elements;
-    final focusedIndex = widget.controller.focusedIndex;
+  List<_CanvasEntry> _buildEntries(List<ScreenplayElement> elements) {
     final pageMap = widget.pagination.elementStartPage;
-
-    final paperColor = widget.nightPaperMode
-        ? EighthPageColors.paperNight
-        : EighthPageColors.paperLight;
-
     int sceneCounter = 0;
     int lastRenderedPage = 1;
+    final entries = <_CanvasEntry>[];
 
-    final children = <Widget>[];
     int i = 0;
     while (i < elements.length) {
       final el = elements[i];
@@ -396,11 +447,9 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       final elPage = pageMap[el.id] ?? lastRenderedPage;
       if (elPage > lastRenderedPage) {
         for (int p = lastRenderedPage + 1; p <= elPage; p++) {
-          children.add(
-            WgaPageBreakMarker(
+          entries.add(
+            _PageBreakEntry(
               nextPageNumber: p,
-              zoom: zoom,
-              nightPaperMode: widget.nightPaperMode,
               continuedCharacter:
                   p == elPage ? _continuedCharacterAtPage(p) : null,
             ),
@@ -409,59 +458,18 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         lastRenderedPage = elPage;
       }
 
-      // Pair side-by-side Dual Dialogue blocks when second Character has isDualDialogue
       if (el.type == ScreenplayElementType.character && !el.isDualDialogue) {
         final leftEnd = _dialogueBlockEnd(i, elements);
         if (leftEnd < elements.length &&
             elements[leftEnd].type == ScreenplayElementType.character &&
             elements[leftEnd].isDualDialogue) {
           final rightEnd = _dialogueBlockEnd(leftEnd, elements);
-          final leftCol = <Widget>[
-            for (int k = i; k < leftEnd; k++)
-              _buildRowWidget(
-                k,
-                elements,
-                focusedIndex,
-                zoom,
-                compactColumn: true,
-              ),
-          ];
-          final rightCol = <Widget>[
-            for (int k = leftEnd; k < rightEnd; k++)
-              _buildRowWidget(
-                k,
-                elements,
-                focusedIndex,
-                zoom,
-                compactColumn: true,
-              ),
-          ];
-
-          children.add(
-            Padding(
-              padding: EdgeInsets.only(
-                top: (i == 0 ? 0.0 : 12.0) * zoom,
-                left: 108.0 * zoom,
-                right: 72.0 * zoom,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: leftCol,
-                    ),
-                  ),
-                  SizedBox(width: 18.0 * zoom),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: rightCol,
-                    ),
-                  ),
-                ],
-              ),
+          entries.add(
+            _DualDialogueEntry(
+              leftStart: i,
+              leftEnd: leftEnd,
+              rightStart: leftEnd,
+              rightEnd: rightEnd,
             ),
           );
           i = rightEnd;
@@ -475,36 +483,113 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
               : '$sceneCounter')
           : null;
 
-      children.add(
-        _buildRowWidget(
-          i,
-          elements,
-          focusedIndex,
-          zoom,
+      entries.add(
+        _SingleElementEntry(
+          elementIndex: i,
           sceneLabel: sceneLabel,
         ),
       );
       i++;
     }
+    return entries;
+  }
 
-    return SingleChildScrollView(
-      controller: widget.scrollController,
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 240),
+  @override
+  Widget build(BuildContext context) {
+    const double pageWidthPt = 612.0;
+    final zoom = widget.zoom;
+    final elements = widget.controller.elements;
+    final focusedIndex = widget.controller.focusedIndex;
+
+    final paperColor = widget.nightPaperMode
+        ? EighthPageColors.paperNight
+        : EighthPageColors.paperLight;
+
+    final entries = _buildEntries(elements);
+    _latestEntries = entries;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Center(
         child: Container(
           width: pageWidthPt * zoom,
-          constraints: BoxConstraints(minHeight: pageMinHeightPt * zoom),
           decoration: BoxDecoration(
             color: paperColor,
-            border: Border.all(color: EighthPageColors.border, width: 1),
+            border: const Border.symmetric(
+              vertical: BorderSide(color: EighthPageColors.border, width: 1),
+            ),
           ),
-          padding: EdgeInsets.only(
-            top: 72.0 * zoom,
-            bottom: 72.0 * zoom,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
+          child: ListView.builder(
+            controller: widget.scrollController,
+            padding: EdgeInsets.only(
+              top: 72.0 * zoom,
+              bottom: 240.0,
+            ),
+            itemCount: entries.length,
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              if (entry is _PageBreakEntry) {
+                return WgaPageBreakMarker(
+                  nextPageNumber: entry.nextPageNumber,
+                  zoom: zoom,
+                  nightPaperMode: widget.nightPaperMode,
+                  continuedCharacter: entry.continuedCharacter,
+                );
+              }
+              if (entry is _DualDialogueEntry) {
+                return Padding(
+                  padding: EdgeInsets.only(
+                    top: (entry.leftStart == 0 ? 0.0 : 12.0) * zoom,
+                    left: 108.0 * zoom,
+                    right: 72.0 * zoom,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int k = entry.leftStart; k < entry.leftEnd; k++)
+                              _buildRowWidget(
+                                k,
+                                elements,
+                                focusedIndex,
+                                zoom,
+                                compactColumn: true,
+                              ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: 18.0 * zoom),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int k = entry.rightStart; k < entry.rightEnd; k++)
+                              _buildRowWidget(
+                                k,
+                                elements,
+                                focusedIndex,
+                                zoom,
+                                compactColumn: true,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              final single = entry as _SingleElementEntry;
+              return _buildRowWidget(
+                single.elementIndex,
+                elements,
+                focusedIndex,
+                zoom,
+                sceneLabel: single.sceneLabel,
+              );
+            },
           ),
         ),
       ),

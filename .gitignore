@@ -6,3 +6,5 @@ build/
 packaging/arch/pkg/
 packaging/arch/src/
 packaging/arch/*.pkg.tar.*
+*.iml
+*.pkg.tar.zst

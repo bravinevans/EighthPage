@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../codecs/fdx_codec.dart';
+import '../codecs/pdf_text_importer.dart';
 import '../codecs/smart_text_importer.dart';
 import '../licensing/license_service.dart';
 import '../models/recent_project.dart';
@@ -16,6 +18,7 @@ import '../parser/fountain_parser.dart';
 import '../services/autosave_service.dart';
 import '../storage/recent_projects_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/cross_platform_file_dialog.dart';
 import '../widgets/eighthpage_logo.dart';
 
 class HubScreen extends StatefulWidget {
@@ -37,6 +40,7 @@ class HubScreen extends StatefulWidget {
 }
 
 class _HubScreenState extends State<HubScreen> {
+  bool _isImporting = false;
   List<RecentProject> _recentProjects = const [];
   LicenseStatus _licenseStatus = const LicenseStatus(
     isPro: false,
@@ -286,83 +290,135 @@ class _HubScreenState extends State<HubScreen> {
   }
 
   Future<void> _openExistingFile() async {
-    final picked = await FilePicker.pickFiles(
-      dialogTitle: 'Open Screenplay (.fountain, .fdx, .txt)',
+    final path = await CrossPlatformFileDialog.pickScreenplayFile(
+      context,
       initialDirectory: _defaultFolderPath,
-      type: FileType.custom,
-      allowedExtensions: const ['fountain', 'fdx', 'txt'],
     );
-    if (picked.isEmpty) return;
-    final path = picked.single.path;
     if (path == null || path.isEmpty) return;
     await _openFileAtPath(path);
   }
 
+  void _showImportError(String message) {
+    if (!mounted) return;
+    final singleLine = message.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final safeMessage = singleLine.length > 180
+        ? '${singleLine.substring(0, 177)}...'
+        : singleLine;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: EighthPageColors.elevatedSurface,
+        content: Text(
+          safeMessage,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: EighthPageColors.primaryText),
+        ),
+      ),
+    );
+  }
+
+  static Future<({ScreenplayDocument doc, int pageCount})>
+      _parseAndPaginateInBackground({
+    required String path,
+    required String ext,
+    required String docId,
+    required int modifiedMillis,
+    required String fallbackTitle,
+  }) {
+    return Isolate.run(() async {
+      final modified = DateTime.fromMillisecondsSinceEpoch(modifiedMillis);
+      final ScreenplayDocument parsed;
+      if (ext == '.pdf') {
+        parsed = await PdfTextImporter.importPdfFile(
+          id: docId,
+          filePath: path,
+          fallbackTitle: fallbackTitle,
+          lastModified: modified,
+        );
+      } else if (ext == '.fdx') {
+        final bytes = await File(path).readAsBytes();
+        final rawXml = utf8.decode(bytes, allowMalformed: true);
+        parsed = FdxCodec.decode(
+          id: docId,
+          rawXml: rawXml,
+          filePath: path,
+          lastModified: modified,
+        );
+      } else if (ext == '.txt') {
+        final bytes = await File(path).readAsBytes();
+        final content = utf8.decode(bytes, allowMalformed: true);
+        parsed = SmartTextImporter.importPlainText(
+          id: docId,
+          rawText: content,
+          filePath: path,
+          fallbackTitle: fallbackTitle,
+          lastModified: modified,
+        );
+      } else {
+        final bytes = await File(path).readAsBytes();
+        final content = utf8.decode(bytes, allowMalformed: true);
+        parsed = FountainParser.parseDocument(
+          id: docId,
+          rawText: content,
+          filePath: path,
+          lastModified: modified,
+        );
+      }
+
+      final doc = parsed.elements.isEmpty
+          ? ScreenplayDocument.blank(
+              id: parsed.id,
+              filePath: path,
+              title: parsed.titlePage.title,
+            ).copyWith(titlePage: parsed.titlePage)
+          : parsed;
+
+      final pages = WgaPaginator.paginate(doc.elements).totalPages;
+      return (doc: doc, pageCount: pages);
+    });
+  }
+
   Future<void> _openFileAtPath(String path) async {
+    if (_isImporting) return;
     final file = File(path);
     if (!await file.exists()) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: EighthPageColors.elevatedSurface,
-          content: Text(
-            'File not found: $path',
-            style: const TextStyle(color: EighthPageColors.primaryText),
-          ),
-        ),
-      );
+      _showImportError('File not found: $path');
       return;
     }
 
-    final content = await file.readAsString();
+    setState(() => _isImporting = true);
     final ext = p.extension(path).toLowerCase();
     final docId = DateTime.now().microsecondsSinceEpoch.toString();
     final modified = await file.lastModified();
+    final fallbackTitle = p.basenameWithoutExtension(path);
 
-    final ScreenplayDocument parsed;
-    if (ext == '.fdx') {
-      parsed = FdxCodec.decode(
-        id: docId,
-        rawXml: content,
-        filePath: path,
-        lastModified: modified,
+    try {
+      final result = await _parseAndPaginateInBackground(
+        path: path,
+        ext: ext,
+        docId: docId,
+        modifiedMillis: modified.millisecondsSinceEpoch,
+        fallbackTitle: fallbackTitle,
       );
-    } else if (ext == '.txt') {
-      parsed = SmartTextImporter.importPlainText(
-        id: docId,
-        rawText: content,
-        filePath: path,
-        fallbackTitle: p.basenameWithoutExtension(path),
-        lastModified: modified,
+
+      final updatedRecents = await widget.recentProjectsStore.upsert(
+        RecentProject(
+          filePath: path,
+          title: result.doc.displayTitle,
+          lastOpenedAt: DateTime.now(),
+          pageCount: result.pageCount,
+        ),
       );
-    } else {
-      parsed = FountainParser.parseDocument(
-        id: docId,
-        rawText: content,
-        filePath: path,
-        lastModified: modified,
-      );
+      if (!mounted) return;
+      setState(() => _recentProjects = updatedRecents);
+      widget.onOpenDocument(result.doc);
+    } catch (e) {
+      _showImportError('Could not import ${p.basename(path)}: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isImporting = false);
+      }
     }
-    final doc = parsed.elements.isEmpty
-        ? ScreenplayDocument.blank(
-            id: parsed.id,
-            filePath: path,
-            title: parsed.titlePage.title,
-          ).copyWith(titlePage: parsed.titlePage)
-        : parsed;
-
-    final estimatedPages = WgaPaginator.paginate(doc.elements).totalPages;
-    final updatedRecents = await widget.recentProjectsStore.upsert(
-      RecentProject(
-        filePath: path,
-        title: doc.displayTitle,
-        lastOpenedAt: DateTime.now(),
-        pageCount: estimatedPages,
-      ),
-    );
-    if (!mounted) return;
-    setState(() => _recentProjects = updatedRecents);
-    widget.onOpenDocument(doc);
   }
 
   Future<void> _revealInFileManager(String filePath) async {
@@ -403,16 +459,16 @@ class _HubScreenState extends State<HubScreen> {
                 : 'Evaluation copy — ${_licenseStatus.daysRemaining} of ${LicenseService.evaluationDurationDays} days left';
 
     final String bodyCopy = _licenseStatus.isPro
-        ? 'Thank you for supporting EighthPage. Your license is verified offline with zero telemetry or internet checks.'
+        ? 'Registered and verified locally via Ed25519—zero telemetry, zero cloud checks. Thank you for funding independent screenwriting tools.'
         : _licenseStatus.isExpired
-            ? 'Please note that EighthPage is not free software. After a 30-day evaluation period, you must either purchase a license or remove it from your computer.\n\nTo unlock your registered copy, click Buy License or enter your license key below.'
-            : 'EighthPage is commercial screenplay software. You may evaluate the full studio edition free of charge for 30 days—including Final Draft (.fdx), Title Page, Dual Dialogue, Scene Cards, Revision Mode, and WGA PDF export.\n\nAfter the 30-day evaluation period, you must purchase a license to continue using EighthPage.';
+            ? 'Your 30-day evaluation ended, and we still refuse to lock your script or hold your .fdx files hostage.\n\nIf EighthPage helped you finish a draft, grab a one-time perpetual license to fund the next release. If your Oscar script is still in development, close this box and keep writing.'
+            : 'EighthPage is commercial software—no subscriptions, no cloud accounts, and every studio feature (.fdx, Dual Dialogue, Scene Cards, Revision Mode, WGA PDF) is unlocked from day one.\n\nWhen the 30 days are up, buy a one-time perpetual key if you can—or close the popup and finish your script first.';
 
     final String dismissLabel = _licenseStatus.isPro
-        ? 'Close'
+        ? 'Back to Script'
         : _licenseStatus.isExpired
-            ? 'Close'
-            : 'Continue';
+            ? 'Keep Writing'
+            : 'Close & Keep Writing';
 
     final double trialProgress = _licenseStatus.isPro
         ? 1.0
@@ -905,21 +961,38 @@ class _HubScreenState extends State<HubScreen> {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 ),
-                                onPressed: _openExistingFile,
-                                child: const Row(
+                                onPressed:
+                                    _isImporting ? null : _openExistingFile,
+                                child: Row(
                                   children: [
-                                    Text(
-                                      'Open File...',
-                                      style: TextStyle(fontSize: 13),
-                                    ),
-                                    Spacer(),
-                                    Text(
-                                      'Ctrl+O',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: EighthPageColors.mutedText,
+                                    if (_isImporting) ...[
+                                      const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: EighthPageColors.primaryText,
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(width: 10),
+                                      const Text(
+                                        'Importing script...',
+                                        style: TextStyle(fontSize: 13),
+                                      ),
+                                    ] else ...[
+                                      const Text(
+                                        'Open File...',
+                                        style: TextStyle(fontSize: 13),
+                                      ),
+                                      const Spacer(),
+                                      const Text(
+                                        'Ctrl+O',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: EighthPageColors.mutedText,
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "io.github.bravinevans" "\0"
-            VALUE "FileDescription", "draftline" "\0"
+            VALUE "FileDescription", "EighthPage" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "draftline" "\0"
+            VALUE "InternalName", "EighthPage" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 io.github.bravinevans. All rights reserved." "\0"
-            VALUE "OriginalFilename", "draftline.exe" "\0"
-            VALUE "ProductName", "draftline" "\0"
+            VALUE "OriginalFilename", "eighthpage.exe" "\0"
+            VALUE "ProductName", "EighthPage" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -98,28 +98,28 @@
         <div class="release-box" aria-label="Direct Desktop Downloads">
           <div class="release-box-head">
             <span>LATEST RELEASE</span>
-            <span>0.2.0-20</span>
+            <span data-release-version>0.2.0-24</span>
           </div>
           <div class="release-row">
             <div>
               <span class="release-os">Arch Linux (x86_64)</span>
-              <span class="release-file">eighthpage-0.2.0-22-x86_64.pkg.tar.zst</span>
+              <span class="release-file" data-arch-filename>eighthpage-0.2.0-24-x86_64.pkg.tar.zst</span>
             </div>
-            <a class="btn btn-secondary btn-sm" href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-22-x86_64.pkg.tar.zst">Download</a>
+            <a class="btn btn-secondary btn-sm" data-arch-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-24-x86_64.pkg.tar.zst">Download</a>
           </div>
           <div class="release-row">
             <div>
               <span class="release-os">Windows 10 / 11 (x64)</span>
               <span class="release-file">EighthPage-windows-x64.zip</span>
             </div>
-            <a class="btn btn-secondary btn-sm" href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-windows-x64.zip">Download</a>
+            <a class="btn btn-secondary btn-sm" data-win-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-windows-x64.zip">Download</a>
           </div>
           <div class="release-row">
             <div>
               <span class="release-os">macOS (Apple Silicon &amp; Intel)</span>
               <span class="release-file">EighthPage-macos.dmg</span>
             </div>
-            <a class="btn btn-secondary btn-sm" href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-macos.dmg">Download</a>
+            <a class="btn btn-secondary btn-sm" data-mac-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-macos.dmg">Download</a>
           </div>
         </div>
       </div>
@@ -599,6 +599,51 @@
     })();
   </script>
 
+
+  <script>
+    (function () {
+      const apiUrl = 'https://api.github.com/repos/bravinevans/EighthPage/releases/latest';
+      fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((release) => {
+          if (!release || !release.tag_name) return;
+          const version = release.tag_name.replace(/^v/, '');
+          document.querySelectorAll('[data-release-version]').forEach((el) => {
+            el.textContent = version;
+          });
+
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+          const archAsset = assets.find((a) => a.name && a.name.endsWith('.pkg.tar.zst'));
+          const winAsset = assets.find((a) => a.name && a.name.endsWith('-windows-x64.zip'));
+          const macAsset = assets.find((a) => a.name && a.name.endsWith('-macos.dmg'));
+
+          if (archAsset) {
+            document.querySelectorAll('[data-arch-filename]').forEach((el) => {
+              el.textContent = archAsset.name;
+            });
+            document.querySelectorAll('[data-arch-download]').forEach((el) => {
+              el.href = archAsset.browser_download_url;
+            });
+          } else if (release.html_url) {
+            document.querySelectorAll('[data-arch-download]').forEach((el) => {
+              el.href = release.html_url;
+            });
+          }
+
+          if (winAsset) {
+            document.querySelectorAll('[data-win-download]').forEach((el) => {
+              el.href = winAsset.browser_download_url;
+            });
+          }
+          if (macAsset) {
+            document.querySelectorAll('[data-mac-download]').forEach((el) => {
+              el.href = macAsset.browser_download_url;
+            });
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
 </body>
 <!-- build: 2026-12-14T23:48:38Z -->
 </html>

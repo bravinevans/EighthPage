@@ -691,10 +691,15 @@ class _HubScreenState extends State<HubScreen> {
                                             ),
                                           ),
                                           onPressed: () {
+                                            const url = 'https://eighthpage.com';
                                             if (Platform.isLinux) {
+                                              Process.start('xdg-open', [url]);
+                                            } else if (Platform.isMacOS) {
+                                              Process.start('open', [url]);
+                                            } else if (Platform.isWindows) {
                                               Process.start(
-                                                'xdg-open',
-                                                ['https://eighthpage.com'],
+                                                'rundll32',
+                                                ['url.dll,FileProtocolHandler', url],
                                               );
                                             }
                                           },

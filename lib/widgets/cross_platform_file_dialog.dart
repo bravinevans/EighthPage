@@ -79,9 +79,7 @@ class CrossPlatformFileDialog {
         if (expectedExt.isNotEmpty && p.extension(outPath).isEmpty) {
           outPath = '$outPath$expectedExt';
         }
-        if (!await File(outPath).exists()) {
-          await File(outPath).writeAsBytes(bytes, flush: true);
-        }
+        await File(outPath).writeAsBytes(bytes, flush: true);
         return outPath;
       } catch (_) {
         // Fall through to built-in save dialog if native OS picker fails.

@@ -1167,8 +1167,10 @@ class _StudioScreenState extends State<StudioScreen> {
               FindReplaceBar(
                 key: _findBarKey,
                 elements: elements,
+                documentVersion: _editorController.structureVersion,
                 initialShowReplace: _findBarShowReplace,
                 onSearchStateChanged: (state) {
+                  if (_findSearchState == state) return;
                   setState(() => _findSearchState = state);
                 },
                 onJumpToMatch: (match) {

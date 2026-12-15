@@ -17,12 +17,33 @@ class FindSearchState {
   final String query;
   final bool matchCase;
   final FindMatch? activeMatch;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is FindSearchState &&
+        other.query == query &&
+        other.matchCase == matchCase &&
+        other.activeMatch?.elementId == activeMatch?.elementId &&
+        other.activeMatch?.startOffset == activeMatch?.startOffset &&
+        other.activeMatch?.endOffset == activeMatch?.endOffset;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        query,
+        matchCase,
+        activeMatch?.elementId,
+        activeMatch?.startOffset,
+        activeMatch?.endOffset,
+      );
 }
 
 class FindReplaceBar extends StatefulWidget {
   const FindReplaceBar({
     super.key,
     required this.elements,
+    this.documentVersion = 0,
     required this.initialShowReplace,
     required this.onJumpToMatch,
     this.onSearchStateChanged,
@@ -31,6 +52,7 @@ class FindReplaceBar extends StatefulWidget {
   });
 
   final List<ScreenplayElement> elements;
+  final int documentVersion;
   final bool initialShowReplace;
   final ValueChanged<FindMatch> onJumpToMatch;
   final ValueChanged<FindSearchState>? onSearchStateChanged;
@@ -89,8 +111,9 @@ class FindReplaceBarState extends State<FindReplaceBar> {
     if (widget.initialShowReplace && !oldWidget.initialShowReplace) {
       setState(() => _showReplace = true);
     }
-    if (!identical(oldWidget.elements, widget.elements)) {
-      _recomputeMatches(jumpToActive: false);
+    if (oldWidget.documentVersion != widget.documentVersion ||
+        oldWidget.elements.length != widget.elements.length) {
+      _recomputeMatches(jumpToActive: false, notifyParent: false);
     }
   }
 
@@ -115,7 +138,10 @@ class FindReplaceBarState extends State<FindReplaceBar> {
     super.dispose();
   }
 
-  void _recomputeMatches({bool jumpToActive = true}) {
+  void _recomputeMatches({
+    bool jumpToActive = true,
+    bool notifyParent = true,
+  }) {
     final found = ProductionToolsService.findMatches(
       widget.elements,
       _findCtrl.text,
@@ -129,7 +155,9 @@ class FindReplaceBarState extends State<FindReplaceBar> {
       _matches = found;
       _activeMatchIndex = nextIdx;
     });
-    _notifySearchState();
+    if (notifyParent) {
+      _notifySearchState();
+    }
     if (jumpToActive && found.isNotEmpty) {
       widget.onJumpToMatch(found[nextIdx]);
     }
@@ -234,6 +262,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                   child: TextField(
                     controller: _findCtrl,
                     focusNode: _findFocus,
+                    maxLines: 1,
                     cursorColor: EighthPageColors.primaryText,
                     cursorWidth: 1.5,
                     onChanged: (_) {
@@ -311,6 +340,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                     child: TextField(
                       controller: _replaceCtrl,
                       focusNode: _replaceFocus,
+                      maxLines: 1,
                       cursorColor: EighthPageColors.primaryText,
                       cursorWidth: 1.5,
                       onSubmitted: (_) {

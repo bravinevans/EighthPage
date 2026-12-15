@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,6 +48,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
   final FocusNode _replaceFocus = FocusNode();
 
   late bool _showReplace;
+  Timer? _searchDebounce;
   bool _matchCase = false;
   List<FindMatch> _matches = const [];
   int _activeMatchIndex = 0;
@@ -104,6 +107,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _findCtrl.dispose();
     _replaceCtrl.dispose();
     _findFocus.dispose();
@@ -232,9 +236,22 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                     focusNode: _findFocus,
                     cursorColor: EighthPageColors.primaryText,
                     cursorWidth: 1.5,
-                    onChanged: (_) => _recomputeMatches(jumpToActive: true),
+                    onChanged: (_) {
+                      _searchDebounce?.cancel();
+                      _searchDebounce = Timer(
+                        const Duration(milliseconds: 120),
+                        () {
+                          if (mounted) _recomputeMatches(jumpToActive: false);
+                        },
+                      );
+                    },
                     onSubmitted: (_) {
-                      _stepMatch(1);
+                      _searchDebounce?.cancel();
+                      if (_matches.isEmpty) {
+                        _recomputeMatches(jumpToActive: true);
+                      } else {
+                        _stepMatch(1);
+                      }
                       _findFocus.requestFocus();
                     },
                     style: const TextStyle(

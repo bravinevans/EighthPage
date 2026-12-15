@@ -1223,15 +1223,38 @@ class _StudioScreenState extends State<StudioScreen> {
                               });
                             },
                           )
-                        : ScreenplayCanvas(
-                            key: _canvasKey,
-                            controller: _editorController,
-                            pagination: pagination,
-                            zoom: _zoom,
-                            nightPaperMode: _nightPaperMode,
-                            showSceneNumbers: _showSceneNumbers,
-                            revisionDate: _revisionDate,
-                            typewriterMode: _typewriterMode,
+                        : Actions(
+                            actions: <Type, Action<Intent>>{
+                              UndoTextIntent: CallbackAction<UndoTextIntent>(
+                                onInvoke: (_) {
+                                  _editorController.undo();
+                                  return null;
+                                },
+                              ),
+                              RedoTextIntent: CallbackAction<RedoTextIntent>(
+                                onInvoke: (_) {
+                                  _editorController.redo();
+                                  return null;
+                                },
+                              ),
+                            },
+                            child: ScreenplayCanvas(
+                              key: _canvasKey,
+                              controller: _editorController,
+                              pagination: pagination,
+                              zoom: _zoom,
+                              nightPaperMode: _nightPaperMode,
+                              showSceneNumbers: _showSceneNumbers,
+                              revisionDate: _revisionDate,
+                              typewriterMode: _typewriterMode,
+                              suppressAutofocus: _showFindBar,
+                              searchQuery:
+                                  _showFindBar ? _findSearchState.query : '',
+                              searchMatchCase: _findSearchState.matchCase,
+                              activeMatch: _showFindBar
+                                  ? _findSearchState.activeMatch
+                                  : null,
+                            ),
                           ),
                   ),
                   if (_showInspector)

@@ -70,22 +70,23 @@ class WgaPdfExporter {
       if (!hasWatermark) return child;
       return pw.Stack(
         children: [
-          child,
           pw.Positioned.fill(
             child: pw.Center(
               child: pw.Transform.rotate(
                 angle: 0.65,
                 child: pw.Text(
                   watermark.toUpperCase(),
+                  textAlign: pw.TextAlign.center,
                   style: pw.TextStyle(
-                    fontSize: 54,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColor.fromInt(0x18000000),
+                    fontSize: 44,
+                    fontWeight: pw.FontWeight.normal,
+                    color: const PdfColorGrey(0.90),
                   ),
                 ),
               ),
             ),
           ),
+          child,
         ],
       );
     }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:eighthpage/codecs/fdx_codec.dart';
+import 'package:eighthpage/codecs/pdf_text_importer.dart';
 import 'package:eighthpage/codecs/smart_text_importer.dart';
 import 'package:eighthpage/export/wga_pdf_exporter.dart';
 import 'package:eighthpage/models/screenplay_document.dart';
@@ -221,5 +222,53 @@ ELENA: (breathless) Did you bring the drive?
         await tempDir.delete(recursive: true);
       }
     });
+  });
+
+  test('PdfTextImporter decodes FlateDecode & ToUnicode PDFs without pdftotext', () async {
+    final doc = ScreenplayDocument(
+      id: 'pdf-roundtrip',
+      titlePage: const TitlePageMetadata(
+        title: 'SANTA MANIAC',
+        author: 'Bravin Evans Kiplagat',
+      ),
+      elements: const [
+        ScreenplayElement(
+          id: 's1',
+          type: ScreenplayElementType.sceneHeading,
+          text: 'EXT. NEW YORK CITY - NIGHT',
+        ),
+        ScreenplayElement(
+          id: 's2',
+          type: ScreenplayElementType.action,
+          text: 'Snow falls across Fifth Avenue.',
+        ),
+        ScreenplayElement(
+          id: 's3',
+          type: ScreenplayElementType.character,
+          text: 'THOMAS',
+        ),
+        ScreenplayElement(
+          id: 's4',
+          type: ScreenplayElementType.dialogue,
+          text: 'We are not stopping.',
+        ),
+      ],
+    );
+
+    final pdfBytes = await WgaPdfExporter.buildPdfBytes(
+      doc,
+      options: const WgaPdfExportOptions(
+        includeTitlePage: false,
+        watermarkText: 'BRAVIN EVANS KIPLAGAT',
+      ),
+    );
+
+    final extracted = PdfTextImporter.extractTextFromBytes(pdfBytes);
+    expect(extracted, contains('EXT. NEW YORK CITY - NIGHT'));
+    expect(extracted, contains('Snow falls across Fifth Avenue.'));
+    expect(extracted, contains('THOMAS'));
+    expect(extracted, contains('We are not stopping.'));
+    expect(extracted, isNot(contains('BRAVIN EVANS KIPLAGAT')));
+    expect(extracted, isNot(contains('FlateDecode')));
   });
 }

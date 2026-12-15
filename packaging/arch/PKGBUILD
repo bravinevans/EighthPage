@@ -1,7 +1,7 @@
 # Maintainer: Bravin Evans Kiplagat <bravinevans1@gmail.com>
 pkgname=eighthpage
 pkgver=0.2.0
-pkgrel=22
+pkgrel=23
 pkgdesc="Native WGA-compliant screenwriting studio for Linux (Fountain, Final Draft .fdx, Hollywood PDF)"
 arch=('x86_64')
 url="https://eighthpage.app"

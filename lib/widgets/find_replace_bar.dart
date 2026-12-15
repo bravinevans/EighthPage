@@ -5,12 +5,25 @@ import '../models/screenplay_element.dart';
 import '../services/production_tools_service.dart';
 import '../theme/app_theme.dart';
 
+class FindSearchState {
+  const FindSearchState({
+    this.query = '',
+    this.matchCase = false,
+    this.activeMatch,
+  });
+
+  final String query;
+  final bool matchCase;
+  final FindMatch? activeMatch;
+}
+
 class FindReplaceBar extends StatefulWidget {
   const FindReplaceBar({
     super.key,
     required this.elements,
     required this.initialShowReplace,
     required this.onJumpToMatch,
+    this.onSearchStateChanged,
     required this.onReplaceElements,
     required this.onClose,
   });
@@ -18,6 +31,7 @@ class FindReplaceBar extends StatefulWidget {
   final List<ScreenplayElement> elements;
   final bool initialShowReplace;
   final ValueChanged<FindMatch> onJumpToMatch;
+  final ValueChanged<FindSearchState>? onSearchStateChanged;
   final ValueChanged<List<ScreenplayElement>> onReplaceElements;
   final VoidCallback onClose;
 
@@ -40,9 +54,30 @@ class FindReplaceBarState extends State<FindReplaceBar> {
   void initState() {
     super.initState();
     _showReplace = widget.initialShowReplace;
+    _lockSearchFocus();
+  }
+
+  void _lockSearchFocus() {
+    _findFocus.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _findFocus.requestFocus();
+      if (!mounted) return;
+      _findFocus.requestFocus();
+      Future<void>.delayed(const Duration(milliseconds: 30), () {
+        if (mounted && !_replaceFocus.hasFocus) {
+          _findFocus.requestFocus();
+        }
+      });
     });
+  }
+
+  void _notifySearchState() {
+    widget.onSearchStateChanged?.call(
+      FindSearchState(
+        query: _findCtrl.text,
+        matchCase: _matchCase,
+        activeMatch: _matches.isEmpty ? null : _matches[_activeMatchIndex],
+      ),
+    );
   }
 
   @override
@@ -60,7 +95,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
     if (openReplace && !_showReplace) {
       setState(() => _showReplace = true);
     }
-    _findFocus.requestFocus();
+    _lockSearchFocus();
     _findCtrl.selection = TextSelection(
       baseOffset: 0,
       extentOffset: _findCtrl.text.length,
@@ -90,6 +125,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
       _matches = found;
       _activeMatchIndex = nextIdx;
     });
+    _notifySearchState();
     if (jumpToActive && found.isNotEmpty) {
       widget.onJumpToMatch(found[nextIdx]);
     }
@@ -100,6 +136,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
     final nextIdx = (_activeMatchIndex + delta) % _matches.length;
     final wrapped = nextIdx < 0 ? nextIdx + _matches.length : nextIdx;
     setState(() => _activeMatchIndex = wrapped);
+    _notifySearchState();
     widget.onJumpToMatch(_matches[wrapped]);
   }
 

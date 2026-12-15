@@ -47,6 +47,8 @@ class ScreenplayEditorController extends ChangeNotifier {
   int _focusedIndex = 0;
   int _idCounter = 1000;
   int _structureVersion = 0;
+  int _lastTypingUndoIndex = -1;
+  DateTime _lastTypingUndoAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool autoContdEnabled;
   String activeRevisionKey;
 
@@ -60,13 +62,29 @@ class ScreenplayEditorController extends ChangeNotifier {
 
   String _nextId() => 'el_${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}';
 
-  void _pushUndoSnapshot() {
+  void _pushUndoSnapshot({bool resetTypingBurst = true}) {
     _structureVersion++;
     _undoStack.add(List<ScreenplayElement>.from(_elements));
     if (_undoStack.length > 100) {
       _undoStack.removeAt(0);
     }
     _redoStack.clear();
+    if (resetTypingBurst) {
+      _lastTypingUndoIndex = -1;
+    }
+  }
+
+  void _maybePushTypingSnapshot(int index, String prevText, String nextText) {
+    final now = DateTime.now();
+    final sameBlock = _lastTypingUndoIndex == index;
+    final elapsedMs = now.difference(_lastTypingUndoAt).inMilliseconds;
+    final wordBoundary = nextText.endsWith(' ') && !prevText.endsWith(' ');
+    final bigJump = (nextText.length - prevText.length).abs() > 1;
+    if (!sameBlock || elapsedMs > 1200 || wordBoundary || bigJump) {
+      _pushUndoSnapshot(resetTypingBurst: false);
+      _lastTypingUndoIndex = index;
+    }
+    _lastTypingUndoAt = now;
   }
 
   ScreenplayElement _applyRevisionDiff(
@@ -290,6 +308,8 @@ class ScreenplayEditorController extends ChangeNotifier {
     if (nextType != current.type || nextText != current.text) {
       if (nextType != current.type) {
         _pushUndoSnapshot();
+      } else {
+        _maybePushTypingSnapshot(index, current.text, nextText);
       }
       _elements[index] = _applyRevisionDiff(
         current,

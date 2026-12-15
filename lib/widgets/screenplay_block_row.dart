@@ -22,6 +22,10 @@ class ScreenplayBlockRow extends StatelessWidget {
     this.compactColumn = false,
     this.suggestions = const [],
     this.selectedSuggestionIndex = 0,
+    this.searchQuery = '',
+    this.searchMatchCase = false,
+    this.activeMatch,
+    this.onRequestFindFocus,
     required this.onFocused,
     required this.onChanged,
     required this.onEnterPressed,
@@ -48,6 +52,10 @@ class ScreenplayBlockRow extends StatelessWidget {
   final bool compactColumn;
   final List<String> suggestions;
   final int selectedSuggestionIndex;
+  final String searchQuery;
+  final bool searchMatchCase;
+  final FindMatch? activeMatch;
+  final VoidCallback? onRequestFindFocus;
   final VoidCallback onFocused;
   final ValueChanged<String> onChanged;
   final VoidCallback onEnterPressed;
@@ -178,6 +186,14 @@ class ScreenplayBlockRow extends StatelessWidget {
       focusNode.onKeyEvent = _handleKeyEvent;
     }
 
+    final displaySpan = _buildHighlightedSpan(
+      rawText: element.type == ScreenplayElementType.character &&
+              element.isDualDialogue
+          ? '${element.text} ^'
+          : element.text,
+      baseStyle: textStyle,
+    );
+
     return Padding(
       padding: EdgeInsets.only(top: topGapLines * lineHeightPt),
       child: Column(
@@ -278,14 +294,7 @@ class ScreenplayBlockRow extends StatelessWidget {
                                     ),
                                   )
                                 : Text.rich(
-                                    FountainRichTextBuilder.buildSpan(
-                                      text: element.type ==
-                                                  ScreenplayElementType.character &&
-                                              element.isDualDialogue
-                                          ? '${element.text} ^'
-                                          : element.text,
-                                      baseStyle: textStyle,
-                                    ),
+                                    displaySpan,
                                     textAlign: geom.textAlign,
                                   ),
                           ),
@@ -312,6 +321,60 @@ class ScreenplayBlockRow extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  TextSpan _buildHighlightedSpan({
+    required String rawText,
+    required TextStyle baseStyle,
+  }) {
+    final baseSpan = FountainRichTextBuilder.buildSpan(
+      text: rawText,
+      baseStyle: baseStyle,
+    );
+    if (searchQuery.isEmpty || element.text.isEmpty) {
+      return baseSpan;
+    }
+    final haystack =
+        searchMatchCase ? element.text : element.text.toLowerCase();
+    final needle = searchMatchCase ? searchQuery : searchQuery.toLowerCase();
+    final spans = <InlineSpan>[];
+    int cursor = 0;
+    while (cursor < element.text.length) {
+      final idx = haystack.indexOf(needle, cursor);
+      if (idx < 0) {
+        spans.add(TextSpan(text: rawText.substring(cursor), style: baseStyle));
+        break;
+      }
+      if (idx > cursor) {
+        spans.add(TextSpan(text: rawText.substring(cursor, idx), style: baseStyle));
+      }
+      final end = idx + searchQuery.length;
+      final isCurrentMatch = activeMatch != null &&
+          activeMatch!.elementId == element.id &&
+          activeMatch!.startOffset == idx;
+      spans.add(
+        TextSpan(
+          text: rawText.substring(idx, end),
+          style: baseStyle.copyWith(
+            color: const Color(0xFF09090B),
+            backgroundColor: isCurrentMatch
+                ? const Color(0xFFFB923C)
+                : const Color(0xFFFDE047),
+            fontWeight: isCurrentMatch ? FontWeight.bold : baseStyle.fontWeight,
+          ),
+        ),
+      );
+      cursor = end;
+    }
+    if (cursor >= element.text.length && rawText.length > element.text.length) {
+      spans.add(
+        TextSpan(
+          text: rawText.substring(element.text.length),
+          style: baseStyle,
+        ),
+      );
+    }
+    return TextSpan(children: spans, style: baseStyle);
   }
 
   String? _hintFor(ScreenplayElementType type) {

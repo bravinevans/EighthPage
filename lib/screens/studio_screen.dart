@@ -83,6 +83,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _showInspector = true;
   bool _showFindBar = false;
   bool _findBarShowReplace = false;
+  FindSearchState _findSearchState = const FindSearchState();
   WgaRevisionColor _revisionColor = WgaRevisionColor.white;
   String _revisionDate = '';
   String _watermarkText = '';
@@ -382,6 +383,11 @@ class _StudioScreenState extends State<StudioScreen> {
     setState(() {
       _showFindBar = true;
       _findBarShowReplace = replace;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _findBarKey.currentState?.focusSearch(openReplace: replace);
+      }
     });
   }
 
@@ -727,6 +733,8 @@ class _StudioScreenState extends State<StudioScreen> {
           control: true,
           shift: true,
         ): () => _editorController.redo(),
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
+            _editorController.redo(),
         const SingleActivator(LogicalKeyboardKey.equal, control: true): () =>
             _adjustZoom(0.10),
         const SingleActivator(
@@ -1160,19 +1168,23 @@ class _StudioScreenState extends State<StudioScreen> {
                 key: _findBarKey,
                 elements: elements,
                 initialShowReplace: _findBarShowReplace,
+                onSearchStateChanged: (state) {
+                  setState(() => _findSearchState = state);
+                },
                 onJumpToMatch: (match) {
                   _canvasKey.currentState?.scrollToElement(
                     match.elementId,
                     stealFocus: false,
-                    selectStart: match.startOffset,
-                    selectEnd: match.endOffset,
                   );
                 },
                 onReplaceElements: (nextElements) {
                   _editorController.replaceAll(nextElements);
                 },
                 onClose: () {
-                  setState(() => _showFindBar = false);
+                  setState(() {
+                    _showFindBar = false;
+                    _findSearchState = const FindSearchState();
+                  });
                   _canvasKey.currentState?.focusCurrentElement();
                 },
               ),

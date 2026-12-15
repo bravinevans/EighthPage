@@ -9,7 +9,61 @@ import 'element_autocomplete.dart';
 import 'page_break_marker.dart';
 import 'screenplay_block_row.dart';
 
-typedef ControllerMap = Map<String, TextEditingController>;
+class _HighlightTextController extends TextEditingController {
+  _HighlightTextController({super.text});
+
+  String searchQuery = '';
+  bool searchMatchCase = false;
+  int? activeStartOffset;
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    final baseStyle = style ?? const TextStyle();
+    if (searchQuery.isEmpty || text.isEmpty) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
+    }
+    final haystack = searchMatchCase ? text : text.toLowerCase();
+    final needle = searchMatchCase ? searchQuery : searchQuery.toLowerCase();
+    final spans = <InlineSpan>[];
+    int cursor = 0;
+    while (cursor < text.length) {
+      final idx = haystack.indexOf(needle, cursor);
+      if (idx < 0) {
+        spans.add(TextSpan(text: text.substring(cursor), style: baseStyle));
+        break;
+      }
+      if (idx > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, idx), style: baseStyle));
+      }
+      final end = idx + searchQuery.length;
+      final isCurrent = activeStartOffset == idx;
+      spans.add(
+        TextSpan(
+          text: text.substring(idx, end),
+          style: baseStyle.copyWith(
+            color: const Color(0xFF09090B),
+            backgroundColor: isCurrent
+                ? const Color(0xFFFB923C)
+                : const Color(0xFFFDE047),
+            fontWeight: isCurrent ? FontWeight.bold : baseStyle.fontWeight,
+          ),
+        ),
+      );
+      cursor = end;
+    }
+    return TextSpan(children: spans, style: baseStyle);
+  }
+}
+
+typedef ControllerMap = Map<String, _HighlightTextController>;
 typedef FocusNodeMap = Map<String, FocusNode>;
 typedef GlobalKeyMap = Map<String, GlobalKey>;
 
@@ -65,6 +119,10 @@ class ScreenplayCanvas extends StatefulWidget {
     required this.showSceneNumbers,
     this.revisionDate = '',
     this.typewriterMode = false,
+    this.suppressAutofocus = false,
+    this.searchQuery = '',
+    this.searchMatchCase = false,
+    this.activeMatch,
     this.scrollController,
   });
 
@@ -75,6 +133,10 @@ class ScreenplayCanvas extends StatefulWidget {
   final bool showSceneNumbers;
   final String revisionDate;
   final bool typewriterMode;
+  final bool suppressAutofocus;
+  final String searchQuery;
+  final bool searchMatchCase;
+  final FindMatch? activeMatch;
   final ScrollController? scrollController;
 
   @override
@@ -101,7 +163,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     _lastStructureVersion = widget.controller.structureVersion;
     _lastFocusedIndex = widget.controller.focusedIndex;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || widget.suppressAutofocus) return;
       final primary = FocusManager.instance.primaryFocus;
       final hasTextFocus = primary?.context?.widget is EditableText;
       if (!hasTextFocus) {
@@ -148,7 +210,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       if (mounted) {
         setState(() {});
       }
-      if (focusChanged) {
+      if (focusChanged && !widget.suppressAutofocus) {
         final primary = FocusManager.instance.primaryFocus;
         final hasCanvasFocus = _focusNodes.values.any((n) => n.hasFocus);
         final hasOtherEditableFocus =
@@ -172,7 +234,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       activeIds.add(el.id);
       final existing = _textControllers[el.id];
       if (existing == null) {
-        _textControllers[el.id] = TextEditingController(text: el.text);
+        _textControllers[el.id] = _HighlightTextController(text: el.text);
       } else if (existing.text != el.text) {
         final offset = existing.selection.baseOffset.clamp(0, el.text.length);
         existing.value = TextEditingValue(
@@ -378,12 +440,19 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
   }) {
     final el = elements[i];
     final isAutoTarget = _autocompleteElementId == el.id;
+    final ctrl = _textControllers[el.id]!
+      ..searchQuery = widget.searchQuery
+      ..searchMatchCase = widget.searchMatchCase
+      ..activeStartOffset =
+          (widget.activeMatch?.elementId == el.id)
+              ? widget.activeMatch!.startOffset
+              : null;
     return KeyedSubtree(
       key: _itemKeys[el.id],
       child: ScreenplayBlockRow(
         element: el,
         isFocused: i == focusedIndex,
-        controller: _textControllers[el.id]!,
+        controller: ctrl,
         focusNode: _focusNodes[el.id]!,
         zoom: zoom,
         nightPaperMode: widget.nightPaperMode,
@@ -395,6 +464,9 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         compactColumn: compactColumn,
         suggestions: isAutoTarget ? _suggestions : const [],
         selectedSuggestionIndex: isAutoTarget ? _selectedSuggestion : 0,
+        searchQuery: widget.searchQuery,
+        searchMatchCase: widget.searchMatchCase,
+        activeMatch: widget.activeMatch,
         onFocused: () {
           if (_autocompleteElementId != el.id) _clearAutocomplete();
           if (widget.controller.focusedIndex != i) {

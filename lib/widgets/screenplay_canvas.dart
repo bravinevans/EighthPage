@@ -93,6 +93,14 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     _syncControllers();
     _lastStructureVersion = widget.controller.structureVersion;
     _lastFocusedIndex = widget.controller.focusedIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final primary = FocusManager.instance.primaryFocus;
+      final hasTextFocus = primary?.context?.widget is EditableText;
+      if (!hasTextFocus) {
+        focusCurrentElement();
+      }
+    });
   }
 
   @override
@@ -122,8 +130,9 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
   void _onDocumentChanged() {
     final structVer = widget.controller.structureVersion;
     final focusIdx = widget.controller.focusedIndex;
+    final focusChanged = focusIdx != _lastFocusedIndex;
     final needsRebuild = structVer != _lastStructureVersion ||
-        focusIdx != _lastFocusedIndex ||
+        focusChanged ||
         _autocompleteElementId != null;
     if (needsRebuild) {
       _syncControllers();
@@ -131,6 +140,21 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       _lastFocusedIndex = focusIdx;
       if (mounted) {
         setState(() {});
+      }
+      if (focusChanged) {
+        final primary = FocusManager.instance.primaryFocus;
+        final hasCanvasFocus = _focusNodes.values.any((n) => n.hasFocus);
+        final hasOtherEditableFocus =
+            !hasCanvasFocus && primary?.context?.widget is EditableText;
+        if (!hasOtherEditableFocus) {
+          final els = widget.controller.elements;
+          if (focusIdx >= 0 && focusIdx < els.length) {
+            _scheduleFocusAndSelection(
+              els[focusIdx].id,
+              cursorOffset: els[focusIdx].text.length,
+            );
+          }
+        }
       }
     }
   }
@@ -193,7 +217,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     });
   }
 
-  void focusCurrentElement() {
+  void focusCurrentElement({int? cursorOffset}) {
     final els = widget.controller.elements;
     if (els.isEmpty) return;
     final idx = widget.controller.focusedIndex.clamp(0, els.length - 1);
@@ -201,11 +225,16 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     if (mounted) setState(() {});
     _scheduleFocusAndSelection(
       el.id,
-      cursorOffset: el.text.length,
+      cursorOffset: cursorOffset,
     );
   }
 
-  Future<void> scrollToElement(String elementId) async {
+  Future<void> scrollToElement(
+    String elementId, {
+    bool stealFocus = true,
+    int? selectStart,
+    int? selectEnd,
+  }) async {
     final els = widget.controller.elements;
     final idx = els.indexWhere((el) => el.id == elementId);
     if (idx < 0) return;
@@ -231,7 +260,15 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _focusNodes[elementId]?.requestFocus();
+      final ctrl = _textControllers[elementId];
+      if (ctrl != null && selectStart != null && selectEnd != null) {
+        final s = selectStart.clamp(0, ctrl.text.length);
+        final e = selectEnd.clamp(s, ctrl.text.length);
+        ctrl.selection = TextSelection(baseOffset: s, extentOffset: e);
+      }
+      if (stealFocus) {
+        _focusNodes[elementId]?.requestFocus();
+      }
       final ctx = _itemKeys[elementId]?.currentContext;
       if (ctx != null) {
         Scrollable.ensureVisible(
@@ -356,15 +393,9 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
           if (widget.controller.focusedIndex != i) {
             widget.controller.setFocusedIndex(i);
             setState(() {});
-            _scheduleFocusAndSelection(
-              el.id,
-              cursorOffset: el.text.length,
-            );
+            _scheduleFocusAndSelection(el.id);
           } else if (_focusNodes[el.id]?.hasFocus != true) {
-            _scheduleFocusAndSelection(
-              el.id,
-              cursorOffset: el.text.length,
-            );
+            _scheduleFocusAndSelection(el.id);
           }
         },
         onChanged: (val) {

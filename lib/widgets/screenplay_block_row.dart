@@ -210,7 +210,6 @@ class ScreenplayBlockRow extends StatelessWidget {
                           ),
                         ),
                         child: TextField(
-                        autofocus: true,
                         controller: controller,
                         focusNode: focusNode,
                         maxLines: null,
@@ -234,9 +233,11 @@ class ScreenplayBlockRow extends StatelessWidget {
                         ),
                         ),
                       )
-                    : GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onFocused,
+                    : MouseRegion(
+                        cursor: SystemMouseCursors.text,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onFocused,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(minHeight: lineHeightPt),
                           child: element.text.isEmpty
@@ -258,6 +259,7 @@ class ScreenplayBlockRow extends StatelessWidget {
                                   ),
                                   textAlign: geom.textAlign,
                                 ),
+                          ),
                         ),
                       ),
               ),

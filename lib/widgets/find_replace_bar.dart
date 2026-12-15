@@ -29,6 +29,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
   final TextEditingController _findCtrl = TextEditingController();
   final TextEditingController _replaceCtrl = TextEditingController();
   final FocusNode _findFocus = FocusNode();
+  final FocusNode _replaceFocus = FocusNode();
 
   late bool _showReplace;
   bool _matchCase = false;
@@ -71,6 +72,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
     _findCtrl.dispose();
     _replaceCtrl.dispose();
     _findFocus.dispose();
+    _replaceFocus.dispose();
     super.dispose();
   }
 
@@ -123,6 +125,35 @@ class FindReplaceBarState extends State<FindReplaceBar> {
     widget.onReplaceElements(nextElements);
   }
 
+  InputDecoration _inputDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(
+        color: EighthPageColors.mutedText,
+        fontSize: 11.5,
+      ),
+      isDense: true,
+      filled: true,
+      fillColor: EighthPageColors.elevatedSurface,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 6,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(4),
+        borderSide: const BorderSide(color: EighthPageColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(4),
+        borderSide: const BorderSide(color: EighthPageColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(4),
+        borderSide: const BorderSide(color: EighthPageColors.focusedBorder),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final countLabel = _findCtrl.text.isEmpty
@@ -134,7 +165,6 @@ class FindReplaceBarState extends State<FindReplaceBar> {
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
-        const SingleActivator(LogicalKeyboardKey.enter): () => _stepMatch(1),
         const SingleActivator(LogicalKeyboardKey.enter, shift: true): () =>
             _stepMatch(-1),
       },
@@ -163,43 +193,18 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                   child: TextField(
                     controller: _findCtrl,
                     focusNode: _findFocus,
+                    cursorColor: EighthPageColors.primaryText,
+                    cursorWidth: 1.5,
                     onChanged: (_) => _recomputeMatches(jumpToActive: true),
+                    onSubmitted: (_) {
+                      _stepMatch(1);
+                      _findFocus.requestFocus();
+                    },
                     style: const TextStyle(
                       color: EighthPageColors.primaryText,
                       fontSize: 12,
                     ),
-                    decoration: InputDecoration(
-                      hintText: 'Find in script...',
-                      hintStyle: const TextStyle(
-                        color: EighthPageColors.mutedText,
-                        fontSize: 11.5,
-                      ),
-                      isDense: true,
-                      filled: true,
-                      fillColor: EighthPageColors.elevatedSurface,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(4),
-                        borderSide: const BorderSide(
-                          color: EighthPageColors.border,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(4),
-                        borderSide: const BorderSide(
-                          color: EighthPageColors.border,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(4),
-                        borderSide: const BorderSide(
-                          color: EighthPageColors.focusedBorder,
-                        ),
-                      ),
-                    ),
+                    decoration: _inputDecoration('Find in script...'),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -210,6 +215,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                   onTap: () {
                     setState(() => _matchCase = !_matchCase);
                     _recomputeMatches(jumpToActive: true);
+                    _findFocus.requestFocus();
                   },
                 ),
                 const SizedBox(width: 8),
@@ -250,42 +256,20 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                     height: 28,
                     child: TextField(
                       controller: _replaceCtrl,
+                      focusNode: _replaceFocus,
+                      cursorColor: EighthPageColors.primaryText,
+                      cursorWidth: 1.5,
+                      onSubmitted: (_) {
+                        if (_matches.isNotEmpty) {
+                          _replaceCurrent();
+                        }
+                        _replaceFocus.requestFocus();
+                      },
                       style: const TextStyle(
                         color: EighthPageColors.primaryText,
                         fontSize: 12,
                       ),
-                      decoration: InputDecoration(
-                        hintText: 'Replace with...',
-                        hintStyle: const TextStyle(
-                          color: EighthPageColors.mutedText,
-                          fontSize: 11.5,
-                        ),
-                        isDense: true,
-                        filled: true,
-                        fillColor: EighthPageColors.elevatedSurface,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(4),
-                          borderSide: const BorderSide(
-                            color: EighthPageColors.border,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(4),
-                          borderSide: const BorderSide(
-                            color: EighthPageColors.border,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(4),
-                          borderSide: const BorderSide(
-                            color: EighthPageColors.focusedBorder,
-                          ),
-                        ),
-                      ),
+                      decoration: _inputDecoration('Replace with...'),
                     ),
                   ),
                   const SizedBox(width: 6),

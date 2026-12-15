@@ -136,14 +136,19 @@ class _StudioScreenState extends State<StudioScreen> {
     super.dispose();
   }
 
+  Future<void> _flushAutosaveNow() async {
+    _autosaveTimer?.cancel();
+    final snapshotDoc = _activeDoc.copyWith(
+      elements: _editorController.elements,
+    );
+    await widget.autosaveService.writeSnapshot(snapshotDoc);
+  }
+
   void _scheduleAutosave() {
     _autosaveTimer?.cancel();
     _autosaveTimer = Timer(const Duration(seconds: 2), () async {
       if (!mounted) return;
-      final snapshotDoc = _activeDoc.copyWith(
-        elements: _editorController.elements,
-      );
-      await widget.autosaveService.writeSnapshot(snapshotDoc);
+      await _flushAutosaveNow();
     });
   }
 
@@ -232,11 +237,14 @@ class _StudioScreenState extends State<StudioScreen> {
       _lastStructureVersion = _editorController.structureVersion;
     });
     _refreshSnapshots();
+    _canvasKey.currentState?.focusCurrentElement();
   }
 
   Future<void> _closeTab(int index) async {
     final closing = _openDocuments[index];
-    if (!closing.isDirty) {
+    if (closing.isDirty) {
+      await _flushAutosaveNow();
+    } else {
       await widget.autosaveService.clearSnapshot(closing.id);
     }
     if (!mounted) return;
@@ -632,8 +640,15 @@ class _StudioScreenState extends State<StudioScreen> {
             _setFocusedElementType(ScreenplayElementType.dialogue),
         const SingleActivator(LogicalKeyboardKey.digit6, control: true): () =>
             _setFocusedElementType(ScreenplayElementType.transition),
-        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
-            setState(() => _showBeatBoard = !_showBeatBoard),
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
+          final nextBeat = !_showBeatBoard;
+          setState(() => _showBeatBoard = nextBeat);
+          if (!nextBeat) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _canvasKey.currentState?.focusCurrentElement();
+            });
+          }
+        },
         const SingleActivator(LogicalKeyboardKey.keyT, control: true): () {
           setState(() => _typewriterMode = !_typewriterMode);
           _flashStatus(_typewriterMode ? 'Typewriter Scroll: On' : 'Typewriter Scroll: Off');
@@ -666,7 +681,10 @@ class _StudioScreenState extends State<StudioScreen> {
                   Tooltip(
                     message: 'Project Hub',
                     child: InkWell(
-                      onTap: widget.onReturnToHub,
+                      onTap: () async {
+                        await _flushAutosaveNow();
+                        if (mounted) widget.onReturnToHub();
+                      },
                       borderRadius: BorderRadius.circular(4),
                       child: Container(
                         height: 28,
@@ -702,7 +720,11 @@ class _StudioScreenState extends State<StudioScreen> {
                     menuIndex: 0,
                     activeMenuIndex: _openMenuIndex,
                     onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
-                    onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
+                    onMenuClosed: () {
+                      if (!_showFindBar && !_showBeatBoard) {
+                        _canvasKey.currentState?.focusCurrentElement();
+                      }
+                    },
                     label: 'File',
                     items: [
                       _MenuEntry('Save (Ctrl+S)', _saveActiveDocument),
@@ -715,14 +737,21 @@ class _StudioScreenState extends State<StudioScreen> {
                         'Export Cast & Location Breakdown...',
                         _exportBreakdownReport,
                       ),
-                      _MenuEntry('Return to Hub', widget.onReturnToHub),
+                      _MenuEntry('Return to Hub', () async {
+                        await _flushAutosaveNow();
+                        if (mounted) widget.onReturnToHub();
+                      }),
                     ],
                   ),
                   _TopMenuButton(
                     menuIndex: 1,
                     activeMenuIndex: _openMenuIndex,
                     onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
-                    onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
+                    onMenuClosed: () {
+                      if (!_showFindBar && !_showBeatBoard) {
+                        _canvasKey.currentState?.focusCurrentElement();
+                      }
+                    },
                     label: 'Edit',
                     items: [
                       _MenuEntry('Undo (Ctrl+Z)', () => _editorController.undo()),
@@ -744,7 +773,11 @@ class _StudioScreenState extends State<StudioScreen> {
                     menuIndex: 2,
                     activeMenuIndex: _openMenuIndex,
                     onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
-                    onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
+                    onMenuClosed: () {
+                      if (!_showFindBar && !_showBeatBoard) {
+                        _canvasKey.currentState?.focusCurrentElement();
+                      }
+                    },
                     label: 'View',
                     items: [
                       _MenuEntry(
@@ -800,7 +833,11 @@ class _StudioScreenState extends State<StudioScreen> {
                     menuIndex: 3,
                     activeMenuIndex: _openMenuIndex,
                     onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
-                    onMenuClosed: () => _canvasKey.currentState?.focusCurrentElement(),
+                    onMenuClosed: () {
+                      if (!_showFindBar && !_showBeatBoard) {
+                        _canvasKey.currentState?.focusCurrentElement();
+                      }
+                    },
                     label: 'Format',
                     items: [
                       _MenuEntry(
@@ -912,15 +949,25 @@ class _StudioScreenState extends State<StudioScreen> {
                                       fontSize: 12,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  InkWell(
-                                    onTap: () => _closeTab(idx),
-                                    child: const Text(
-                                      '×',
-                                      style: TextStyle(
-                                        color: EighthPageColors.mutedText,
-                                        fontSize: 14,
-                                        height: 1.0,
+                                  const SizedBox(width: 6),
+                                  MouseRegion(
+                                    cursor: SystemMouseCursors.click,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => _closeTab(idx),
+                                      child: const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                          vertical: 4,
+                                        ),
+                                        child: Text(
+                                          '×',
+                                          style: TextStyle(
+                                            color: EighthPageColors.mutedText,
+                                            fontSize: 14,
+                                            height: 1.0,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -960,12 +1007,20 @@ class _StudioScreenState extends State<StudioScreen> {
                 elements: elements,
                 initialShowReplace: _findBarShowReplace,
                 onJumpToMatch: (match) {
-                  _canvasKey.currentState?.scrollToElement(match.elementId);
+                  _canvasKey.currentState?.scrollToElement(
+                    match.elementId,
+                    stealFocus: false,
+                    selectStart: match.startOffset,
+                    selectEnd: match.endOffset,
+                  );
                 },
                 onReplaceElements: (nextElements) {
                   _editorController.replaceAll(nextElements);
                 },
-                onClose: () => setState(() => _showFindBar = false),
+                onClose: () {
+                  setState(() => _showFindBar = false);
+                  _canvasKey.currentState?.focusCurrentElement();
+                },
               ),
             Expanded(
               child: Row(
@@ -1106,14 +1161,21 @@ class _TopMenuButtonState extends State<_TopMenuButton> {
     if (_overlayEntry != null) return;
     final overlay = Overlay.of(context, rootOverlay: true);
     _overlayEntry = OverlayEntry(
-      builder: (ctx) => Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTapDown: (_) => _closeMenu(restoreFocus: true),
-            ),
-          ),
+      builder: (ctx) => CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              _closeMenu(restoreFocus: true),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTapDown: (_) => _closeMenu(restoreFocus: true),
+                ),
+              ),
           Positioned(
             left: 0,
             top: 0,
@@ -1167,7 +1229,9 @@ class _TopMenuButtonState extends State<_TopMenuButton> {
             ),
           ),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
     overlay.insert(_overlayEntry!);
@@ -1196,6 +1260,7 @@ class _TopMenuButtonState extends State<_TopMenuButton> {
     return CompositedTransformTarget(
       link: _layerLink,
       child: MouseRegion(
+        cursor: SystemMouseCursors.click,
         onEnter: (_) {
           if (widget.activeMenuIndex != null &&
               widget.activeMenuIndex != widget.menuIndex) {

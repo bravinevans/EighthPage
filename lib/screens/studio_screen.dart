@@ -572,6 +572,24 @@ class _StudioScreenState extends State<StudioScreen> {
     });
   }
 
+  Map<ShortcutActivator, VoidCallback> _withMacMeta(
+    Map<ShortcutActivator, VoidCallback> bindings,
+  ) {
+    final expanded = <ShortcutActivator, VoidCallback>{...bindings};
+    for (final entry in bindings.entries) {
+      final key = entry.key;
+      if (key is SingleActivator && key.control && !key.meta) {
+        expanded[SingleActivator(
+          key.trigger,
+          meta: true,
+          shift: key.shift,
+          alt: key.alt,
+        )] = entry.value;
+      }
+    }
+    return expanded;
+  }
+
   @override
   Widget build(BuildContext context) {
     final elements = _editorController.elements;
@@ -582,7 +600,7 @@ class _StudioScreenState extends State<StudioScreen> {
         : null;
 
     return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
+      bindings: _withMacMeta(<ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.keyS, control: true):
             _saveActiveDocument,
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
@@ -629,7 +647,7 @@ class _StudioScreenState extends State<StudioScreen> {
             _jumpScene(1),
         const SingleActivator(LogicalKeyboardKey.arrowUp, control: true): () =>
             _jumpScene(-1),
-      },
+      }),
       child: Scaffold(
         backgroundColor: EighthPageColors.deskVoid,
         body: Column(

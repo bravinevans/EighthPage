@@ -818,6 +818,24 @@ class _HubScreenState extends State<HubScreen> {
     return '$y-$m-$d $hh:$mm';
   }
 
+  Map<ShortcutActivator, VoidCallback> _withMacMeta(
+    Map<ShortcutActivator, VoidCallback> bindings,
+  ) {
+    final expanded = <ShortcutActivator, VoidCallback>{...bindings};
+    for (final entry in bindings.entries) {
+      final key = entry.key;
+      if (key is SingleActivator && key.control && !key.meta) {
+        expanded[SingleActivator(
+          key.trigger,
+          meta: true,
+          shift: key.shift,
+          alt: key.alt,
+        )] = entry.value;
+      }
+    }
+    return expanded;
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _recentProjects.where((item) {
@@ -828,12 +846,12 @@ class _HubScreenState extends State<HubScreen> {
     }).toList();
 
     return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
+      bindings: _withMacMeta(<ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.keyN, control: true):
             _promptNewScreenplay,
         const SingleActivator(LogicalKeyboardKey.keyO, control: true):
             _openExistingFile,
-      },
+      }),
       child: Scaffold(
         backgroundColor: EighthPageColors.deskVoid,
         body: Column(

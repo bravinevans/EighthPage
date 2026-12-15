@@ -691,7 +691,7 @@ class _HubScreenState extends State<HubScreen> {
                                             ),
                                           ),
                                           onPressed: () {
-                                            const url = 'https://eighthpage.com';
+                                            const url = 'https://eighthpage.app/license';
                                             if (Platform.isLinux) {
                                               Process.start('xdg-open', [url]);
                                             } else if (Platform.isMacOS) {

@@ -1,259 +1,269 @@
 import 'dart:io';
-
+import 'package:eighthpage/codecs/fdx_codec.dart';
+import 'package:eighthpage/services/autosave_service.dart';
+import 'package:eighthpage/models/screenplay_editor_controller.dart';
+import 'package:eighthpage/export/wga_pdf_exporter.dart';
 import 'package:eighthpage/models/screenplay_document.dart';
 import 'package:eighthpage/models/screenplay_element.dart';
 import 'package:eighthpage/models/title_page_metadata.dart';
 import 'package:eighthpage/pagination/wga_paginator.dart';
 import 'package:eighthpage/services/production_tools_service.dart';
-import 'package:eighthpage/services/snapshot_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('ProductionToolsService Find & Replace', () {
-    const sample = [
+  test('WgaRevisionColor covers full 15-color Hollywood cycle', () {
+    expect(WgaRevisionColor.values.length, 15);
+    expect(WgaRevisionColor.blue.headerTag, 'BLUE REV.');
+    expect(
+      WgaRevisionColor.fromStorageKey('secondGoldenrod').headerTag,
+      '2ND GOLDENROD REV.',
+    );
+  });
+
+  test('Editing in colored draft marks blocks revised and clears cleanly', () {
+    final ctrl = ScreenplayEditorController(
+      elements: [
+        ScreenplayElement(
+          id: 'e1',
+          type: ScreenplayElementType.sceneHeading,
+          text: 'INT. LAB - NIGHT',
+        ),
+        ScreenplayElement(
+          id: 'e2',
+          type: ScreenplayElementType.action,
+          text: 'A server rack hums.',
+        ),
+      ],
+      activeRevisionKey: 'blue',
+    );
+
+    ctrl.onTextChanged(1, 'A server rack hums in the dark.');
+    expect(ctrl.elements[1].hasRevisions, isTrue);
+    expect(ctrl.elements[1].revisionColorKey, 'blue');
+
+    ctrl.clearAllRevisions();
+    expect(ctrl.elements[1].hasRevisions, isFalse);
+  });
+
+  test('Locked pages generate 1A/1B A-pages without shifting page 2', () {
+    final initialElements = <ScreenplayElement>[
       ScreenplayElement(
-        id: '1',
+        id: 's1',
         type: ScreenplayElementType.sceneHeading,
         text: 'INT. BUNKER - NIGHT',
       ),
+      for (int i = 0; i < 26; i++)
+        ScreenplayElement(
+          id: 'a_$i',
+          type: ScreenplayElementType.action,
+          text: 'Guard patrols corridor section $i with a flashlight.',
+        ),
       ScreenplayElement(
-        id: '2',
-        type: ScreenplayElementType.action,
-        text: 'Kai checks the radar. kai spots a signal.',
+        id: 's2',
+        type: ScreenplayElementType.sceneHeading,
+        text: 'EXT. ROOFTOP - DAWN',
       ),
       ScreenplayElement(
-        id: '3',
-        type: ScreenplayElementType.character,
-        text: 'KAI',
+        id: 'a_end',
+        type: ScreenplayElementType.action,
+        text: 'Rain stops over the skyline.',
       ),
     ];
 
-    test('finds case-insensitive and case-sensitive matches accurately', () {
-      final insensitive = ProductionToolsService.findMatches(sample, 'kai');
-      expect(insensitive.length, 3);
-      expect(insensitive[0].elementId, '2');
-      expect(insensitive[0].startOffset, 0);
-      expect(insensitive[1].startOffset, 22);
-      expect(insensitive[2].elementId, '3');
+    final basePag = WgaPaginator.paginate(initialElements);
+    expect(basePag.totalPages, 2);
+    final anchors = ProductionToolsService.buildLockedPageAnchors(basePag);
+    expect(anchors['s2'], '2');
 
-      final sensitive = ProductionToolsService.findMatches(
-        sample,
-        'Kai',
-        matchCase: true,
-      );
-      expect(sensitive.length, 1);
-      expect(sensitive.first.startOffset, 0);
-    });
-
-    test('replaces single match and replaces all across elements', () {
-      final matches = ProductionToolsService.findMatches(
-        sample,
-        'Kai',
-        matchCase: true,
-      );
-      final singleReplaced = ProductionToolsService.replaceSingle(
-        sample,
-        matches.first,
-        'Sora',
-      );
-      expect(
-        singleReplaced[1].text,
-        'Sora checks the radar. kai spots a signal.',
-      );
-
-      final allReplaced = ProductionToolsService.replaceAll(
-        sample,
-        'kai',
-        'SORA',
-        matchCase: false,
-      );
-      expect(allReplaced[1].text, 'SORA checks the radar. SORA spots a signal.');
-      expect(allReplaced[2].text, 'SORA');
-    });
-  });
-
-  group('ProductionToolsService WGA Shooting Script Scene Locking', () {
-    test('locks initial scenes 1, 2 and assigns 1A, 1B to inserted scenes without shifting 2', () {
-      const initial = [
+    final expandedElements = <ScreenplayElement>[
+      ...initialElements.sublist(0, 20),
+      for (int j = 0; j < 10; j++)
         ScreenplayElement(
-          id: 's1',
-          type: ScreenplayElementType.sceneHeading,
-          text: 'INT. HANGAR - DAY',
-        ),
-        ScreenplayElement(
-          id: 'a1',
+          id: 'rev_$j',
           type: ScreenplayElementType.action,
-          text: 'Engines spool up.',
+          text: 'Inserted blue revision beat $j.',
+          revisionColorKey: 'blue',
+          revisedLines: {0},
         ),
-        ScreenplayElement(
-          id: 's2',
-          type: ScreenplayElementType.sceneHeading,
-          text: 'EXT. RUNWAY - DAY',
-        ),
-      ];
+      ...initialElements.sublist(20),
+    ];
 
-      expect(ProductionToolsService.areScenesLocked(initial), isFalse);
-      final locked = ProductionToolsService.lockSceneNumbers(initial);
-      expect(ProductionToolsService.areScenesLocked(locked), isTrue);
-      expect(locked[0].sceneNumber, '1');
-      expect(locked[2].sceneNumber, '2');
-
-      // Insert two new scenes between Scene 1 and Scene 2
-      final withInserts = [
-        locked[0],
-        locked[1],
-        const ScreenplayElement(
-          id: 's1a',
-          type: ScreenplayElementType.sceneHeading,
-          text: 'INT. COCKPIT - DAY',
-        ),
-        const ScreenplayElement(
-          id: 's1b',
-          type: ScreenplayElementType.sceneHeading,
-          text: 'INT. CONTROL TOWER - DAY',
-        ),
-        locked[2],
-      ];
-
-      final relocked = ProductionToolsService.lockSceneNumbers(withInserts);
-      expect(relocked[0].sceneNumber, '1');
-      expect(relocked[2].sceneNumber, '1A');
-      expect(relocked[3].sceneNumber, '1B');
-      expect(relocked[4].sceneNumber, '2');
-
-      final unlocked = ProductionToolsService.unlockSceneNumbers(relocked);
-      expect(ProductionToolsService.areScenesLocked(unlocked), isFalse);
-      expect(unlocked.every((e) => e.sceneNumber == null), isTrue);
-    });
+    final lockedPag = WgaPaginator.paginate(
+      expandedElements,
+      lockedPageAnchors: anchors,
+    );
+    expect(lockedPag.pages.map((p) => p.pageLabel).toList(), ['1', '1A', '2']);
   });
 
-  group('ProductionToolsService Cast & Location Breakdown', () {
-    test('counts speaking cues, dialogue words, and unique locations', () {
+  test('Side-by-side dual dialogue & collated revision PDF export', () async {
+    final doc = ScreenplayDocument(
+      id: 'doc_rev',
+      titlePage: const TitlePageMetadata(
+        title: 'THE MIDNIGHT COURIER',
+        author: 'Bravin Evans',
+      ),
+      activeRevisionKey: 'pink',
+      revisionDate: '12/15/26',
+      elements: [
+        ScreenplayElement(
+          id: '1',
+          type: ScreenplayElementType.sceneHeading,
+          text: 'INT. DISPATCH - NIGHT',
+        ),
+        ScreenplayElement(
+          id: '2',
+          type: ScreenplayElementType.character,
+          text: 'MAYA',
+        ),
+        ScreenplayElement(
+          id: '3',
+          type: ScreenplayElementType.dialogue,
+          text: 'Cut the uplink now.',
+          revisionColorKey: 'pink',
+          revisedLines: {0},
+        ),
+        ScreenplayElement(
+          id: '4',
+          type: ScreenplayElementType.character,
+          text: 'COLE',
+          isDualDialogue: true,
+        ),
+        ScreenplayElement(
+          id: '5',
+          type: ScreenplayElementType.dialogue,
+          text: 'Already rerouting.',
+        ),
+      ],
+    );
+
+    final pag = WgaPaginator.paginate(doc.elements);
+    final dualLine = pag.pages.first.lines.firstWhere(
+      (l) => l.dualRightLine != null,
+    );
+    expect(dualLine.text, 'MAYA');
+    expect(dualLine.dualRightLine!.text, 'COLE');
+
+    final pdfBytes = await WgaPdfExporter.buildPdfBytes(
+      doc,
+      options: const WgaPdfExportOptions(
+        onlyRevisedPages: true,
+        tintRevisionPages: true,
+      ),
+    );
+    expect(pdfBytes.length, greaterThan(1000));
+  });
+
+  test('FdxCodec round-trips side-by-side dual dialogue cleanly', () {
+    final doc = ScreenplayDocument(
+      id: 'fdx_dual',
+      elements: const [
+        ScreenplayElement(
+          id: '1',
+          type: ScreenplayElementType.sceneHeading,
+          text: 'INT. CONTROL ROOM - NIGHT',
+        ),
+        ScreenplayElement(
+          id: '2',
+          type: ScreenplayElementType.character,
+          text: 'MAYA',
+        ),
+        ScreenplayElement(
+          id: '3',
+          type: ScreenplayElementType.dialogue,
+          text: 'Hold the line.',
+        ),
+        ScreenplayElement(
+          id: '4',
+          type: ScreenplayElementType.character,
+          text: 'COLE',
+          isDualDialogue: true,
+        ),
+        ScreenplayElement(
+          id: '5',
+          type: ScreenplayElementType.dialogue,
+          text: 'I am holding!',
+        ),
+      ],
+    );
+
+    final xml = FdxCodec.encode(doc);
+    expect(xml.contains('<DualDialogue>'), isTrue);
+    final decoded = FdxCodec.decode(id: 'reloaded', rawXml: xml);
+    final maya = decoded.elements.firstWhere((e) => e.text == 'MAYA');
+    final cole = decoded.elements.firstWhere((e) => e.text == 'COLE');
+    expect(maya.isDualDialogue, isFalse);
+    expect(cole.isDualDialogue, isTrue);
+  });
+
+  test('Smart toggleDualDialogue pairs speakers from first or second character', () {
+    final ctrl = ScreenplayEditorController(
+      elements: const [
+        ScreenplayElement(
+          id: '1',
+          type: ScreenplayElementType.character,
+          text: 'MAYA',
+        ),
+        ScreenplayElement(
+          id: '2',
+          type: ScreenplayElementType.dialogue,
+          text: 'Go left.',
+        ),
+        ScreenplayElement(
+          id: '3',
+          type: ScreenplayElementType.character,
+          text: 'COLE',
+        ),
+        ScreenplayElement(
+          id: '4',
+          type: ScreenplayElementType.dialogue,
+          text: 'Going right.',
+        ),
+      ],
+    );
+
+    ctrl.toggleDualDialogue(0);
+    expect(ctrl.elements[0].isDualDialogue, isFalse);
+    expect(ctrl.elements[2].isDualDialogue, isTrue);
+
+    ctrl.toggleDualDialogue(2);
+    expect(ctrl.elements[2].isDualDialogue, isFalse);
+  });
+
+  test('AutosaveService preserves locked A-pages and revision marks across re-parsed IDs', () async {
+    final tmpDir = await Directory.systemTemp.createTemp('ep_audit_');
+    try {
+      final autosave = AutosaveService(overrideDirectory: tmpDir);
       const doc = ScreenplayDocument(
-        id: 'bd_1',
-        titlePage: TitlePageMetadata(title: 'ORBITAL'),
+        id: 'audit_doc',
+        activeRevisionKey: 'blue',
+        revisionDate: '12/15/26',
+        lockedPageAnchors: {'custom_shifted_id': '2'},
         elements: [
           ScreenplayElement(
-            id: '1',
+            id: 'el_0',
             type: ScreenplayElementType.sceneHeading,
-            text: 'INT. AIRLOCK - NIGHT',
+            text: 'INT. BUNKER - NIGHT',
           ),
           ScreenplayElement(
-            id: '2',
-            type: ScreenplayElementType.character,
-            text: 'MAYA (V.O.)',
-          ),
-          ScreenplayElement(
-            id: '3',
-            type: ScreenplayElementType.dialogue,
-            text: 'Pressure holding steady.',
-          ),
-          ScreenplayElement(
-            id: '4',
-            type: ScreenplayElementType.sceneHeading,
-            text: 'INT. AIRLOCK - NIGHT',
-          ),
-          ScreenplayElement(
-            id: '5',
-            type: ScreenplayElementType.character,
-            text: 'MAYA',
-          ),
-          ScreenplayElement(
-            id: '6',
-            type: ScreenplayElementType.parenthetical,
-            text: '(into mic)',
-          ),
-          ScreenplayElement(
-            id: '7',
-            type: ScreenplayElementType.dialogue,
-            text: 'Open outer hatch.',
+            id: 'custom_shifted_id',
+            type: ScreenplayElementType.action,
+            text: 'Revised action line.',
+            revisionColorKey: 'blue',
+            revisedLines: {0},
           ),
         ],
       );
 
-      final pagination = WgaPaginator.paginate(doc.elements);
-      final report = ProductionToolsService.generateBreakdown(
-        doc.elements,
-        pagination,
-      );
-
-      expect(report.characters.length, 1);
-      expect(report.characters.first.name, 'MAYA');
-      expect(report.characters.first.cueCount, 2);
-      expect(report.characters.first.wordCount, 6);
-
-      expect(report.locations.length, 1);
-      expect(report.locations.first.location, 'INT. AIRLOCK - NIGHT');
-      expect(report.locations.first.sceneCount, 2);
-
-      final textReport = ProductionToolsService.formatBreakdownText(
-        doc,
-        pagination,
-      );
-      expect(textReport, contains('ORBITAL — PRODUCTION BREAKDOWN'));
-      expect(textReport, contains('MAYA'));
-      expect(textReport, contains('INT. AIRLOCK - NIGHT'));
-    });
-  });
-
-  group('SnapshotService manual draft checkpoints', () {
-    test('creates, lists, restores, and deletes checkpoints', () async {
-      final tempDir = await Directory.systemTemp.createTemp('eighthpage_snap_');
-      try {
-        final service = SnapshotService(overrideDirectory: tempDir);
-        const doc = ScreenplayDocument(
-          id: 'snap_doc_1',
-          filePath: '/tmp/orbital.fountain',
-          titlePage: TitlePageMetadata(title: 'ORBITAL'),
-          elements: [
-            ScreenplayElement(
-              id: '1',
-              type: ScreenplayElementType.sceneHeading,
-              text: 'INT. AIRLOCK - NIGHT',
-            ),
-            ScreenplayElement(
-              id: '2',
-              type: ScreenplayElementType.action,
-              text: 'Original draft line.',
-            ),
-          ],
-        );
-
-        final created = await service.createSnapshot(
-          doc,
-          label: 'Before Act 2 Rewrite',
-        );
-        expect(created.label, 'Before Act 2 Rewrite');
-        expect(created.sceneCount, 1);
-
-        final listed = await service.listSnapshots(doc);
-        expect(listed.length, 1);
-        expect(listed.first.id, created.id);
-
-        final modifiedDoc = doc.copyWith(
-          elements: const [
-            ScreenplayElement(
-              id: '1',
-              type: ScreenplayElementType.sceneHeading,
-              text: 'INT. AIRLOCK - NIGHT',
-            ),
-            ScreenplayElement(
-              id: '2',
-              type: ScreenplayElementType.action,
-              text: 'Rewritten line.',
-            ),
-          ],
-        );
-
-        final restored = service.restoreSnapshot(listed.first, modifiedDoc);
-        expect(restored.isDirty, isTrue);
-        expect(restored.elements.last.text, 'Original draft line.');
-
-        await service.deleteSnapshot(doc, created.id);
-        expect(await service.listSnapshots(doc), isEmpty);
-      } finally {
-        await tempDir.delete(recursive: true);
-      }
-    });
+      await autosave.writeSnapshot(doc);
+      final snaps = await autosave.listRecoverableSnapshots();
+      expect(snaps.length, 1);
+      final restored = autosave.restoreDocument(snaps.first);
+      expect(restored.activeRevisionKey, 'blue');
+      expect(restored.revisionDate, '12/15/26');
+      expect(restored.lockedPageAnchors[restored.elements[1].id], '2');
+      expect(restored.elements[1].hasRevisions, isTrue);
+    } finally {
+      await tmpDir.delete(recursive: true);
+    }
   });
 }

@@ -13,6 +13,7 @@ class SceneEntry {
     required this.elementId,
     required this.heading,
     required this.startPage,
+    required this.startPageLabel,
     required this.elementCount,
   });
 
@@ -21,6 +22,7 @@ class SceneEntry {
   final String elementId;
   final String heading;
   final int startPage;
+  final String startPageLabel;
   final int elementCount;
 }
 
@@ -62,13 +64,18 @@ class SceneNavigator extends StatelessWidget {
           (el.sceneNumber != null && el.sceneNumber!.trim().isNotEmpty)
               ? el.sceneNumber!.trim()
               : '${s + 1}';
+      final pg = pagination.elementStartPage[el.id] ?? 1;
+      final pgLabel = (pg >= 1 && pg <= pagination.pages.length)
+          ? pagination.pages[pg - 1].pageLabel
+          : '$pg';
       scenes.add(
         SceneEntry(
           sceneIndex: s,
           displayNumber: numLabel,
           elementId: el.id,
           heading: el.text.trim().isEmpty ? 'UNTITLED SCENE' : el.text.trim(),
-          startPage: pagination.elementStartPage[el.id] ?? 1,
+          startPage: pg,
+          startPageLabel: pgLabel,
           elementCount: end - start,
         ),
       );
@@ -276,7 +283,7 @@ class SceneNavigator extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'p.${scene.startPage}',
+                                  'p.${scene.startPageLabel}',
                                   style: const TextStyle(
                                     color: EighthPageColors.mutedText,
                                     fontSize: 10.5,

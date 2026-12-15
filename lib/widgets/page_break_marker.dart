@@ -8,12 +8,16 @@ class WgaPageBreakMarker extends StatelessWidget {
     required this.nextPageNumber,
     required this.zoom,
     required this.nightPaperMode,
+    this.nextPageLabel,
+    this.revisionBanner,
     this.continuedCharacter,
   });
 
   final int nextPageNumber;
   final double zoom;
   final bool nightPaperMode;
+  final String? nextPageLabel;
+  final String? revisionBanner;
   final String? continuedCharacter;
 
   @override
@@ -25,6 +29,12 @@ class WgaPageBreakMarker extends StatelessWidget {
       nightMode: nightPaperMode,
       zoom: zoom,
     );
+    final label = (nextPageLabel != null && nextPageLabel!.isNotEmpty)
+        ? nextPageLabel!
+        : '$nextPageNumber';
+    final headerText = (revisionBanner != null && revisionBanner!.isNotEmpty)
+        ? '$revisionBanner   $label.'
+        : '$label.';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -54,7 +64,7 @@ class WgaPageBreakMarker extends StatelessWidget {
             bottom: 24.0 * zoom,
           ),
           alignment: Alignment.centerRight,
-          child: Text('$nextPageNumber.', style: textStyle),
+          child: Text(headerText, style: textStyle),
         ),
         if (continuedCharacter != null)
           Padding(

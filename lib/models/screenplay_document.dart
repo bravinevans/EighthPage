@@ -13,6 +13,9 @@ class ScreenplayDocument {
     this.elements = const [],
     this.isDirty = false,
     this.lastModified,
+    this.lockedPageAnchors = const <String, String>{},
+    this.activeRevisionKey = 'white',
+    this.revisionDate = '',
   });
 
   final String id;
@@ -21,6 +24,17 @@ class ScreenplayDocument {
   final List<ScreenplayElement> elements;
   final bool isDirty;
   final DateTime? lastModified;
+
+  /// Maps element ID -> locked page label (e.g. "14") when page locking is on.
+  final Map<String, String> lockedPageAnchors;
+
+  /// Active WgaRevisionColor enum key (e.g. "white", "blue", "pink").
+  final String activeRevisionKey;
+
+  /// Active revision issue date (e.g. "12/15/26").
+  final String revisionDate;
+
+  bool get hasLockedPages => lockedPageAnchors.isNotEmpty;
 
   String get displayTitle {
     final metaTitle = titlePage.title.trim();
@@ -66,6 +80,9 @@ class ScreenplayDocument {
     List<ScreenplayElement>? elements,
     bool? isDirty,
     DateTime? lastModified,
+    Map<String, String>? lockedPageAnchors,
+    String? activeRevisionKey,
+    String? revisionDate,
   }) {
     return ScreenplayDocument(
       id: id ?? this.id,
@@ -74,6 +91,9 @@ class ScreenplayDocument {
       elements: elements ?? this.elements,
       isDirty: isDirty ?? this.isDirty,
       lastModified: lastModified ?? this.lastModified,
+      lockedPageAnchors: lockedPageAnchors ?? this.lockedPageAnchors,
+      activeRevisionKey: activeRevisionKey ?? this.activeRevisionKey,
+      revisionDate: revisionDate ?? this.revisionDate,
     );
   }
 }

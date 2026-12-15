@@ -14,6 +14,9 @@ class PaginatedLine {
     this.align = PaginatedLineAlign.left,
     this.sceneNumber,
     this.isContinuationMarker = false,
+    this.isRevised = false,
+    this.revisionColorKey,
+    this.dualRightLine,
   });
 
   final String? elementId;
@@ -26,16 +29,46 @@ class PaginatedLine {
   final PaginatedLineAlign align;
   final String? sceneNumber;
   final bool isContinuationMarker;
+  final bool isRevised;
+  final String? revisionColorKey;
+  final PaginatedLine? dualRightLine;
 }
 
 class PaginatedPage {
   const PaginatedPage({
     required this.pageNumber,
+    String? pageLabel,
     required this.lines,
-  });
+  }) : pageLabel = pageLabel ?? '$pageNumber';
 
   final int pageNumber;
+  final String pageLabel;
   final List<PaginatedLine> lines;
+
+  bool get hasRevisions => lines.any(
+        (l) => l.isRevised || (l.dualRightLine?.isRevised ?? false),
+      );
+
+  String? get dominantRevisionKey {
+    String? found;
+    for (final line in lines) {
+      if (line.isRevised &&
+          line.revisionColorKey != null &&
+          line.revisionColorKey!.isNotEmpty &&
+          line.revisionColorKey != 'white') {
+        found = line.revisionColorKey;
+      }
+      final right = line.dualRightLine;
+      if (right != null &&
+          right.isRevised &&
+          right.revisionColorKey != null &&
+          right.revisionColorKey!.isNotEmpty &&
+          right.revisionColorKey != 'white') {
+        found = right.revisionColorKey;
+      }
+    }
+    return found;
+  }
 }
 
 class PaginationResult {
@@ -50,23 +83,100 @@ class PaginationResult {
   final String eighthPagesLabel;
 
   int get totalPages => pages.isEmpty ? 1 : pages.length;
+
+  String labelForPageNumber(int pageNumber) {
+    if (pageNumber >= 1 && pageNumber <= pages.length) {
+      return pages[pageNumber - 1].pageLabel;
+    }
+    return '$pageNumber';
+  }
 }
 
 class WgaPaginator {
   static const int linesPerPage = 55;
 
-  static PaginationResult paginate(List<ScreenplayElement> elements) {
+  static int maxCharsForType(
+    ScreenplayElementType type, {
+    bool compactColumn = false,
+    String text = '',
+  }) {
+    if (compactColumn) {
+      switch (type) {
+        case ScreenplayElementType.parenthetical:
+          return 24;
+        case ScreenplayElementType.character:
+        case ScreenplayElementType.dialogue:
+        case ScreenplayElementType.lyric:
+          return 28;
+        default:
+          break;
+      }
+    }
+    switch (type) {
+      case ScreenplayElementType.sceneHeading:
+      case ScreenplayElementType.action:
+      case ScreenplayElementType.centered:
+      case ScreenplayElementType.section:
+      case ScreenplayElementType.synopsis:
+      case ScreenplayElementType.pageBreak:
+        return 60;
+      case ScreenplayElementType.character:
+        return 38;
+      case ScreenplayElementType.parenthetical:
+        return 25;
+      case ScreenplayElementType.dialogue:
+      case ScreenplayElementType.lyric:
+        return 35;
+      case ScreenplayElementType.transition:
+        return text.trim().toUpperCase() == 'FADE IN:' ? 60 : 20;
+    }
+  }
+
+  static PaginationResult paginate(
+    List<ScreenplayElement> elements, {
+    Map<String, String> lockedPageAnchors = const <String, String>{},
+  }) {
     final pages = <PaginatedPage>[];
     final elementStartPage = <String, int>{};
     var currentLines = <PaginatedLine>[];
 
+    final isLocked = lockedPageAnchors.isNotEmpty;
+    String currentBaseLabel = '1';
+    int aPageSuffixIndex = 0;
+
+    String activePageLabel() {
+      if (!isLocked) return '${pages.length + 1}';
+      if (aPageSuffixIndex <= 0) return currentBaseLabel;
+      return '$currentBaseLabel${_alphaSuffix(aPageSuffixIndex)}';
+    }
+
     int currentPageNumber() => pages.length + 1;
     int remainingLines() => linesPerPage - currentLines.length;
 
-    void flushPage() {
-      if (currentLines.isEmpty) return;
-      pages.add(PaginatedPage(pageNumber: currentPageNumber(), lines: currentLines));
+    void flushPage({String? nextLockedBaseLabel}) {
+      if (currentLines.isEmpty) {
+        if (isLocked && nextLockedBaseLabel != null) {
+          currentBaseLabel = nextLockedBaseLabel;
+          aPageSuffixIndex = 0;
+        }
+        return;
+      }
+      pages.add(
+        PaginatedPage(
+          pageNumber: currentPageNumber(),
+          pageLabel: activePageLabel(),
+          lines: currentLines,
+        ),
+      );
       currentLines = <PaginatedLine>[];
+      if (isLocked) {
+        if (nextLockedBaseLabel != null) {
+          currentBaseLabel = nextLockedBaseLabel;
+          aPageSuffixIndex = 0;
+        } else {
+          aPageSuffixIndex++;
+        }
+      }
     }
 
     void addBlankLines(int count) {
@@ -87,6 +197,24 @@ class WgaPaginator {
     while (i < elements.length) {
       final el = elements[i];
 
+      // Suppress Fountain outline notes (# Section / = Synopsis) from printed pages
+      if (el.type == ScreenplayElementType.section ||
+          el.type == ScreenplayElementType.synopsis) {
+        elementStartPage[el.id] = currentPageNumber();
+        i++;
+        continue;
+      }
+
+      // Enforce locked page anchor boundary if this element starts a locked page
+      if (isLocked) {
+        final anchoredLabel = lockedPageAnchors[el.id];
+        if (anchoredLabel != null &&
+            anchoredLabel.isNotEmpty &&
+            anchoredLabel != currentBaseLabel) {
+          flushPage(nextLockedBaseLabel: anchoredLabel);
+        }
+      }
+
       if (el.type == ScreenplayElementType.pageBreak) {
         elementStartPage[el.id] = currentPageNumber();
         flushPage();
@@ -94,23 +222,52 @@ class WgaPaginator {
         continue;
       }
 
-      // Group Character + following Parenthetical / Dialogue into one atomic block
+      // Group Character + following Parenthetical / Dialogue into one block (or Dual Dialogue pair)
       if (el.type == ScreenplayElementType.character) {
-        final block = <ScreenplayElement>[el];
+        final leftBlock = <ScreenplayElement>[el];
         int j = i + 1;
         while (j < elements.length &&
             (elements[j].type == ScreenplayElementType.dialogue ||
                 elements[j].type == ScreenplayElementType.parenthetical)) {
-          block.add(elements[j]);
+          leftBlock.add(elements[j]);
           j++;
         }
+
+        // Check for side-by-side Dual Dialogue (^)
+        if (!el.isDualDialogue &&
+            j < elements.length &&
+            elements[j].type == ScreenplayElementType.character &&
+            elements[j].isDualDialogue) {
+          final rightBlock = <ScreenplayElement>[elements[j]];
+          int k = j + 1;
+          while (k < elements.length &&
+              (elements[k].type == ScreenplayElementType.dialogue ||
+                  elements[k].type == ScreenplayElementType.parenthetical)) {
+            rightBlock.add(elements[k]);
+            k++;
+          }
+
+          _paginateDualDialogueBlocks(
+            leftBlock: leftBlock,
+            rightBlock: rightBlock,
+            currentLines: () => currentLines,
+            currentPageNumber: currentPageNumber,
+            remainingLines: remainingLines,
+            addBlankLines: addBlankLines,
+            flushPage: () => flushPage(),
+            elementStartPage: elementStartPage,
+          );
+          i = k;
+          continue;
+        }
+
         _paginateDialogueBlock(
-          block: block,
+          block: leftBlock,
           currentLines: () => currentLines,
           currentPageNumber: currentPageNumber,
           remainingLines: remainingLines,
           addBlankLines: addBlankLines,
-          flushPage: flushPage,
+          flushPage: () => flushPage(),
           elementStartPage: elementStartPage,
         );
         i = j;
@@ -124,10 +281,16 @@ class WgaPaginator {
       // WGA Scene Heading orphan protection: require heading + 1 blank + >=2 following lines
       if (el.type == ScreenplayElementType.sceneHeading) {
         int followingNeeded = 0;
-        if (i + 1 < elements.length) {
-          final nextEl = elements[i + 1];
+        int nextIdx = i + 1;
+        while (nextIdx < elements.length &&
+            (elements[nextIdx].type == ScreenplayElementType.section ||
+                elements[nextIdx].type == ScreenplayElementType.synopsis)) {
+          nextIdx++;
+        }
+        if (nextIdx < elements.length) {
+          final nextEl = elements[nextIdx];
           if (nextEl.type == ScreenplayElementType.character) {
-            followingNeeded = 4; // 1 blank + character + 2 dialogue lines
+            followingNeeded = 4;
           } else {
             final nextLines = _wrapElement(nextEl).length;
             followingNeeded = 1 + (nextLines < 2 ? nextLines : 2);
@@ -157,7 +320,13 @@ class WgaPaginator {
     }
 
     if (currentLines.isNotEmpty || pages.isEmpty) {
-      pages.add(PaginatedPage(pageNumber: currentPageNumber(), lines: currentLines));
+      pages.add(
+        PaginatedPage(
+          pageNumber: currentPageNumber(),
+          pageLabel: activePageLabel(),
+          lines: currentLines,
+        ),
+      );
     }
 
     return PaginationResult(
@@ -165,6 +334,113 @@ class WgaPaginator {
       elementStartPage: elementStartPage,
       eighthPagesLabel: _computeEighthPages(pages),
     );
+  }
+
+  static void _paginateDualDialogueBlocks({
+    required List<ScreenplayElement> leftBlock,
+    required List<ScreenplayElement> rightBlock,
+    required List<PaginatedLine> Function() currentLines,
+    required int Function() currentPageNumber,
+    required int Function() remainingLines,
+    required void Function(int) addBlankLines,
+    required void Function() flushPage,
+    required Map<String, int> elementStartPage,
+  }) {
+    final leftLines = <PaginatedLine>[];
+    for (final el in leftBlock) {
+      leftLines.addAll(_wrapDualColumnElement(el, isRightColumn: false));
+    }
+    final rightLines = <PaginatedLine>[];
+    for (final el in rightBlock) {
+      rightLines.addAll(_wrapDualColumnElement(el, isRightColumn: true));
+    }
+
+    final totalRows =
+        leftLines.length > rightLines.length ? leftLines.length : rightLines.length;
+    final blankBefore = currentLines().isEmpty ? 0 : 1;
+
+    if (currentLines().isNotEmpty &&
+        totalRows <= linesPerPage &&
+        remainingLines() < blankBefore + totalRows) {
+      flushPage();
+    }
+
+    if (currentLines().isNotEmpty) {
+      addBlankLines(1);
+    }
+
+    final startPage = currentPageNumber();
+    for (final el in leftBlock) {
+      elementStartPage.putIfAbsent(el.id, () => startPage);
+    }
+    for (final el in rightBlock) {
+      elementStartPage.putIfAbsent(el.id, () => startPage);
+    }
+
+    for (int r = 0; r < totalRows; r++) {
+      if (remainingLines() <= 0) {
+        flushPage();
+      }
+      final left = r < leftLines.length
+          ? leftLines[r]
+          : const PaginatedLine(
+              type: ScreenplayElementType.dialogue,
+              text: '',
+              leftMarginIn: 1.5,
+              rightMarginIn: 4.1,
+            );
+      final right = r < rightLines.length ? rightLines[r] : null;
+      if (left.elementId != null) {
+        elementStartPage.putIfAbsent(left.elementId!, () => currentPageNumber());
+      }
+      if (right?.elementId != null) {
+        elementStartPage.putIfAbsent(right!.elementId!, () => currentPageNumber());
+      }
+      currentLines().add(
+        PaginatedLine(
+          elementId: left.elementId ?? right?.elementId,
+          type: left.type,
+          text: left.text,
+          leftMarginIn: left.leftMarginIn,
+          rightMarginIn: left.rightMarginIn,
+          bold: left.bold,
+          italic: left.italic,
+          align: left.align,
+          isRevised: left.isRevised || (right?.isRevised ?? false),
+          revisionColorKey: left.revisionColorKey ?? right?.revisionColorKey,
+          dualRightLine: right,
+        ),
+      );
+    }
+  }
+
+  static List<PaginatedLine> _wrapDualColumnElement(
+    ScreenplayElement el, {
+    required bool isRightColumn,
+  }) {
+    final maxChars = maxCharsForType(el.type, compactColumn: true, text: el.text);
+    final rawLines = wrapText(el.text, maxChars);
+    final leftIn = isRightColumn ? 4.6 : 1.5;
+    final rightIn = isRightColumn ? 1.0 : 4.1;
+    final align = (el.type == ScreenplayElementType.character ||
+            el.type == ScreenplayElementType.parenthetical)
+        ? PaginatedLineAlign.center
+        : PaginatedLineAlign.left;
+
+    return [
+      for (int i = 0; i < rawLines.length; i++)
+        PaginatedLine(
+          elementId: el.id,
+          type: el.type,
+          text: rawLines[i],
+          leftMarginIn: leftIn,
+          rightMarginIn: rightIn,
+          italic: el.type == ScreenplayElementType.lyric,
+          align: align,
+          isRevised: el.hasRevisions && el.revisedLines.contains(i),
+          revisionColorKey: el.revisionColorKey,
+        ),
+    ];
   }
 
   static void _paginateDialogueBlock({
@@ -187,7 +463,6 @@ class WgaPaginator {
     final blankBefore = currentLines().isEmpty ? 0 : 1;
     final minStartNeeded = blankBefore + cueLines.length + minBodyOnStart;
 
-    // Orphan protection: never leave Character cue alone or with <2 lines at bottom
     if (currentLines().isNotEmpty && remainingLines() < minStartNeeded) {
       flushPage();
     }
@@ -226,10 +501,8 @@ class WgaPaginator {
         break;
       }
 
-      // Must split across page boundary: reserve 1 line at bottom for (MORE)
       final takeCount = avail - 1;
       if (takeCount < 2) {
-        // Not enough room for 2 lines + (MORE); undo cue if just placed and push
         if (cursor == 0 && currentLines().length >= cueLines.length) {
           currentLines().removeRange(
             currentLines().length - cueLines.length,
@@ -248,6 +521,8 @@ class WgaPaginator {
             leftMarginIn: 3.7,
             rightMarginIn: 1.0,
             isContinuationMarker: cursor > 0,
+            isRevised: cursor == 0 && characterEl.hasRevisions,
+            revisionColorKey: characterEl.revisionColorKey,
           ),
         );
         continue;
@@ -305,6 +580,8 @@ class WgaPaginator {
           sceneNumber: (i == 0 && el.type == ScreenplayElementType.sceneHeading)
               ? el.sceneNumber
               : null,
+          isRevised: el.hasRevisions && el.revisedLines.contains(i),
+          revisionColorKey: el.revisionColorKey,
         ),
       );
     }
@@ -432,6 +709,17 @@ class WgaPaginator {
     }
 
     return wrapped.isEmpty ? const [''] : wrapped;
+  }
+
+  static String _alphaSuffix(int index) {
+    var n = index;
+    final buf = StringBuffer();
+    while (n > 0) {
+      n--;
+      buf.writeCharCode(65 + (n % 26));
+      n ~/= 26;
+    }
+    return buf.toString().split('').reversed.join();
   }
 
   static String _computeEighthPages(List<PaginatedPage> pages) {

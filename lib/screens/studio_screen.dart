@@ -74,6 +74,8 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _nightPaperMode = false;
   bool _showSceneNumbers = false;
   bool _includeTitlePageInPdf = true;
+  bool _onlyRevisedPagesInPdf = false;
+  bool _tintRevisionPagesInPdf = false;
   bool _autoContd = true;
   bool _showSceneNavigator = true;
   bool _showBeatBoard = false;
@@ -82,6 +84,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _showFindBar = false;
   bool _findBarShowReplace = false;
   WgaRevisionColor _revisionColor = WgaRevisionColor.white;
+  String _revisionDate = '';
   String _watermarkText = '';
   String _statusFlash = '';
   int? _openMenuIndex;
@@ -95,17 +98,23 @@ class _StudioScreenState extends State<StudioScreen> {
     _activeIndex = widget.activeIndex.clamp(0, _openDocuments.length - 1);
     _syncActiveMetadataState();
     _initControllerForActive();
-    _pagination = WgaPaginator.paginate(_editorController.elements);
+    _pagination = WgaPaginator.paginate(
+      _editorController.elements,
+      lockedPageAnchors: _activeDoc.lockedPageAnchors,
+    );
     _lastStructureVersion = _editorController.structureVersion;
     _loadLicense();
     _refreshSnapshots();
   }
 
   void _syncActiveMetadataState() {
-    _revisionColor = WgaRevisionColor.fromStorageKey(_activeDoc.titlePage.notes);
-    if (ProductionToolsService.areScenesLocked(_activeDoc.elements)) {
-      _showSceneNumbers = true;
-    }
+    final rawKey = _activeDoc.activeRevisionKey != 'white'
+        ? _activeDoc.activeRevisionKey
+        : _activeDoc.titlePage.notes;
+    _revisionColor = WgaRevisionColor.fromStorageKey(rawKey);
+    _revisionDate = _activeDoc.revisionDate;
+    _showSceneNumbers =
+        ProductionToolsService.areScenesLocked(_activeDoc.elements);
   }
 
   Future<void> _loadLicense() async {
@@ -124,6 +133,7 @@ class _StudioScreenState extends State<StudioScreen> {
     _editorController = ScreenplayEditorController(
       elements: _activeDoc.elements,
       autoContdEnabled: _autoContd,
+      activeRevisionKey: _revisionColor.name,
     )..addListener(_onEditorMutated);
   }
 
@@ -157,7 +167,10 @@ class _StudioScreenState extends State<StudioScreen> {
     _paginationTimer = Timer(const Duration(milliseconds: 1200), () {
       if (!mounted) return;
       setState(() {
-        _pagination = WgaPaginator.paginate(_editorController.elements);
+        _pagination = WgaPaginator.paginate(
+          _editorController.elements,
+          lockedPageAnchors: _activeDoc.lockedPageAnchors,
+        );
       });
     });
   }
@@ -176,7 +189,10 @@ class _StudioScreenState extends State<StudioScreen> {
       _lastStructureVersion = structVer;
       _paginationTimer?.cancel();
       setState(() {
-        _pagination = WgaPaginator.paginate(_editorController.elements);
+        _pagination = WgaPaginator.paginate(
+          _editorController.elements,
+          lockedPageAnchors: _activeDoc.lockedPageAnchors,
+        );
       });
     } else {
       if (!wasDirty) {
@@ -210,11 +226,19 @@ class _StudioScreenState extends State<StudioScreen> {
       copyright: tp.copyright,
       notes: color.name,
     );
+    final nextDate =
+        (color != WgaRevisionColor.white && _revisionDate.trim().isEmpty)
+            ? ProductionToolsService.formatTodayShortDate()
+            : _revisionDate;
+    _editorController.activeRevisionKey = color.name;
     setState(() {
       _revisionColor = color;
+      _revisionDate = nextDate;
       _openDocuments[_activeIndex] = _activeDoc.copyWith(
         titlePage: updatedMeta,
         elements: _editorController.elements,
+        activeRevisionKey: color.name,
+        revisionDate: nextDate,
         isDirty: true,
       );
     });
@@ -222,18 +246,81 @@ class _StudioScreenState extends State<StudioScreen> {
     _flashStatus('Draft: ${color.label}');
   }
 
-  void _switchTab(int index) {
+  void _onRevisionDateChanged(String nextDate) {
+    setState(() {
+      _revisionDate = nextDate;
+      _openDocuments[_activeIndex] = _activeDoc.copyWith(
+        elements: _editorController.elements,
+        revisionDate: nextDate,
+        isDirty: true,
+      );
+    });
+    _scheduleAutosave();
+  }
+
+  void _clearAllRevisions() {
+    _editorController.clearAllRevisions();
+    _flashStatus('Cleared all revision marks');
+  }
+
+  void _lockPages() {
+    final basePagination = WgaPaginator.paginate(_editorController.elements);
+    final anchors = ProductionToolsService.buildLockedPageAnchors(
+      basePagination,
+    );
+    final updated = _activeDoc.copyWith(
+      elements: _editorController.elements,
+      lockedPageAnchors: anchors,
+      isDirty: true,
+    );
+    setState(() {
+      _openDocuments[_activeIndex] = updated;
+      _pagination = WgaPaginator.paginate(
+        _editorController.elements,
+        lockedPageAnchors: anchors,
+      );
+    });
+    _scheduleAutosave();
+    _flashStatus('Page numbers locked (A-pages active)');
+  }
+
+  void _unlockPages() {
+    final updated = _activeDoc.copyWith(
+      elements: _editorController.elements,
+      lockedPageAnchors: const <String, String>{},
+      isDirty: true,
+    );
+    setState(() {
+      _openDocuments[_activeIndex] = updated;
+      _pagination = WgaPaginator.paginate(_editorController.elements);
+    });
+    _scheduleAutosave();
+    _flashStatus('Page numbers unlocked');
+  }
+
+  Future<void> _switchTab(int index) async {
     if (index == _activeIndex || index < 0 || index >= _openDocuments.length) {
       return;
     }
-    _autosaveTimer?.cancel();
+    _openDocuments[_activeIndex] = _activeDoc.copyWith(
+      elements: _editorController.elements,
+    );
+    if (_activeDoc.isDirty) {
+      await _flushAutosaveNow();
+    } else {
+      _autosaveTimer?.cancel();
+    }
+    if (!mounted) return;
     _editorController.removeListener(_onEditorMutated);
     _editorController.dispose();
     setState(() {
       _activeIndex = index;
       _syncActiveMetadataState();
       _initControllerForActive();
-      _pagination = WgaPaginator.paginate(_editorController.elements);
+      _pagination = WgaPaginator.paginate(
+          _editorController.elements,
+          lockedPageAnchors: _activeDoc.lockedPageAnchors,
+        );
       _lastStructureVersion = _editorController.structureVersion;
     });
     _refreshSnapshots();
@@ -241,9 +328,15 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Future<void> _closeTab(int index) async {
-    final closing = _openDocuments[index];
+    final closing = index == _activeIndex
+        ? _activeDoc.copyWith(elements: _editorController.elements)
+        : _openDocuments[index];
     if (closing.isDirty) {
-      await _flushAutosaveNow();
+      if (index == _activeIndex) {
+        await _flushAutosaveNow();
+      } else {
+        await widget.autosaveService.writeSnapshot(closing);
+      }
     } else {
       await widget.autosaveService.clearSnapshot(closing.id);
     }
@@ -262,10 +355,14 @@ class _StudioScreenState extends State<StudioScreen> {
       }
       _syncActiveMetadataState();
       _initControllerForActive();
-      _pagination = WgaPaginator.paginate(_editorController.elements);
+      _pagination = WgaPaginator.paginate(
+          _editorController.elements,
+          lockedPageAnchors: _activeDoc.lockedPageAnchors,
+        );
       _lastStructureVersion = _editorController.structureVersion;
     });
     _refreshSnapshots();
+    _canvasKey.currentState?.focusCurrentElement();
   }
 
   void _flashStatus(String msg) {
@@ -322,7 +419,10 @@ class _StudioScreenState extends State<StudioScreen> {
     setState(() {
       _openDocuments[_activeIndex] = restored;
       _syncActiveMetadataState();
-      _pagination = WgaPaginator.paginate(_editorController.elements);
+      _pagination = WgaPaginator.paginate(
+          _editorController.elements,
+          lockedPageAnchors: _activeDoc.lockedPageAnchors,
+        );
       _lastStructureVersion = _editorController.structureVersion;
     });
     _flashStatus('Restored "${snapshot.label}"');
@@ -387,6 +487,8 @@ class _StudioScreenState extends State<StudioScreen> {
         includeTitlePage: _includeTitlePageInPdf,
         showSceneNumbers: _showSceneNumbers,
         watermarkText: _watermarkText,
+        onlyRevisedPages: _onlyRevisedPagesInPdf,
+        tintRevisionPages: _tintRevisionPagesInPdf,
       ),
     );
     if (!mounted) return;
@@ -445,7 +547,10 @@ class _StudioScreenState extends State<StudioScreen> {
 
   Future<void> _exportBreakdownReport() async {
     final doc = _activeDoc.copyWith(elements: _editorController.elements);
-    final pagination = WgaPaginator.paginate(doc.elements);
+    final pagination = WgaPaginator.paginate(
+      doc.elements,
+      lockedPageAnchors: doc.lockedPageAnchors,
+    );
     final report = ProductionToolsService.formatBreakdownText(doc, pagination);
     final bytes = Uint8List.fromList(utf8.encode(report));
     final outPath = await CrossPlatformFileDialog.saveFile(
@@ -624,8 +729,19 @@ class _StudioScreenState extends State<StudioScreen> {
         ): () => _editorController.redo(),
         const SingleActivator(LogicalKeyboardKey.equal, control: true): () =>
             _adjustZoom(0.10),
+        const SingleActivator(
+          LogicalKeyboardKey.equal,
+          control: true,
+          shift: true,
+        ): () => _adjustZoom(0.10),
+        const SingleActivator(LogicalKeyboardKey.add, control: true): () =>
+            _adjustZoom(0.10),
+        const SingleActivator(LogicalKeyboardKey.numpadAdd, control: true): () =>
+            _adjustZoom(0.10),
         const SingleActivator(LogicalKeyboardKey.minus, control: true): () =>
             _adjustZoom(-0.10),
+        const SingleActivator(LogicalKeyboardKey.numpadSubtract, control: true):
+            () => _adjustZoom(-0.10),
         const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
             setState(() => _zoom = 1.0),
         const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
@@ -657,6 +773,16 @@ class _StudioScreenState extends State<StudioScreen> {
         const SingleActivator(LogicalKeyboardKey.keyD, control: true): () {
           _editorController.toggleDualDialogue(_editorController.focusedIndex);
           _flashStatus('Toggled Dual Dialogue');
+        },
+        const SingleActivator(
+          LogicalKeyboardKey.keyM,
+          control: true,
+          shift: true,
+        ): () {
+          _editorController.toggleElementRevision(
+            _editorController.focusedIndex,
+          );
+          _flashStatus('Toggled Revision Mark (*)');
         },
         const SingleActivator(LogicalKeyboardKey.arrowDown, control: true): () =>
             _jumpScene(1),
@@ -721,7 +847,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     activeMenuIndex: _openMenuIndex,
                     onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
                     onMenuClosed: () {
-                      if (!_showFindBar && !_showBeatBoard) {
+                      final isCurrentRoute =
+                          ModalRoute.of(context)?.isCurrent ?? true;
+                      if (isCurrentRoute && !_showFindBar && !_showBeatBoard) {
                         _canvasKey.currentState?.focusCurrentElement();
                       }
                     },
@@ -732,6 +860,14 @@ class _StudioScreenState extends State<StudioScreen> {
                       _MenuEntry(
                         'Export Fountain (.fountain)...',
                         _exportFountain,
+                      ),
+                      _MenuEntry(
+                        'Export Final Draft (.fdx)...',
+                        _exportFdx,
+                      ),
+                      _MenuEntry(
+                        'Export Plain Text (.txt)...',
+                        _exportTxt,
                       ),
                       _MenuEntry(
                         'Export Cast & Location Breakdown...',
@@ -748,7 +884,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     activeMenuIndex: _openMenuIndex,
                     onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
                     onMenuClosed: () {
-                      if (!_showFindBar && !_showBeatBoard) {
+                      final isCurrentRoute =
+                          ModalRoute.of(context)?.isCurrent ?? true;
+                      if (isCurrentRoute && !_showFindBar && !_showBeatBoard) {
                         _canvasKey.currentState?.focusCurrentElement();
                       }
                     },
@@ -774,7 +912,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     activeMenuIndex: _openMenuIndex,
                     onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
                     onMenuClosed: () {
-                      if (!_showFindBar && !_showBeatBoard) {
+                      final isCurrentRoute =
+                          ModalRoute.of(context)?.isCurrent ?? true;
+                      if (isCurrentRoute && !_showFindBar && !_showBeatBoard) {
                         _canvasKey.currentState?.focusCurrentElement();
                       }
                     },
@@ -834,7 +974,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     activeMenuIndex: _openMenuIndex,
                     onActiveMenuChanged: (idx) => setState(() => _openMenuIndex = idx),
                     onMenuClosed: () {
-                      if (!_showFindBar && !_showBeatBoard) {
+                      final isCurrentRoute =
+                          ModalRoute.of(context)?.isCurrent ?? true;
+                      if (isCurrentRoute && !_showFindBar && !_showBeatBoard) {
                         _canvasKey.currentState?.focusCurrentElement();
                       }
                     },
@@ -883,6 +1025,15 @@ class _StudioScreenState extends State<StudioScreen> {
                             _editorController.focusedIndex,
                           );
                           _flashStatus('Toggled Dual Dialogue');
+                        },
+                      ),
+                      _MenuEntry(
+                        'Toggle Revision Mark (*) (Ctrl+Shift+M)',
+                        () {
+                          _editorController.toggleElementRevision(
+                            _editorController.focusedIndex,
+                          );
+                          _flashStatus('Toggled Revision Mark (*)');
                         },
                       ),
                       _MenuEntry(
@@ -980,13 +1131,16 @@ class _StudioScreenState extends State<StudioScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: Color(_revisionColor.swatchHex),
-                      shape: BoxShape.circle,
+                  Tooltip(
+                    message: 'Draft Revision: ${_revisionColor.label}',
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: Color(_revisionColor.swatchHex),
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
                   Text(
@@ -1064,6 +1218,7 @@ class _StudioScreenState extends State<StudioScreen> {
                             zoom: _zoom,
                             nightPaperMode: _nightPaperMode,
                             showSceneNumbers: _showSceneNumbers,
+                            revisionDate: _revisionDate,
                             typewriterMode: _typewriterMode,
                           ),
                   ),
@@ -1074,18 +1229,30 @@ class _StudioScreenState extends State<StudioScreen> {
                       licenseStatus: _licenseStatus,
                       includeTitlePageInPdf: _includeTitlePageInPdf,
                       showSceneNumbers: _showSceneNumbers,
+                      onlyRevisedPagesInPdf: _onlyRevisedPagesInPdf,
+                      tintRevisionPagesInPdf: _tintRevisionPagesInPdf,
                       watermarkText: _watermarkText,
                       revisionColor: _revisionColor,
+                      revisionDate: _revisionDate,
+                      arePagesLocked: _activeDoc.hasLockedPages,
                       snapshots: _snapshots,
                       onTitlePageChanged: _onTitlePageChanged,
                       onRevisionColorChanged: _onRevisionColorChanged,
+                      onRevisionDateChanged: _onRevisionDateChanged,
+                      onClearAllRevisions: _clearAllRevisions,
                       onToggleIncludeTitlePage: (v) =>
                           setState(() => _includeTitlePageInPdf = v),
                       onToggleSceneNumbers: (v) =>
                           setState(() => _showSceneNumbers = v),
+                      onToggleOnlyRevisedPages: (v) =>
+                          setState(() => _onlyRevisedPagesInPdf = v),
+                      onToggleTintRevisionPages: (v) =>
+                          setState(() => _tintRevisionPagesInPdf = v),
                       onWatermarkChanged: (v) => _watermarkText = v,
                       onLockScenes: _lockScenes,
                       onUnlockScenes: _unlockScenes,
+                      onLockPages: _lockPages,
+                      onUnlockPages: _unlockPages,
                       onCreateSnapshot: _createSnapshot,
                       onRestoreSnapshot: _restoreSnapshot,
                       onDeleteSnapshot: _deleteSnapshot,
@@ -1135,6 +1302,7 @@ class _TopMenuButton extends StatefulWidget {
 
 class _TopMenuButtonState extends State<_TopMenuButton> {
   final LayerLink _layerLink = LayerLink();
+  final FocusNode _menuFocusNode = FocusNode();
   OverlayEntry? _overlayEntry;
 
   bool get _isOpen => widget.activeMenuIndex == widget.menuIndex;
@@ -1154,6 +1322,7 @@ class _TopMenuButtonState extends State<_TopMenuButton> {
   @override
   void dispose() {
     _removeOverlay();
+    _menuFocusNode.dispose();
     super.dispose();
   }
 
@@ -1167,6 +1336,7 @@ class _TopMenuButtonState extends State<_TopMenuButton> {
               _closeMenu(restoreFocus: true),
         },
         child: Focus(
+          focusNode: _menuFocusNode,
           autofocus: true,
           child: Stack(
             children: [
@@ -1235,6 +1405,11 @@ class _TopMenuButtonState extends State<_TopMenuButton> {
       ),
     );
     overlay.insert(_overlayEntry!);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isOpen) {
+        _menuFocusNode.requestFocus();
+      }
+    });
   }
 
   void _removeOverlay() {

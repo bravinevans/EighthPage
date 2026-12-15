@@ -46,7 +46,7 @@ abstract final class EighthPageTheme {
       hoverColor: EighthPageColors.elevatedSurface,
       focusColor: EighthPageColors.elevatedSurface,
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: const Color(0xFF3B82F6),
+        cursorColor: EighthPageColors.primaryText,
         selectionColor: const Color(0xFF3B82F6).withValues(alpha: 0.35),
         selectionHandleColor: const Color(0xFF3B82F6),
       ),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/screenplay_editor_controller.dart';
 import '../models/screenplay_element.dart';
 import '../pagination/wga_paginator.dart';
+import '../services/production_tools_service.dart';
 import '../theme/app_theme.dart';
 import 'element_autocomplete.dart';
 import 'page_break_marker.dart';
@@ -19,10 +20,14 @@ sealed class _CanvasEntry {
 class _PageBreakEntry extends _CanvasEntry {
   const _PageBreakEntry({
     required this.nextPageNumber,
+    this.nextPageLabel,
+    this.revisionBanner,
     this.continuedCharacter,
   });
 
   final int nextPageNumber;
+  final String? nextPageLabel;
+  final String? revisionBanner;
   final String? continuedCharacter;
 }
 
@@ -58,6 +63,7 @@ class ScreenplayCanvas extends StatefulWidget {
     required this.zoom,
     required this.nightPaperMode,
     required this.showSceneNumbers,
+    this.revisionDate = '',
     this.typewriterMode = false,
     this.scrollController,
   });
@@ -67,6 +73,7 @@ class ScreenplayCanvas extends StatefulWidget {
   final double zoom;
   final bool nightPaperMode;
   final bool showSceneNumbers;
+  final String revisionDate;
   final bool typewriterMode;
   final ScrollController? scrollController;
 
@@ -449,6 +456,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
           });
         },
         onDismissSuggestions: _clearAutocomplete,
+        onToggleRevision: () => widget.controller.toggleElementRevision(i),
         onSelectSuggestion: (chosen) {
           final outcome = widget.controller.onTextChanged(i, chosen);
           _clearAutocomplete();
@@ -478,9 +486,25 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       final elPage = pageMap[el.id] ?? lastRenderedPage;
       if (elPage > lastRenderedPage) {
         for (int p = lastRenderedPage + 1; p <= elPage; p++) {
+          final pageObj = (p >= 1 && p <= widget.pagination.pages.length)
+              ? widget.pagination.pages[p - 1]
+              : null;
+          String? revBanner;
+          if (pageObj != null && pageObj.hasRevisions) {
+            final revKey = pageObj.dominantRevisionKey ??
+                widget.controller.activeRevisionKey;
+            final revColor = WgaRevisionColor.fromStorageKey(revKey);
+            if (revColor != WgaRevisionColor.white) {
+              final d = widget.revisionDate.trim();
+              revBanner =
+                  d.isNotEmpty ? '${revColor.headerTag} ($d)' : revColor.headerTag;
+            }
+          }
           entries.add(
             _PageBreakEntry(
               nextPageNumber: p,
+              nextPageLabel: pageObj?.pageLabel,
+              revisionBanner: revBanner,
               continuedCharacter:
                   p == elPage ? _continuedCharacterAtPage(p) : null,
             ),
@@ -562,6 +586,8 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
               if (entry is _PageBreakEntry) {
                 return WgaPageBreakMarker(
                   nextPageNumber: entry.nextPageNumber,
+                  nextPageLabel: entry.nextPageLabel,
+                  revisionBanner: entry.revisionBanner,
                   zoom: zoom,
                   nightPaperMode: widget.nightPaperMode,
                   continuedCharacter: entry.continuedCharacter,

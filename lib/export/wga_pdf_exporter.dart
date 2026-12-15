@@ -7,17 +7,22 @@ import 'package:pdf/widgets.dart' as pw;
 import '../models/screenplay_document.dart';
 import '../models/screenplay_element.dart';
 import '../pagination/wga_paginator.dart';
+import '../services/production_tools_service.dart';
 
 class WgaPdfExportOptions {
   const WgaPdfExportOptions({
     this.includeTitlePage = true,
     this.showSceneNumbers = false,
     this.watermarkText,
+    this.onlyRevisedPages = false,
+    this.tintRevisionPages = false,
   });
 
   final bool includeTitlePage;
   final bool showSceneNumbers;
   final String? watermarkText;
+  final bool onlyRevisedPages;
+  final bool tintRevisionPages;
 }
 
 class WgaPdfExporter {
@@ -65,34 +70,50 @@ class WgaPdfExporter {
 
     final watermark = options.watermarkText?.trim();
     final hasWatermark = watermark != null && watermark.isNotEmpty;
+    final docRevColor = WgaRevisionColor.fromStorageKey(doc.activeRevisionKey);
+    final revDate = doc.revisionDate.trim();
 
-    pw.Widget wrapWithWatermark(pw.Widget child) {
-      if (!hasWatermark) return child;
-      return pw.Stack(
-        children: [
-          pw.Positioned.fill(
-            child: pw.Center(
-              child: pw.Transform.rotate(
-                angle: 0.65,
-                child: pw.Text(
-                  watermark.toUpperCase(),
-                  textAlign: pw.TextAlign.center,
-                  style: pw.TextStyle(
-                    fontSize: 44,
-                    fontWeight: pw.FontWeight.normal,
-                    color: const PdfColorGrey(0.90),
+    pw.Widget wrapPageDecorations(
+      pw.Widget child, {
+      PdfColor? paperTint,
+    }) {
+      pw.Widget current = child;
+      if (hasWatermark) {
+        current = pw.Stack(
+          children: [
+            pw.Positioned.fill(
+              child: pw.Center(
+                child: pw.Transform.rotate(
+                  angle: 0.65,
+                  child: pw.Text(
+                    watermark.toUpperCase(),
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(
+                      fontSize: 44,
+                      fontWeight: pw.FontWeight.normal,
+                      color: const PdfColorGrey(0.90),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          child,
-        ],
-      );
+            current,
+          ],
+        );
+      }
+      if (paperTint != null) {
+        current = pw.Container(
+          color: paperTint,
+          child: current,
+        );
+      }
+      return current;
     }
 
     // 1. Optional unnumbered WGA Title Page
-    if (options.includeTitlePage && doc.titlePage.hasAnyContent) {
+    if (!options.onlyRevisedPages &&
+        options.includeTitlePage &&
+        doc.titlePage.hasAnyContent) {
       final tp = doc.titlePage;
       final bottomLeftLines = <String>[
         if (tp.draftDate.trim().isNotEmpty) tp.draftDate.trim(),
@@ -104,7 +125,7 @@ class WgaPdfExporter {
         pw.Page(
           pageFormat: PdfPageFormat.letter,
           margin: pw.EdgeInsets.zero,
-          build: (_) => wrapWithWatermark(
+          build: (_) => wrapPageDecorations(
             pw.Padding(
               padding: const pw.EdgeInsets.fromLTRB(108, 72, 72, 72),
               child: pw.Column(
@@ -160,11 +181,44 @@ class WgaPdfExporter {
     }
 
     // 2. Paginated US Letter Body (55 lines/page, 12pt Courier Prime)
-    final pagination = WgaPaginator.paginate(doc.elements);
+    final pagination = WgaPaginator.paginate(
+      doc.elements,
+      lockedPageAnchors: doc.lockedPageAnchors,
+    );
     int sceneCounter = 0;
 
-    for (final page in pagination.pages) {
-      final pageNum = page.pageNumber;
+    final pagesToRender = options.onlyRevisedPages
+        ? pagination.pages.where((p) => p.hasRevisions).toList()
+        : pagination.pages;
+    final effectivePages =
+        pagesToRender.isEmpty ? pagination.pages : pagesToRender;
+
+    for (final page in effectivePages) {
+      // Keep scene numbers accurate across skipped pages when exporting collated revisions
+      if (options.onlyRevisedPages) {
+        sceneCounter = _countScenesBeforePage(pagination.pages, page.pageNumber);
+      }
+
+      final pageRevKey = page.dominantRevisionKey;
+      final pageRevColor = pageRevKey != null
+          ? WgaRevisionColor.fromStorageKey(pageRevKey)
+          : (page.hasRevisions ? docRevColor : WgaRevisionColor.white);
+      final isRevisedPage =
+          page.hasRevisions && pageRevColor != WgaRevisionColor.white;
+
+      final PdfColor? paperTint =
+          (options.tintRevisionPages && isRevisedPage)
+              ? PdfColor.fromInt(pageRevColor.paperTintHex)
+              : null;
+
+      final headerPrefix = isRevisedPage
+          ? (revDate.isNotEmpty
+              ? '${pageRevColor.headerTag} ($revDate)   '
+              : '${pageRevColor.headerTag}   ')
+          : '';
+      final showHeader = page.pageNumber >= 2 || isRevisedPage;
+      final headerText = '$headerPrefix${page.pageLabel}.';
+
       pdf.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.letter,
@@ -177,10 +231,10 @@ class WgaPdfExporter {
                   line.text.trim().isNotEmpty) {
                 sceneCounter++;
                 if (options.showSceneNumbers) {
-                  sceneNumLabel =
-                      (line.sceneNumber != null && line.sceneNumber!.trim().isNotEmpty)
-                          ? line.sceneNumber!.trim()
-                          : '$sceneCounter';
+                  sceneNumLabel = (line.sceneNumber != null &&
+                          line.sceneNumber!.trim().isNotEmpty)
+                      ? line.sceneNumber!.trim()
+                      : '$sceneCounter';
                 }
               }
 
@@ -192,9 +246,83 @@ class WgaPdfExporter {
 
               final style = pw.TextStyle(
                 fontSize: 12,
-                fontWeight: line.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-                fontStyle: line.italic ? pw.FontStyle.italic : pw.FontStyle.normal,
+                fontWeight:
+                    line.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+                fontStyle:
+                    line.italic ? pw.FontStyle.italic : pw.FontStyle.normal,
               );
+
+              final rightCol = line.dualRightLine;
+              final lineHasRevision =
+                  line.isRevised || (rightCol?.isRevised ?? false);
+
+              pw.Widget contentWidget;
+              if (rightCol != null) {
+                final rightAlign = switch (rightCol.align) {
+                  PaginatedLineAlign.right => pw.TextAlign.right,
+                  PaginatedLineAlign.center => pw.TextAlign.center,
+                  PaginatedLineAlign.left => pw.TextAlign.left,
+                };
+                final rightStyle = pw.TextStyle(
+                  fontSize: 12,
+                  fontWeight: rightCol.bold
+                      ? pw.FontWeight.bold
+                      : pw.FontWeight.normal,
+                  fontStyle: rightCol.italic
+                      ? pw.FontStyle.italic
+                      : pw.FontStyle.normal,
+                );
+                contentWidget = pw.Stack(
+                  children: [
+                    pw.Padding(
+                      padding: pw.EdgeInsets.only(
+                        left: line.leftMarginIn * 72.0,
+                        right: line.rightMarginIn * 72.0,
+                      ),
+                      child: pw.SizedBox(
+                        width: double.infinity,
+                        child: pw.Text(
+                          line.text,
+                          textAlign: align,
+                          maxLines: 1,
+                          style: style,
+                        ),
+                      ),
+                    ),
+                    pw.Padding(
+                      padding: pw.EdgeInsets.only(
+                        left: rightCol.leftMarginIn * 72.0,
+                        right: rightCol.rightMarginIn * 72.0,
+                      ),
+                      child: pw.SizedBox(
+                        width: double.infinity,
+                        child: pw.Text(
+                          rightCol.text,
+                          textAlign: rightAlign,
+                          maxLines: 1,
+                          style: rightStyle,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              } else {
+                contentWidget = pw.Padding(
+                  padding: pw.EdgeInsets.only(
+                    left: line.leftMarginIn * 72.0,
+                    right: line.rightMarginIn * 72.0,
+                  ),
+                  child: pw.SizedBox(
+                    width: double.infinity,
+                    child: pw.Text(
+                      line.text,
+                      textAlign: align,
+                      maxLines: 1,
+                      style: style,
+                    ),
+                  ),
+                );
+              }
 
               lineWidgets.add(
                 pw.SizedBox(
@@ -213,36 +341,34 @@ class WgaPdfExporter {
                           top: 0,
                           child: pw.Text(sceneNumLabel, style: style),
                         ),
-                      pw.Padding(
-                        padding: pw.EdgeInsets.only(
-                          left: line.leftMarginIn * 72.0,
-                          right: line.rightMarginIn * 72.0,
-                        ),
-                        child: pw.SizedBox(
-                          width: double.infinity,
+                      if (lineHasRevision)
+                        pw.Positioned(
+                          right: 54.0,
+                          top: 0,
                           child: pw.Text(
-                            line.text,
-                            textAlign: align,
-                            maxLines: 1,
-                            style: style,
+                            '*',
+                            style: pw.TextStyle(
+                              fontSize: 12,
+                              fontWeight: pw.FontWeight.bold,
+                            ),
                           ),
                         ),
-                      ),
+                      contentWidget,
                     ],
                   ),
                 ),
               );
             }
 
-            return wrapWithWatermark(
+            return wrapPageDecorations(
               pw.Stack(
                 children: [
-                  if (pageNum >= 2)
+                  if (showHeader)
                     pw.Positioned(
                       top: 36.0,
                       right: 72.0,
                       child: pw.Text(
-                        '$pageNum.',
+                        headerText,
                         style: const pw.TextStyle(fontSize: 12),
                       ),
                     ),
@@ -255,6 +381,7 @@ class WgaPdfExporter {
                   ),
                 ],
               ),
+              paperTint: paperTint,
             );
           },
         ),
@@ -262,6 +389,23 @@ class WgaPdfExporter {
     }
 
     return pdf.save();
+  }
+
+  static int _countScenesBeforePage(
+    List<PaginatedPage> allPages,
+    int targetPageNumber,
+  ) {
+    int count = 0;
+    for (final p in allPages) {
+      if (p.pageNumber >= targetPageNumber) break;
+      for (final line in p.lines) {
+        if (line.type == ScreenplayElementType.sceneHeading &&
+            line.text.trim().isNotEmpty) {
+          count++;
+        }
+      }
+    }
+    return count;
   }
 
   static Future<File> exportToFile(

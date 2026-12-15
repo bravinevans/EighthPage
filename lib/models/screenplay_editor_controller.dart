@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../pagination/wga_paginator.dart';
+import '../services/production_tools_service.dart';
 import '../widgets/element_autocomplete.dart';
 import 'screenplay_element.dart';
 
@@ -19,6 +21,7 @@ class ScreenplayEditorController extends ChangeNotifier {
   ScreenplayEditorController({
     required List<ScreenplayElement> elements,
     this.autoContdEnabled = true,
+    this.activeRevisionKey = 'white',
   }) : _elements = List<ScreenplayElement>.from(
           elements.isEmpty
               ? const [
@@ -45,12 +48,15 @@ class ScreenplayEditorController extends ChangeNotifier {
   int _idCounter = 1000;
   int _structureVersion = 0;
   bool autoContdEnabled;
+  String activeRevisionKey;
 
   List<ScreenplayElement> get elements => List.unmodifiable(_elements);
   int get focusedIndex => _focusedIndex.clamp(0, _elements.length - 1);
   int get structureVersion => _structureVersion;
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
+  bool get isRevisionTrackingActive =>
+      activeRevisionKey.isNotEmpty && activeRevisionKey != 'white';
 
   String _nextId() => 'el_${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}';
 
@@ -61,6 +67,76 @@ class ScreenplayEditorController extends ChangeNotifier {
       _undoStack.removeAt(0);
     }
     _redoStack.clear();
+  }
+
+  ScreenplayElement _applyRevisionDiff(
+    ScreenplayElement previous,
+    ScreenplayElement updated,
+  ) {
+    if (!isRevisionTrackingActive) return updated;
+    final maxChars = WgaPaginator.maxCharsForType(
+      updated.type,
+      compactColumn: updated.isDualDialogue,
+      text: updated.text,
+    );
+    final existing = previous.revisionColorKey == activeRevisionKey
+        ? previous.revisedLines
+        : const <int>{};
+    final nextLines = ProductionToolsService.computeRevisedLineIndices(
+      oldText: previous.text,
+      newText: updated.text,
+      maxChars: maxChars,
+      existingRevised: existing,
+    );
+    if (nextLines.isEmpty) {
+      return updated.copyWith(clearRevision: true);
+    }
+    return updated.copyWith(
+      revisionColorKey: activeRevisionKey,
+      revisedLines: nextLines,
+    );
+  }
+
+  ScreenplayElement _markWholeElementRevised(ScreenplayElement el) {
+    if (!isRevisionTrackingActive) return el;
+    final maxChars = WgaPaginator.maxCharsForType(
+      el.type,
+      compactColumn: el.isDualDialogue,
+      text: el.text,
+    );
+    final lineCount = WgaPaginator.wrapText(el.text, maxChars).length;
+    return el.copyWith(
+      revisionColorKey: activeRevisionKey,
+      revisedLines: {for (int i = 0; i < lineCount; i++) i},
+    );
+  }
+
+  void clearAllRevisions() {
+    _pushUndoSnapshot();
+    _elements = ProductionToolsService.clearRevisionMarks(_elements);
+    notifyListeners();
+  }
+
+  void toggleElementRevision(int index) {
+    if (index < 0 || index >= _elements.length) return;
+    _pushUndoSnapshot();
+    final el = _elements[index];
+    if (el.hasRevisions) {
+      _elements[index] = el.copyWith(clearRevision: true);
+    } else {
+      final revKey = isRevisionTrackingActive ? activeRevisionKey : 'blue';
+      final maxChars = WgaPaginator.maxCharsForType(
+        el.type,
+        compactColumn: el.isDualDialogue,
+        text: el.text,
+      );
+      final lineCount = WgaPaginator.wrapText(el.text, maxChars).length;
+      _elements[index] = el.copyWith(
+        revisionColorKey: revKey,
+        revisedLines: {for (int i = 0; i < lineCount; i++) i},
+      );
+    }
+    notifyListeners();
   }
 
   void setFocusedIndex(int index) {
@@ -113,9 +189,37 @@ class ScreenplayEditorController extends ChangeNotifier {
       }
     }
     if (charIdx < 0) return;
+
+    int prevScan = charIdx - 1;
+    while (prevScan >= 0 &&
+        (_elements[prevScan].type == ScreenplayElementType.dialogue ||
+            _elements[prevScan].type == ScreenplayElementType.parenthetical)) {
+      prevScan--;
+    }
+    final hasPrevCharacter =
+        prevScan >= 0 && _elements[prevScan].type == ScreenplayElementType.character;
+
+    int targetCharIdx = charIdx;
+    if (!hasPrevCharacter && !_elements[charIdx].isDualDialogue) {
+      int nextScan = charIdx + 1;
+      while (nextScan < _elements.length &&
+          (_elements[nextScan].type == ScreenplayElementType.dialogue ||
+              _elements[nextScan].type == ScreenplayElementType.parenthetical)) {
+        nextScan++;
+      }
+      if (nextScan < _elements.length &&
+          _elements[nextScan].type == ScreenplayElementType.character) {
+        targetCharIdx = nextScan;
+      }
+    }
+
     _pushUndoSnapshot();
-    final nextVal = !_elements[charIdx].isDualDialogue;
-    _elements[charIdx] = _elements[charIdx].copyWith(isDualDialogue: nextVal);
+    final nextVal = !_elements[targetCharIdx].isDualDialogue;
+    var updated = _elements[targetCharIdx].copyWith(isDualDialogue: nextVal);
+    if (isRevisionTrackingActive) {
+      updated = _markWholeElementRevised(updated);
+    }
+    _elements[targetCharIdx] = updated;
     _structureVersion++;
     notifyListeners();
   }
@@ -162,9 +266,9 @@ class ScreenplayEditorController extends ChangeNotifier {
       final cleaned =
           rawText.replaceFirst(RegExp(r'\s*\^\s*$'), '').toUpperCase();
       _pushUndoSnapshot();
-      _elements[index] = current.copyWith(
-        text: cleaned,
-        isDualDialogue: true,
+      _elements[index] = _applyRevisionDiff(
+        current,
+        current.copyWith(text: cleaned, isDualDialogue: true),
       );
       _focusedIndex = index;
       notifyListeners();
@@ -187,7 +291,10 @@ class ScreenplayEditorController extends ChangeNotifier {
       if (nextType != current.type) {
         _pushUndoSnapshot();
       }
-      _elements[index] = current.copyWith(type: nextType, text: nextText);
+      _elements[index] = _applyRevisionDiff(
+        current,
+        current.copyWith(type: nextType, text: nextText),
+      );
       _focusedIndex = index;
       notifyListeners();
     }
@@ -225,13 +332,16 @@ class ScreenplayEditorController extends ChangeNotifier {
       }
     }
 
-    _elements[index] = current.copyWith(type: targetType, text: text);
+    _elements[index] = _markWholeElementRevised(
+      current.copyWith(type: targetType, text: text),
+    );
     _focusedIndex = index;
     notifyListeners();
     return EditorStepOutcome(
       focusedIndex: index,
       cursorOffset: cursor,
-      openAutocomplete: targetType == ScreenplayElementType.character && text.trim().isEmpty,
+      openAutocomplete:
+          targetType == ScreenplayElementType.character && text.trim().isEmpty,
     );
   }
 
@@ -247,9 +357,11 @@ class ScreenplayEditorController extends ChangeNotifier {
     switch (current.type) {
       case ScreenplayElementType.action:
         final upper = current.text.toUpperCase();
-        _elements[index] = current.copyWith(
-          type: ScreenplayElementType.character,
-          text: upper,
+        _elements[index] = _markWholeElementRevised(
+          current.copyWith(
+            type: ScreenplayElementType.character,
+            text: upper,
+          ),
         );
         _focusedIndex = index;
         notifyListeners();
@@ -260,16 +372,20 @@ class ScreenplayEditorController extends ChangeNotifier {
         );
 
       case ScreenplayElementType.character:
-        _elements[index] = current.copyWith(
-          type: ScreenplayElementType.transition,
-          text: current.text.toUpperCase(),
+        _elements[index] = _markWholeElementRevised(
+          current.copyWith(
+            type: ScreenplayElementType.transition,
+            text: current.text.toUpperCase(),
+          ),
         );
         _focusedIndex = index;
         notifyListeners();
         return EditorStepOutcome(focusedIndex: index);
 
       case ScreenplayElementType.transition:
-        _elements[index] = current.copyWith(type: ScreenplayElementType.action);
+        _elements[index] = _markWholeElementRevised(
+          current.copyWith(type: ScreenplayElementType.action),
+        );
         _focusedIndex = index;
         notifyListeners();
         return EditorStepOutcome(focusedIndex: index);
@@ -278,9 +394,11 @@ class ScreenplayEditorController extends ChangeNotifier {
         if (isEmpty || cursorOffset == 0) {
           final inner = current.text.trim();
           final nextText = inner.isEmpty ? '()' : '($inner)';
-          _elements[index] = current.copyWith(
-            type: ScreenplayElementType.parenthetical,
-            text: nextText,
+          _elements[index] = _markWholeElementRevised(
+            current.copyWith(
+              type: ScreenplayElementType.parenthetical,
+              text: nextText,
+            ),
           );
           _focusedIndex = index;
           notifyListeners();
@@ -293,9 +411,11 @@ class ScreenplayEditorController extends ChangeNotifier {
 
       case ScreenplayElementType.parenthetical:
         final inner = current.text.trim().replaceAll(RegExp(r'^\(|\)$'), '');
-        _elements[index] = current.copyWith(
-          type: ScreenplayElementType.dialogue,
-          text: inner,
+        _elements[index] = _markWholeElementRevised(
+          current.copyWith(
+            type: ScreenplayElementType.dialogue,
+            text: inner,
+          ),
         );
         _focusedIndex = index;
         notifyListeners();
@@ -315,15 +435,16 @@ class ScreenplayEditorController extends ChangeNotifier {
     var current = _elements[index];
     final trimmed = current.text.trim();
 
-    // Promote ALL-CAPS Action line to Character when Enter is pressed
     if (current.type == ScreenplayElementType.action &&
         trimmed.isNotEmpty &&
         _looksLikeAllCapsCharacter(trimmed)) {
       var cue = trimmed.startsWith('@') ? trimmed.substring(1).trim() : trimmed;
       cue = _applyAutoContdIfNeeded(index, cue.toUpperCase());
-      current = current.copyWith(
-        type: ScreenplayElementType.character,
-        text: cue,
+      current = _markWholeElementRevised(
+        current.copyWith(
+          type: ScreenplayElementType.character,
+          text: cue,
+        ),
       );
       _elements[index] = current;
     }
@@ -375,7 +496,6 @@ class ScreenplayEditorController extends ChangeNotifier {
     if (current.text.isNotEmpty) {
       return EditorStepOutcome(focusedIndex: index);
     }
-    // If empty line is Dialogue/Parenthetical/Character, step back to Action first
     if (current.type != ScreenplayElementType.action &&
         current.type != ScreenplayElementType.sceneHeading) {
       _pushUndoSnapshot();
@@ -412,7 +532,10 @@ class ScreenplayEditorController extends ChangeNotifier {
         !prev.text.endsWith(' ') &&
         !curr.text.startsWith(' ');
     final mergedText = '${prev.text}${needsSpace ? ' ' : ''}${curr.text}';
-    _elements[index - 1] = prev.copyWith(text: mergedText);
+    _elements[index - 1] = _applyRevisionDiff(
+      prev,
+      prev.copyWith(text: mergedText),
+    );
     _elements.removeAt(index);
     final nextFocus = index - 1;
     _focusedIndex = nextFocus;
@@ -442,7 +565,10 @@ class ScreenplayEditorController extends ChangeNotifier {
         !curr.text.endsWith(' ') &&
         !next.text.startsWith(' ');
     final mergedText = '${curr.text}${needsSpace ? ' ' : ''}${next.text}';
-    _elements[index] = curr.copyWith(text: mergedText);
+    _elements[index] = _applyRevisionDiff(
+      curr,
+      curr.copyWith(text: mergedText),
+    );
     _elements.removeAt(index + 1);
     _focusedIndex = index;
     notifyListeners();
@@ -474,6 +600,8 @@ class ScreenplayEditorController extends ChangeNotifier {
       id: _nextId(),
       type: nextType,
       text: '',
+      revisionColorKey: isRevisionTrackingActive ? activeRevisionKey : null,
+      revisedLines: isRevisionTrackingActive ? const <int>{0} : const <int>{},
     );
     final insertIdx = index + 1;
     _elements.insert(insertIdx, newEl);

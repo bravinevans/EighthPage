@@ -17,16 +17,26 @@ class RightInspector extends StatefulWidget {
     required this.licenseStatus,
     required this.includeTitlePageInPdf,
     required this.showSceneNumbers,
+    required this.onlyRevisedPagesInPdf,
+    required this.tintRevisionPagesInPdf,
     required this.watermarkText,
     required this.revisionColor,
+    required this.revisionDate,
+    required this.arePagesLocked,
     required this.snapshots,
     required this.onTitlePageChanged,
     required this.onRevisionColorChanged,
+    required this.onRevisionDateChanged,
+    required this.onClearAllRevisions,
     required this.onToggleIncludeTitlePage,
     required this.onToggleSceneNumbers,
+    required this.onToggleOnlyRevisedPages,
+    required this.onToggleTintRevisionPages,
     required this.onWatermarkChanged,
     required this.onLockScenes,
     required this.onUnlockScenes,
+    required this.onLockPages,
+    required this.onUnlockPages,
     required this.onCreateSnapshot,
     required this.onRestoreSnapshot,
     required this.onDeleteSnapshot,
@@ -43,16 +53,26 @@ class RightInspector extends StatefulWidget {
   final LicenseStatus licenseStatus;
   final bool includeTitlePageInPdf;
   final bool showSceneNumbers;
+  final bool onlyRevisedPagesInPdf;
+  final bool tintRevisionPagesInPdf;
   final String watermarkText;
   final WgaRevisionColor revisionColor;
+  final String revisionDate;
+  final bool arePagesLocked;
   final List<DraftSnapshot> snapshots;
   final ValueChanged<TitlePageMetadata> onTitlePageChanged;
   final ValueChanged<WgaRevisionColor> onRevisionColorChanged;
+  final ValueChanged<String> onRevisionDateChanged;
+  final VoidCallback onClearAllRevisions;
   final ValueChanged<bool> onToggleIncludeTitlePage;
   final ValueChanged<bool> onToggleSceneNumbers;
+  final ValueChanged<bool> onToggleOnlyRevisedPages;
+  final ValueChanged<bool> onToggleTintRevisionPages;
   final ValueChanged<String> onWatermarkChanged;
   final VoidCallback onLockScenes;
   final VoidCallback onUnlockScenes;
+  final VoidCallback onLockPages;
+  final VoidCallback onUnlockPages;
   final ValueChanged<String> onCreateSnapshot;
   final ValueChanged<DraftSnapshot> onRestoreSnapshot;
   final ValueChanged<DraftSnapshot> onDeleteSnapshot;
@@ -77,6 +97,7 @@ class _RightInspectorState extends State<RightInspector> {
   late final TextEditingController _dateCtrl;
   late final TextEditingController _contactCtrl;
   late final TextEditingController _copyrightCtrl;
+  late final TextEditingController _revDateCtrl;
   late final TextEditingController _watermarkCtrl;
   final TextEditingController _snapshotLabelCtrl = TextEditingController();
 
@@ -91,6 +112,7 @@ class _RightInspectorState extends State<RightInspector> {
     _dateCtrl = TextEditingController(text: tp.draftDate);
     _contactCtrl = TextEditingController(text: tp.contact);
     _copyrightCtrl = TextEditingController(text: tp.copyright);
+    _revDateCtrl = TextEditingController(text: widget.revisionDate);
     _watermarkCtrl = TextEditingController(text: widget.watermarkText);
   }
 
@@ -106,6 +128,10 @@ class _RightInspectorState extends State<RightInspector> {
       _dateCtrl.text = tp.draftDate;
       _contactCtrl.text = tp.contact;
       _copyrightCtrl.text = tp.copyright;
+      _revDateCtrl.text = widget.revisionDate;
+    } else if (oldWidget.revisionDate != widget.revisionDate &&
+        _revDateCtrl.text != widget.revisionDate) {
+      _revDateCtrl.text = widget.revisionDate;
     }
   }
 
@@ -118,6 +144,7 @@ class _RightInspectorState extends State<RightInspector> {
     _dateCtrl.dispose();
     _contactCtrl.dispose();
     _copyrightCtrl.dispose();
+    _revDateCtrl.dispose();
     _watermarkCtrl.dispose();
     _snapshotLabelCtrl.dispose();
     super.dispose();
@@ -152,6 +179,21 @@ class _RightInspectorState extends State<RightInspector> {
     return widget.document.elements
         .where((e) => e.type == ScreenplayElementType.sceneHeading)
         .length;
+  }
+
+  int _revisedBlockCount() {
+    return widget.document.elements.where((e) => e.hasRevisions).length;
+  }
+
+  String _shortColorLabel(WgaRevisionColor color) {
+    return switch (color) {
+      WgaRevisionColor.secondBlue => '2ND BLUE',
+      WgaRevisionColor.secondPink => '2ND PINK',
+      WgaRevisionColor.secondYellow => '2ND YELLOW',
+      WgaRevisionColor.secondGreen => '2ND GREEN',
+      WgaRevisionColor.secondGoldenrod => '2ND GOLD',
+      _ => color.name.toUpperCase(),
+    };
   }
 
   @override
@@ -212,22 +254,38 @@ class _RightInspectorState extends State<RightInspector> {
   }
 
   Widget _buildTitlePageTab() {
+    final revCount = _revisedBlockCount();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'WGA REVISION DRAFT COLOR',
-          style: TextStyle(
-            color: EighthPageColors.secondaryText,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.8,
-          ),
+        Row(
+          children: [
+            const Text(
+              'WGA REVISION DRAFT COLOR',
+              style: TextStyle(
+                color: EighthPageColors.secondaryText,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const Spacer(),
+            if (revCount > 0)
+              Text(
+                '$revCount *',
+                style: const TextStyle(
+                  color: EighthPageColors.primaryText,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 8),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: 5,
+          runSpacing: 5,
           children: [
             for (final color in WgaRevisionColor.values)
               InkWell(
@@ -235,8 +293,8 @@ class _RightInspectorState extends State<RightInspector> {
                 borderRadius: BorderRadius.circular(4),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 5,
+                    horizontal: 7,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
                     color: widget.revisionColor == color
@@ -254,21 +312,21 @@ class _RightInspectorState extends State<RightInspector> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 8,
-                        height: 8,
+                        width: 7,
+                        height: 7,
                         decoration: BoxDecoration(
                           color: Color(color.swatchHex),
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       Text(
-                        color.name.toUpperCase(),
+                        _shortColorLabel(color),
                         style: TextStyle(
                           color: widget.revisionColor == color
                               ? EighthPageColors.primaryText
                               : EighthPageColors.secondaryText,
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -278,7 +336,20 @@ class _RightInspectorState extends State<RightInspector> {
               ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
+        _MetaField(
+          label: 'Revision Issue Date (Header)',
+          controller: _revDateCtrl,
+          onChanged: widget.onRevisionDateChanged,
+        ),
+        if (revCount > 0) ...[
+          _ActionButton(
+            label: 'Clear Revision Marks ($revCount blocks)',
+            onTap: widget.onClearAllRevisions,
+          ),
+          const SizedBox(height: 12),
+        ] else
+          const SizedBox(height: 6),
         const Text(
           'WGA TITLE PAGE METADATA',
           style: TextStyle(
@@ -332,6 +403,7 @@ class _RightInspectorState extends State<RightInspector> {
   Widget _buildProductionTab(bool canUsePro) {
     final locked =
         ProductionToolsService.areScenesLocked(widget.document.elements);
+    final pagesLocked = widget.arePagesLocked;
     final breakdown = ProductionToolsService.generateBreakdown(
       widget.document.elements,
       widget.pagination,
@@ -392,6 +464,62 @@ class _RightInspectorState extends State<RightInspector> {
                 label: 'Unlock',
                 onTap: canUsePro
                     ? widget.onUnlockScenes
+                    : widget.onOpenLicenseDialog,
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            const Text(
+              'LOCKED A-PAGES',
+              style: TextStyle(
+                color: EighthPageColors.secondaryText,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              pagesLocked ? 'LOCKED' : 'UNLOCKED',
+              style: TextStyle(
+                color: pagesLocked
+                    ? EighthPageColors.primaryText
+                    : EighthPageColors.mutedText,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Freezes page breaks so expanded pages become 14A/14B without renumbering later sides.',
+          style: TextStyle(
+            color: EighthPageColors.mutedText,
+            fontSize: 11,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _ActionButton(
+                label: pagesLocked ? 'Re-Lock Current Pages' : 'Lock Page Numbers',
+                onTap: canUsePro
+                    ? widget.onLockPages
+                    : widget.onOpenLicenseDialog,
+              ),
+            ),
+            if (pagesLocked) ...[
+              const SizedBox(width: 6),
+              _ActionButton(
+                label: 'Unlock',
+                onTap: canUsePro
+                    ? widget.onUnlockPages
                     : widget.onOpenLicenseDialog,
               ),
             ],
@@ -620,6 +748,8 @@ class _RightInspectorState extends State<RightInspector> {
   Widget _buildExportTab(bool canUsePro) {
     final pages = widget.pagination.totalPages;
     final eighth = widget.pagination.eighthPagesLabel;
+    final revisedPageCount =
+        widget.pagination.pages.where((p) => p.hasRevisions).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -672,6 +802,20 @@ class _RightInspectorState extends State<RightInspector> {
           label: 'Print Scene Numbers',
           value: widget.showSceneNumbers,
           onChanged: widget.onToggleSceneNumbers,
+        ),
+        const SizedBox(height: 6),
+        _ToggleRow(
+          label: revisedPageCount > 0
+              ? 'Revised Pages Only ($revisedPageCount pg)'
+              : 'Revised Pages Only (*)',
+          value: widget.onlyRevisedPagesInPdf,
+          onChanged: widget.onToggleOnlyRevisedPages,
+        ),
+        const SizedBox(height: 6),
+        _ToggleRow(
+          label: 'Tint Revised PDF Pages',
+          value: widget.tintRevisionPagesInPdf,
+          onChanged: widget.onToggleTintRevisionPages,
         ),
         const SizedBox(height: 10),
         _MetaField(

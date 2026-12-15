@@ -32,16 +32,22 @@ class FdxCodec {
       final text = _extractParagraphText(p);
 
       if (dualEl != null) {
+        int dualCharacterCount = 0;
         for (final subP in dualEl.findElements('Paragraph')) {
           final subType = (subP.getAttribute('Type') ?? 'Action').trim();
           final subText = _extractParagraphText(subP);
           final mapped = _mapFdxType(subType, subText);
+          final isSecondSpeaker = mapped == ScreenplayElementType.character &&
+              dualCharacterCount > 0;
+          if (mapped == ScreenplayElementType.character) {
+            dualCharacterCount++;
+          }
           elements.add(
             ScreenplayElement(
               id: 'el_${counter++}',
               type: mapped,
               text: subText,
-              isDualDialogue: mapped == ScreenplayElementType.character,
+              isDualDialogue: isSecondSpeaker,
             ),
           );
         }
@@ -93,7 +99,18 @@ class FdxCodec {
         builder.element(
           'Content',
           nest: () {
-            for (final el in doc.elements) {
+            int blockEnd(int charIdx) {
+              int end = charIdx + 1;
+              while (end < doc.elements.length &&
+                  (doc.elements[end].type == ScreenplayElementType.dialogue ||
+                      doc.elements[end].type ==
+                          ScreenplayElementType.parenthetical)) {
+                end++;
+              }
+              return end;
+            }
+
+            void writeParagraph(ScreenplayElement el) {
               final attrs = <String, String>{
                 'Type': _toFdxType(el.type),
               };
@@ -117,6 +134,38 @@ class FdxCodec {
                   );
                 },
               );
+            }
+
+            int i = 0;
+            while (i < doc.elements.length) {
+              final el = doc.elements[i];
+              if (el.type == ScreenplayElementType.character &&
+                  !el.isDualDialogue) {
+                final leftEnd = blockEnd(i);
+                if (leftEnd < doc.elements.length &&
+                    doc.elements[leftEnd].type ==
+                        ScreenplayElementType.character &&
+                    doc.elements[leftEnd].isDualDialogue) {
+                  final rightEnd = blockEnd(leftEnd);
+                  builder.element(
+                    'Paragraph',
+                    nest: () {
+                      builder.element(
+                        'DualDialogue',
+                        nest: () {
+                          for (int k = i; k < rightEnd; k++) {
+                            writeParagraph(doc.elements[k]);
+                          }
+                        },
+                      );
+                    },
+                  );
+                  i = rightEnd;
+                  continue;
+                }
+              }
+              writeParagraph(el);
+              i++;
             }
           },
         );

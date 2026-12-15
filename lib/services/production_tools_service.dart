@@ -17,22 +17,41 @@ class FindMatch {
 }
 
 enum WgaRevisionColor {
-  white('White (First Draft)', 0xFFF4F4F5),
-  blue('Blue Revision', 0xFF60A5FA),
-  pink('Pink Revision', 0xFFF472B6),
-  yellow('Yellow Revision', 0xFFFACC15),
-  green('Green Revision', 0xFF4ADE80),
-  goldenrod('Goldenrod Revision', 0xFFD97706);
+  white('White (First Draft)', 'WHITE DRAFT', 0xFFF4F4F5, 0xFFFFFFFF),
+  blue('Blue Revision', 'BLUE REV.', 0xFF60A5FA, 0xFFE8F2FF),
+  pink('Pink Revision', 'PINK REV.', 0xFFF472B6, 0xFFFCE8F3),
+  yellow('Yellow Revision', 'YELLOW REV.', 0xFFFACC15, 0xFFFEF9DB),
+  green('Green Revision', 'GREEN REV.', 0xFF4ADE80, 0xFFE6FAEE),
+  goldenrod('Goldenrod Revision', 'GOLDENROD REV.', 0xFFD97706, 0xFFFAEDD6),
+  buff('Buff Revision', 'BUFF REV.', 0xFFE7C697, 0xFFF8EFE0),
+  salmon('Salmon Revision', 'SALMON REV.', 0xFFFB7185, 0xFFFEE8EC),
+  cherry('Cherry Revision', 'CHERRY REV.', 0xFFE11D48, 0xFFFCE3E8),
+  tan('Tan Revision', 'TAN REV.', 0xFFD2B48C, 0xFFF5EDE1),
+  secondBlue('2nd Blue Revision', '2ND BLUE REV.', 0xFF3B82F6, 0xFFE0ECFF),
+  secondPink('2nd Pink Revision', '2ND PINK REV.', 0xFFEC4899, 0xFFFBE0EE),
+  secondYellow('2nd Yellow Revision', '2ND YELLOW REV.', 0xFFEAB308, 0xFFFCF5CE),
+  secondGreen('2nd Green Revision', '2ND GREEN REV.', 0xFF22C55E, 0xFFDCFCE7),
+  secondGoldenrod('2nd Goldenrod Revision', '2ND GOLDENROD REV.', 0xFFB45309, 0xFFF7E5C8);
 
-  const WgaRevisionColor(this.label, this.swatchHex);
+  const WgaRevisionColor(
+    this.label,
+    this.headerTag,
+    this.swatchHex,
+    this.paperTintHex,
+  );
+
   final String label;
+  final String headerTag;
   final int swatchHex;
+  final int paperTintHex;
 
   static WgaRevisionColor fromStorageKey(String? raw) {
     if (raw == null || raw.trim().isEmpty) return WgaRevisionColor.white;
     final lower = raw.trim().toLowerCase();
     for (final val in WgaRevisionColor.values) {
-      if (val.name == lower || val.label.toLowerCase().startsWith(lower)) {
+      if (val.name.toLowerCase() == lower ||
+          val.headerTag.toLowerCase() == lower ||
+          val.label.toLowerCase().startsWith(lower)) {
         return val;
       }
     }
@@ -405,5 +424,90 @@ class ProductionToolsService {
     }
 
     return '${buf.toString().trimRight()}\n';
+  }
+
+  static String formatTodayShortDate([DateTime? now]) {
+    final dt = now ?? DateTime.now();
+    final mm = dt.month.toString().padLeft(2, '0');
+    final dd = dt.day.toString().padLeft(2, '0');
+    final yy = (dt.year % 100).toString().padLeft(2, '0');
+    return '$mm/$dd/$yy';
+  }
+
+  static List<ScreenplayElement> clearRevisionMarks(
+    List<ScreenplayElement> elements,
+  ) {
+    return [
+      for (final el in elements)
+        el.hasRevisions || el.revisionColorKey != null
+            ? el.copyWith(clearRevision: true)
+            : el,
+    ];
+  }
+
+  static Set<int> computeRevisedLineIndices({
+    required String oldText,
+    required String newText,
+    required int maxChars,
+    Set<int> existingRevised = const <int>{},
+  }) {
+    final oldLines = WgaPaginator.wrapText(oldText, maxChars);
+    final newLines = WgaPaginator.wrapText(newText, maxChars);
+    if (newLines.isEmpty) return const <int>{};
+
+    int prefix = 0;
+    while (prefix < oldLines.length &&
+        prefix < newLines.length &&
+        oldLines[prefix] == newLines[prefix]) {
+      prefix++;
+    }
+
+    int oldSuffix = oldLines.length - 1;
+    int newSuffix = newLines.length - 1;
+    while (oldSuffix >= prefix &&
+        newSuffix >= prefix &&
+        oldLines[oldSuffix] == newLines[newSuffix]) {
+      oldSuffix--;
+      newSuffix--;
+    }
+
+    final result = <int>{};
+    for (final idx in existingRevised) {
+      if (idx >= 0 && idx < prefix) {
+        result.add(idx);
+      } else if (idx > oldSuffix) {
+        final shifted = idx + (newLines.length - oldLines.length);
+        if (shifted >= 0 && shifted < newLines.length) {
+          result.add(shifted);
+        }
+      }
+    }
+
+    if (prefix <= newSuffix) {
+      for (int i = prefix; i <= newSuffix; i++) {
+        result.add(i);
+      }
+    } else if (oldLines.length != newLines.length) {
+      final anchor = prefix.clamp(0, newLines.length - 1);
+      result.add(anchor);
+    }
+
+    return result;
+  }
+
+  static Map<String, String> buildLockedPageAnchors(
+    PaginationResult pagination,
+  ) {
+    final anchors = <String, String>{};
+    for (final page in pagination.pages) {
+      for (final line in page.lines) {
+        final id = line.elementId;
+        if (id != null && id.isNotEmpty && !line.isContinuationMarker) {
+          anchors.putIfAbsent(id, () => page.pageLabel);
+          break;
+        }
+      }
+    }
+    return anchors;
   }
 }

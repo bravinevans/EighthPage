@@ -20,6 +20,10 @@ class DraftSnapshot {
     required this.pageCount,
     required this.sceneCount,
     required this.fountainContent,
+    this.lockedPageIndices = const <String, String>{},
+    this.activeRevisionKey = 'white',
+    this.revisionDate = '',
+    this.elementRevisions = const <JsonMap>[],
   });
 
   final String id;
@@ -28,6 +32,10 @@ class DraftSnapshot {
   final int pageCount;
   final int sceneCount;
   final String fountainContent;
+  final Map<String, String> lockedPageIndices;
+  final String activeRevisionKey;
+  final String revisionDate;
+  final List<JsonMap> elementRevisions;
 }
 
 class SnapshotService {
@@ -65,13 +73,34 @@ class SnapshotService {
     final dir = await _bucketDir(doc);
     final now = DateTime.now();
     final snapId = 'snap_${now.toUtc().microsecondsSinceEpoch}';
-    final pageCount = WgaPaginator.paginate(doc.elements).totalPages;
+    final pageCount = WgaPaginator.paginate(
+      doc.elements,
+      lockedPageAnchors: doc.lockedPageAnchors,
+    ).totalPages;
     final sceneCount = doc.elements
         .where((e) => e.type == ScreenplayElementType.sceneHeading)
         .length;
     final cleanLabel = (label != null && label.trim().isNotEmpty)
         ? label.trim()
         : 'Draft Checkpoint';
+
+    final lockedPageIndices = <String, String>{};
+    final elementRevisions = <JsonMap>[];
+    for (int i = 0; i < doc.elements.length; i++) {
+      final el = doc.elements[i];
+      final lockedLabel = doc.lockedPageAnchors[el.id];
+      if (lockedLabel != null && lockedLabel.isNotEmpty) {
+        lockedPageIndices['$i'] = lockedLabel;
+      }
+      if (el.hasRevisions) {
+        final sorted = el.revisedLines.toList()..sort();
+        elementRevisions.add({
+          'index': i,
+          'color': el.revisionColorKey,
+          'lines': sorted,
+        });
+      }
+    }
 
     final content = FountainSerializer.serialize(doc);
     final payload = <String, dynamic>{
@@ -81,6 +110,12 @@ class SnapshotService {
       'pageCount': pageCount,
       'sceneCount': sceneCount,
       'fountainContent': content,
+      if (lockedPageIndices.isNotEmpty)
+        'lockedPageIndices': lockedPageIndices,
+      if (doc.activeRevisionKey != 'white')
+        'activeRevisionKey': doc.activeRevisionKey,
+      if (doc.revisionDate.isNotEmpty) 'revisionDate': doc.revisionDate,
+      if (elementRevisions.isNotEmpty) 'elementRevisions': elementRevisions,
     };
 
     final targetPath = p.join(dir.path, '$snapId.json');
@@ -95,6 +130,10 @@ class SnapshotService {
       pageCount: pageCount,
       sceneCount: sceneCount,
       fountainContent: content,
+      lockedPageIndices: lockedPageIndices,
+      activeRevisionKey: doc.activeRevisionKey,
+      revisionDate: doc.revisionDate,
+      elementRevisions: elementRevisions,
     );
   }
 
@@ -113,6 +152,18 @@ class SnapshotService {
         if (id.isEmpty || content.isEmpty) continue;
         final createdMs = (decoded['createdAtMs'] as num?)?.toInt() ?? 0;
 
+        final rawIndices = decoded['lockedPageIndices'];
+        final indices = rawIndices is Map
+            ? rawIndices.map((k, v) => MapEntry(k.toString(), v.toString()))
+            : const <String, String>{};
+        final rawRevs = decoded['elementRevisions'];
+        final revs = rawRevs is List
+            ? rawRevs
+                .whereType()
+                .map((m) => Map<String, dynamic>.from(m))
+                .toList()
+            : const <JsonMap>[];
+
         snapshots.add(
           DraftSnapshot(
             id: id,
@@ -122,6 +173,10 @@ class SnapshotService {
             pageCount: (decoded['pageCount'] as num?)?.toInt() ?? 1,
             sceneCount: (decoded['sceneCount'] as num?)?.toInt() ?? 0,
             fountainContent: content,
+            lockedPageIndices: indices,
+            activeRevisionKey: decoded['activeRevisionKey'] as String? ?? 'white',
+            revisionDate: decoded['revisionDate'] as String? ?? '',
+            elementRevisions: revs,
           ),
         );
       } catch (_) {
@@ -143,7 +198,36 @@ class SnapshotService {
       filePath: currentDoc.filePath,
       lastModified: DateTime.now(),
     );
-    return parsed.copyWith(isDirty: true);
+    final elements = parsed.elements.toList();
+    final restoredAnchors = <String, String>{};
+    for (final entry in snapshot.lockedPageIndices.entries) {
+      final idx = int.tryParse(entry.key);
+      if (idx != null && idx >= 0 && idx < elements.length) {
+        restoredAnchors[elements[idx].id] = entry.value;
+      }
+    }
+    for (final rev in snapshot.elementRevisions) {
+      final idx = (rev['index'] as num?)?.toInt() ?? -1;
+      final color = rev['color'] as String?;
+      final lines = (rev['lines'] as List?)
+              ?.whereType<num>()
+              .map((n) => n.toInt())
+              .toSet() ??
+          const <int>{};
+      if (idx >= 0 && idx < elements.length && color != null && lines.isNotEmpty) {
+        elements[idx] = elements[idx].copyWith(
+          revisionColorKey: color,
+          revisedLines: lines,
+        );
+      }
+    }
+    return parsed.copyWith(
+      elements: elements,
+      lockedPageAnchors: restoredAnchors,
+      activeRevisionKey: snapshot.activeRevisionKey,
+      revisionDate: snapshot.revisionDate,
+      isDirty: true,
+    );
   }
 
   Future<void> deleteSnapshot(ScreenplayDocument doc, String snapshotId) async {

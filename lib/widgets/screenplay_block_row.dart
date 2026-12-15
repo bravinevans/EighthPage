@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/screenplay_element.dart';
+import '../services/production_tools_service.dart';
 import '../theme/app_theme.dart';
 import 'element_autocomplete.dart';
 import 'fountain_rich_text.dart';
@@ -32,6 +33,7 @@ class ScreenplayBlockRow extends StatelessWidget {
     required this.onSelectSuggestion,
     required this.onMoveSuggestion,
     required this.onDismissSuggestions,
+    this.onToggleRevision,
   });
 
   final ScreenplayElement element;
@@ -57,6 +59,7 @@ class ScreenplayBlockRow extends StatelessWidget {
   final ValueChanged<String> onSelectSuggestion;
   final ValueChanged<int> onMoveSuggestion;
   final VoidCallback onDismissSuggestions;
+  final VoidCallback? onToggleRevision;
 
   KeyEventResult _handleKeyEvent(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
@@ -163,6 +166,14 @@ class ScreenplayBlockRow extends StatelessWidget {
         sceneNumberLabel != null &&
         sceneNumberLabel!.isNotEmpty;
 
+    final hasRevision = element.hasRevisions;
+    final revColor = hasRevision
+        ? WgaRevisionColor.fromStorageKey(element.revisionColorKey)
+        : WgaRevisionColor.white;
+    final revBadgeColor = nightPaperMode
+        ? Color(revColor.swatchHex)
+        : EighthPageColors.inkLight;
+
     if (isFocused) {
       focusNode.onKeyEvent = _handleKeyEvent;
     }
@@ -193,6 +204,24 @@ class ScreenplayBlockRow extends StatelessWidget {
                     style: textStyle,
                   ),
                 ),
+              if (hasRevision)
+                Positioned(
+                  right: (compactColumn ? 2.0 : 54.0) * zoom,
+                  top: 0,
+                  child: Tooltip(
+                    message: '${revColor.label} (Click to clear *)',
+                    child: GestureDetector(
+                      onTap: onToggleRevision,
+                      child: Text(
+                        '*',
+                        style: textStyle.copyWith(
+                          color: revBadgeColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: EdgeInsets.only(
                   left: geom.leftPt * zoom,
@@ -210,27 +239,27 @@ class ScreenplayBlockRow extends StatelessWidget {
                           ),
                         ),
                         child: TextField(
-                        controller: controller,
-                        focusNode: focusNode,
-                        maxLines: null,
-                        textAlign: geom.textAlign,
-                        cursorColor: inkColor,
-                        cursorWidth: 1.5,
-                        style: textStyle,
-                        onTap: onFocused,
-                        onChanged: onChanged,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          filled: false,
-                          isCollapsed: true,
-                          contentPadding: EdgeInsets.zero,
-                          hintText: _hintFor(element.type),
-                          hintStyle: textStyle.copyWith(
-                            color: inkColor.withValues(alpha: 0.25),
+                          controller: controller,
+                          focusNode: focusNode,
+                          maxLines: null,
+                          textAlign: geom.textAlign,
+                          cursorColor: inkColor,
+                          cursorWidth: 1.5,
+                          style: textStyle,
+                          onTap: onFocused,
+                          onChanged: onChanged,
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            isCollapsed: true,
+                            contentPadding: EdgeInsets.zero,
+                            hintText: _hintFor(element.type),
+                            hintStyle: textStyle.copyWith(
+                              color: inkColor.withValues(alpha: 0.25),
+                            ),
                           ),
-                        ),
                         ),
                       )
                     : MouseRegion(
@@ -238,27 +267,27 @@ class ScreenplayBlockRow extends StatelessWidget {
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: onFocused,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: lineHeightPt),
-                          child: element.text.isEmpty
-                              ? Text(
-                                  _hintFor(element.type) ?? '',
-                                  textAlign: geom.textAlign,
-                                  style: textStyle.copyWith(
-                                    color: inkColor.withValues(alpha: 0.25),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: lineHeightPt),
+                            child: element.text.isEmpty
+                                ? Text(
+                                    _hintFor(element.type) ?? '',
+                                    textAlign: geom.textAlign,
+                                    style: textStyle.copyWith(
+                                      color: inkColor.withValues(alpha: 0.25),
+                                    ),
+                                  )
+                                : Text.rich(
+                                    FountainRichTextBuilder.buildSpan(
+                                      text: element.type ==
+                                                  ScreenplayElementType.character &&
+                                              element.isDualDialogue
+                                          ? '${element.text} ^'
+                                          : element.text,
+                                      baseStyle: textStyle,
+                                    ),
+                                    textAlign: geom.textAlign,
                                   ),
-                                )
-                              : Text.rich(
-                                  FountainRichTextBuilder.buildSpan(
-                                    text: element.type ==
-                                                ScreenplayElementType.character &&
-                                            element.isDualDialogue
-                                        ? '${element.text} ^'
-                                        : element.text,
-                                    baseStyle: textStyle,
-                                  ),
-                                  textAlign: geom.textAlign,
-                                ),
                           ),
                         ),
                       ),

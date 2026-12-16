@@ -1,0 +1,45 @@
+name: "eighthpage"
+arch: "amd64"
+platform: "linux"
+version: "${PKG_VER}"
+release: "${PKG_REL}"
+section: "editors"
+priority: "optional"
+maintainer: "Bravin Evans Kiplagat <bravinevans1@gmail.com>"
+description: "Native WGA-compliant screenwriting studio for Linux (Fountain, Final Draft .fdx, Hollywood PDF)"
+homepage: "https://eighthpage.app"
+license: "MIT"
+replaces:
+  - draftline-desktop
+  - draftline
+conflicts:
+  - draftline-desktop
+  - draftline
+overrides:
+  deb:
+    depends:
+      - libgtk-3-0
+      - libglib2.0-0
+      - xz-utils
+  rpm:
+    depends:
+      - gtk3
+      - glib2
+      - xz
+contents:
+  - src: build/linux/x64/release/bundle/
+    dst: /opt/eighthpage
+    type: tree
+  - src: /opt/eighthpage/eighthpage
+    dst: /usr/bin/eighthpage
+    type: symlink
+  - src: packaging/arch/eighthpage.desktop
+    dst: /usr/share/applications/eighthpage.desktop
+  - src: packaging/arch/eighthpage-logo.png
+    dst: /usr/share/icons/hicolor/512x512/apps/eighthpage.png
+  - src: packaging/arch/eighthpage-logo.png
+    dst: /usr/share/icons/hicolor/512x512/apps/io.github.bravinevans.eighthpage.png
+  - src: packaging/arch/eighthpage-logo.png
+    dst: /usr/share/pixmaps/eighthpage.png
+  - src: assets/icons/eighthpage.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/eighthpage.svg

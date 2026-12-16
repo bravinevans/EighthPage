@@ -98,14 +98,21 @@
         <div class="release-box" aria-label="Direct Desktop Downloads">
           <div class="release-box-head">
             <span>LATEST RELEASE</span>
-            <span data-release-version>0.2.0-24</span>
+            <span data-release-version>0.2.0-26</span>
           </div>
           <div class="release-row">
             <div>
-              <span class="release-os">Arch Linux (x86_64)</span>
-              <span class="release-file" data-arch-filename>eighthpage-0.2.0-24-x86_64.pkg.tar.zst</span>
+              <span class="release-os">Linux Universal (AppImage)</span>
+              <span class="release-file" data-appimage-filename>EighthPage-linux-x86_64.AppImage</span>
             </div>
-            <a class="btn btn-secondary btn-sm" data-arch-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-24-x86_64.pkg.tar.zst">Download</a>
+            <a class="btn btn-secondary btn-sm" data-appimage-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-linux-x86_64.AppImage">Download</a>
+          </div>
+          <div class="release-row">
+            <div>
+              <span class="release-os">Linux Packages (.deb / .rpm / Arch)</span>
+              <span class="release-file">Ubuntu, Debian, Fedora, openSUSE &amp; Arch</span>
+            </div>
+            <a class="btn btn-secondary btn-sm" href="/download#linux">Choose</a>
           </div>
           <div class="release-row">
             <div>
@@ -599,7 +606,6 @@
     })();
   </script>
 
-
   <script>
     (function () {
       const apiUrl = 'https://api.github.com/repos/bravinevans/EighthPage/releases/latest';
@@ -613,33 +619,27 @@
           });
 
           const assets = Array.isArray(release.assets) ? release.assets : [];
-          const archAsset = assets.find((a) => a.name && a.name.endsWith('.pkg.tar.zst'));
-          const winAsset = assets.find((a) => a.name && a.name.endsWith('-windows-x64.zip'));
-          const macAsset = assets.find((a) => a.name && a.name.endsWith('-macos.dmg'));
+          const bindAsset = (selectorFile, selectorLink, matcher) => {
+            const match = assets.find((a) => a.name && matcher(a.name));
+            if (!match) return;
+            if (selectorFile) {
+              document.querySelectorAll(selectorFile).forEach((el) => {
+                el.textContent = match.name;
+              });
+            }
+            if (selectorLink) {
+              document.querySelectorAll(selectorLink).forEach((el) => {
+                el.href = match.browser_download_url;
+              });
+            }
+          };
 
-          if (archAsset) {
-            document.querySelectorAll('[data-arch-filename]').forEach((el) => {
-              el.textContent = archAsset.name;
-            });
-            document.querySelectorAll('[data-arch-download]').forEach((el) => {
-              el.href = archAsset.browser_download_url;
-            });
-          } else if (release.html_url) {
-            document.querySelectorAll('[data-arch-download]').forEach((el) => {
-              el.href = release.html_url;
-            });
-          }
-
-          if (winAsset) {
-            document.querySelectorAll('[data-win-download]').forEach((el) => {
-              el.href = winAsset.browser_download_url;
-            });
-          }
-          if (macAsset) {
-            document.querySelectorAll('[data-mac-download]').forEach((el) => {
-              el.href = macAsset.browser_download_url;
-            });
-          }
+          bindAsset('[data-appimage-filename]', '[data-appimage-download]', (n) => n.endsWith('.AppImage'));
+          bindAsset('[data-deb-filename]', '[data-deb-download]', (n) => n.endsWith('_amd64.deb'));
+          bindAsset('[data-rpm-filename]', '[data-rpm-download]', (n) => n.endsWith('.x86_64.rpm'));
+          bindAsset('[data-arch-filename]', '[data-arch-download]', (n) => n.endsWith('.pkg.tar.zst'));
+          bindAsset(null, '[data-win-download]', (n) => n.endsWith('-windows-x64.zip'));
+          bindAsset(null, '[data-mac-download]', (n) => n.endsWith('-macos.dmg'));
         })
         .catch(() => {});
     })();

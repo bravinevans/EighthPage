@@ -122,10 +122,28 @@
             </thead>
             <tbody>
               <tr>
-                <td><strong>Arch Linux</strong></td>
+                <td><strong>Linux (Universal AppImage)</strong></td>
                 <td>x86_64</td>
-                <td><code data-arch-filename>eighthpage-0.2.0-24-x86_64.pkg.tar.zst</code></td>
-                <td><a class="btn btn-primary btn-sm" data-arch-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-24-x86_64.pkg.tar.zst">Download</a></td>
+                <td><code data-appimage-filename>EighthPage-linux-x86_64.AppImage</code></td>
+                <td><a class="btn btn-primary btn-sm" data-appimage-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-linux-x86_64.AppImage">Download</a></td>
+              </tr>
+              <tr>
+                <td><strong>Ubuntu / Debian / Mint</strong></td>
+                <td>amd64</td>
+                <td><code data-deb-filename>eighthpage_0.2.0-26_amd64.deb</code></td>
+                <td><a class="btn btn-primary btn-sm" data-deb-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage_0.2.0-26_amd64.deb">Download</a></td>
+              </tr>
+              <tr>
+                <td><strong>Fedora / RHEL / openSUSE</strong></td>
+                <td>x86_64</td>
+                <td><code data-rpm-filename>eighthpage-0.2.0-26.x86_64.rpm</code></td>
+                <td><a class="btn btn-primary btn-sm" data-rpm-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-26.x86_64.rpm">Download</a></td>
+              </tr>
+              <tr>
+                <td><strong>Arch Linux / Manjaro</strong></td>
+                <td>x86_64</td>
+                <td><code data-arch-filename>eighthpage-0.2.0-26-x86_64.pkg.tar.zst</code></td>
+                <td><a class="btn btn-primary btn-sm" data-arch-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-26-x86_64.pkg.tar.zst">Download</a></td>
               </tr>
               <tr>
                 <td><strong>Windows 10 / 11</strong></td>
@@ -144,10 +162,20 @@
         </section>
 
         <section id="linux" data-dl-panel="linux">
-          <h2>Arch Linux Installation</h2>
-          <p style="color: var(--muted);">Install the package directly with <code>pacman</code>. This installs the binary to <code>/opt/eighthpage</code>, symlinks <code>/usr/bin/eighthpage</code>, and registers the desktop entry and MIME types.</p>
-          <div class="code-box">sudo pacman -U eighthpage-0.2.0-24-x86_64.pkg.tar.zst
-eighthpage</div>
+          <h2>Linux Installation (All Distributions)</h2>
+          <p style="color: var(--muted);">Choose the package format for your distribution. Every Linux build installs the native GTK3 desktop studio with bundled Courier Prime fonts and <code>.fountain</code> / <code>.fdx</code> file associations.</p>
+          <div class="code-box"># Universal AppImage (Ubuntu, Fedora, Mint, openSUSE, NixOS, Arch)
+chmod +x EighthPage-linux-x86_64.AppImage
+./EighthPage-linux-x86_64.AppImage
+
+# Debian / Ubuntu / Linux Mint / Pop!_OS
+sudo apt install ./eighthpage_0.2.0-26_amd64.deb
+
+# Fedora / RHEL / openSUSE
+sudo dnf install ./eighthpage-0.2.0-26.x86_64.rpm
+
+# Arch Linux / EndeavourOS / Manjaro
+sudo pacman -U eighthpage-0.2.0-26-x86_64.pkg.tar.zst</div>
         </section>
 
         <section id="windows" data-dl-panel="windows">
@@ -323,7 +351,6 @@ eighthpage</div>
     })();
   </script>
 
-
   <script>
     (function () {
       const apiUrl = 'https://api.github.com/repos/bravinevans/EighthPage/releases/latest';
@@ -337,33 +364,27 @@ eighthpage</div>
           });
 
           const assets = Array.isArray(release.assets) ? release.assets : [];
-          const archAsset = assets.find((a) => a.name && a.name.endsWith('.pkg.tar.zst'));
-          const winAsset = assets.find((a) => a.name && a.name.endsWith('-windows-x64.zip'));
-          const macAsset = assets.find((a) => a.name && a.name.endsWith('-macos.dmg'));
+          const bindAsset = (selectorFile, selectorLink, matcher) => {
+            const match = assets.find((a) => a.name && matcher(a.name));
+            if (!match) return;
+            if (selectorFile) {
+              document.querySelectorAll(selectorFile).forEach((el) => {
+                el.textContent = match.name;
+              });
+            }
+            if (selectorLink) {
+              document.querySelectorAll(selectorLink).forEach((el) => {
+                el.href = match.browser_download_url;
+              });
+            }
+          };
 
-          if (archAsset) {
-            document.querySelectorAll('[data-arch-filename]').forEach((el) => {
-              el.textContent = archAsset.name;
-            });
-            document.querySelectorAll('[data-arch-download]').forEach((el) => {
-              el.href = archAsset.browser_download_url;
-            });
-          } else if (release.html_url) {
-            document.querySelectorAll('[data-arch-download]').forEach((el) => {
-              el.href = release.html_url;
-            });
-          }
-
-          if (winAsset) {
-            document.querySelectorAll('[data-win-download]').forEach((el) => {
-              el.href = winAsset.browser_download_url;
-            });
-          }
-          if (macAsset) {
-            document.querySelectorAll('[data-mac-download]').forEach((el) => {
-              el.href = macAsset.browser_download_url;
-            });
-          }
+          bindAsset('[data-appimage-filename]', '[data-appimage-download]', (n) => n.endsWith('.AppImage'));
+          bindAsset('[data-deb-filename]', '[data-deb-download]', (n) => n.endsWith('_amd64.deb'));
+          bindAsset('[data-rpm-filename]', '[data-rpm-download]', (n) => n.endsWith('.x86_64.rpm'));
+          bindAsset('[data-arch-filename]', '[data-arch-download]', (n) => n.endsWith('.pkg.tar.zst'));
+          bindAsset(null, '[data-win-download]', (n) => n.endsWith('-windows-x64.zip'));
+          bindAsset(null, '[data-mac-download]', (n) => n.endsWith('-macos.dmg'));
         })
         .catch(() => {});
     })();

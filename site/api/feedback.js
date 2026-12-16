@@ -14,7 +14,17 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: false, fallback: 'mailto' });
   }
 
-  const tag = category === 'bug' ? '[Bug]' : category === 'enhancement' ? '[Feature]' : '[Feedback]';
+  const fromEmail =
+    process.env.FEEDBACK_FROM_EMAIL || 'EighthPage <onboarding@resend.dev>';
+  const toEmail =
+    process.env.FEEDBACK_TO_EMAIL || 'eighthpagestudio@gmail.com';
+
+  const tag =
+    category === 'bug'
+      ? '[Bug]'
+      : category === 'enhancement'
+        ? '[Feature]'
+        : '[Feedback]';
   const subject = `${tag} EighthPage ${version || ''} (${platform || 'Desktop'}): ${summary}`.trim();
   const body = [
     `Type: ${category || 'feedback'}`,
@@ -36,8 +46,8 @@ export default async function handler(req, res) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: process.env.FEEDBACK_FROM_EMAIL || 'EighthPage Feedback <feedback@eighthpage.app>',
-        to: ['bravinevans@eighthpage.app'],
+        from: fromEmail,
+        to: [toEmail],
         reply_to: replyEmail || undefined,
         subject,
         text: body,

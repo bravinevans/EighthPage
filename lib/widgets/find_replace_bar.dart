@@ -251,7 +251,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
             Row(
               children: [
                 _SmallIconButton(
-                  label: _showReplace ? '▾' : '▸',
+                  label: _showReplace ? 'v' : '>',
                   tooltip: 'Toggle Replace',
                   onTap: () => setState(() => _showReplace = !_showReplace),
                 ),

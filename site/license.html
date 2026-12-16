@@ -23,6 +23,72 @@
   <meta name="twitter:description" content="One-time perpetual offline license for EighthPage with local Ed25519 key activation." />
   <meta name="twitter:image" content="https://www.eighthpage.app/og-card.png" />
   <link rel="stylesheet" href="/style.css" />
+  <style>
+    .checkout-panel {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 6px;
+      padding: 20px;
+      margin-top: 16px;
+    }
+    .checkout-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .seat-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #09090b;
+      border: 1px solid #27272a;
+      border-radius: 4px;
+      padding: 4px;
+    }
+    .seat-btn {
+      background: #18181b;
+      color: #fafafa;
+      border: 1px solid #27272a;
+      border-radius: 4px;
+      width: 30px;
+      height: 30px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .seat-btn:hover {
+      border-color: #52525b;
+    }
+    .seat-input {
+      width: 54px;
+      text-align: center;
+      background: transparent;
+      border: none;
+      color: #fafafa;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .price-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .price-total {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fafafa;
+    }
+    .price-meta {
+      font-size: 13px;
+      color: #a1a1aa;
+    }
+    .checkout-note {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #a1a1aa;
+    }
+  </style>
+  <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -41,10 +107,10 @@
     },
     "offers": {
       "@type": "Offer",
-      "price": "0",
+      "price": "29.00",
       "priceCurrency": "USD",
-      "availability": "https://schema.org/PreOrder",
-      "description": "30-day full evaluation that never locks scripts; one-time perpetual offline license pricing opens after the 2027 launch"
+      "availability": "https://schema.org/InStock",
+      "description": "One-time perpetual offline Ed25519 license across Linux, Windows, and macOS; 30-day full evaluation included"
     }
   }
   </script>
@@ -80,34 +146,74 @@
 
   <main class="wrap">
     <div class="page-header">
-      <span class="kicker">LICENSING MODEL • ED25519 OFFLINE SIGNATURES</span>
+      <span class="kicker">PERPETUAL LICENSING • ED25519 OFFLINE SIGNATURES</span>
       <h1>Buy once. Your scripts never lock either way.</h1>
-      <p class="lead">EighthPage starts with a 30-day full evaluation, followed by a dismissible WinRAR-style evaluation notice—never a file lock or export block. One-time perpetual license pricing and checkout open after the 2027 launch.</p>
+      <p class="lead">Start with a 30-day full evaluation followed by a dismissible reminder—never a file lock or export block. Unlock EighthPage permanently with a one-time offline Ed25519 license key.</p>
     </div>
 
     <section>
-      <h2>Edition &amp; Pricing Slots</h2>
+      <h2>Select Your License</h2>
+      <div class="checkout-panel">
+        <div class="checkout-row">
+          <div>
+            <div style="font-size: 13px; color: #a1a1aa; margin-bottom: 6px;">Number of Seats (1–50)</div>
+            <div class="seat-controls">
+              <button type="button" class="seat-btn" id="seat-minus" aria-label="Decrease seats">−</button>
+              <input type="number" class="seat-input" id="seat-count" value="1" min="1" max="50" aria-label="Seat count" />
+              <button type="button" class="seat-btn" id="seat-plus" aria-label="Increase seats">+</button>
+            </div>
+          </div>
+
+          <div class="price-readout">
+            <div class="price-total" id="total-price">$29 USD</div>
+            <div class="price-meta" id="tier-summary">Individual Perpetual License • $29/seat • One-time</div>
+          </div>
+
+          <div>
+            <button type="button" class="btn btn-primary" id="buy-now-btn">Buy Perpetual License</button>
+          </div>
+        </div>
+        <p class="checkout-note" id="checkout-status">
+          Instant email delivery of your signed Ed25519 key(s). Local VAT/sales tax calculated automatically at checkout.
+        </p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Editions &amp; Volume Tiers</h2>
       <table>
         <thead>
           <tr>
             <th>Edition</th>
-            <th>Price Slot</th>
-            <th>Checkout Status</th>
-            <th>Terms</th>
+            <th>Seats</th>
+            <th>One-Time Price</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>Evaluation Build</strong></td>
+            <td>1 workstation</td>
             <td><code>Free (30-Day Window)</code></td>
             <td><a class="btn btn-secondary btn-sm" href="/download">Download Build</a></td>
-            <td>Full features; dismissible reminder after 30 days without locking scripts</td>
           </tr>
           <tr>
-            <td><strong>Personal Perpetual License</strong></td>
-            <td><code>TBD — Set After 2027 Launch</code></td>
-            <td><span class="btn btn-disabled btn-sm" aria-disabled="true">Checkout Locked Until After 2027 Launch</span></td>
-            <td>Planned one-time offline Ed25519 key across your personal Linux, Windows &amp; macOS machines</td>
+            <td><strong>Individual Perpetual</strong></td>
+            <td>1 seat</td>
+            <td><code>$29 USD</code></td>
+            <td><button type="button" class="btn btn-primary btn-sm" data-quick-seats="1">Buy 1 Seat</button></td>
+          </tr>
+          <tr>
+            <td><strong>Writers' Room Pack</strong></td>
+            <td>2–4 seats</td>
+            <td><code>$28 USD / seat</code></td>
+            <td><button type="button" class="btn btn-secondary btn-sm" data-quick-seats="2">Buy 2+ Seats</button></td>
+          </tr>
+          <tr>
+            <td><strong>Production Team Pack</strong></td>
+            <td>5–50 seats</td>
+            <td><code>$27 USD / seat</code></td>
+            <td><button type="button" class="btn btn-secondary btn-sm" data-quick-seats="5">Buy 5+ Seats</button></td>
           </tr>
         </tbody>
       </table>
@@ -116,8 +222,8 @@
     <section>
       <h2>How Offline Key Verification Works</h2>
       <ol class="steps">
-        <li><strong>Cryptographic Signing:</strong> Your licensee name is encoded into a compact <code>&lt;payload&gt;.&lt;signature&gt;</code> key signed with Eighth Tech's Ed25519 private key.</li>
-        <li><strong>One-Step Entry:</strong> Open the license window from the EighthPage Hub and paste your key string.</li>
+        <li><strong>Cryptographic Signing:</strong> Immediately after checkout, your licensee name is encoded into a compact <code>&lt;payload&gt;.&lt;signature&gt;</code> key signed with Eighth Tech's Ed25519 private key and emailed to you.</li>
+        <li><strong>One-Step Entry:</strong> Open the license window from the top-right badge on the EighthPage Project Hub and paste your key string.</li>
         <li><strong>Air-Gapped Verification:</strong> The desktop app verifies the signature locally against its embedded Ed25519 public key and stores the registration on disk—zero license servers or background pings.</li>
       </ol>
     </section>
@@ -126,20 +232,20 @@
       <h2>Licensing FAQ</h2>
       <div class="grid">
         <div class="card">
-          <h3>When will final prices be published?</h3>
-          <p>Pricing slots are reserved now, and final one-time license pricing goes live after the official 2027 launch.</p>
+          <h3>Is there a recurring subscription?</h3>
+          <p>No. Every tier is a single one-time payment for a perpetual offline license—no monthly or annual renewals.</p>
         </div>
         <div class="card">
           <h3>Do my scripts lock after 30 days?</h3>
           <p>No. Your files stay on your disk in standard formats, and EighthPage never blocks you from opening, editing, or exporting your work.</p>
         </div>
         <div class="card">
-          <h3>Is there a recurring subscription?</h3>
-          <p>No. The planned personal license is a one-time purchase rather than a monthly or annual subscription.</p>
+          <h3>How do multi-seat team orders work?</h3>
+          <p>Team orders issue one dedicated Ed25519 activation key per seat in your confirmation email so you can assign each key to a writer or assistant.</p>
         </div>
         <div class="card">
-          <h3>Can I activate the same key on multiple machines?</h3>
-          <p>Yes. A personal key is designed to cover your own workstations across Linux, Windows, and macOS.</p>
+          <h3>Can I activate my key on multiple personal machines?</h3>
+          <p>Yes. An individual seat covers your own workstations across Linux, Windows, and macOS.</p>
         </div>
       </div>
     </section>
@@ -193,6 +299,111 @@
       </div>
     </div>
   </footer>
+
+  <script>
+    (function () {
+      const PADDLE_CLIENT_TOKEN = 'live_250ac0402b0f5af935df425c111';
+      const TIERS = {
+        individual: {
+          priceId: 'pri_01m9zgvh2cx7khze6t5xvfxm2c',
+          unitPrice: 29,
+          label: 'Individual Perpetual License',
+        },
+        writersRoom: {
+          priceId: 'pri_01m9zgxg32stc7pg2vk5er738a',
+          unitPrice: 28,
+          label: "Writers' Room Pack (2–4 Seats)",
+        },
+        production: {
+          priceId: 'pri_01m9zgz3w9ma3t9hak9j6t04e4',
+          unitPrice: 27,
+          label: 'Production Team Pack (5–50 Seats)',
+        },
+      };
+
+      let paddleReady = false;
+      if (window.Paddle) {
+        window.Paddle.Initialize({
+          token: PADDLE_CLIENT_TOKEN,
+          checkout: {
+            settings: {
+              displayMode: 'overlay',
+              theme: 'dark',
+              locale: 'en',
+              successUrl: 'https://www.eighthpage.app/thanks',
+            },
+          },
+        });
+        paddleReady = true;
+      }
+
+      const seatInput = document.getElementById('seat-count');
+      const totalPriceEl = document.getElementById('total-price');
+      const tierSummaryEl = document.getElementById('tier-summary');
+      const statusEl = document.getElementById('checkout-status');
+
+      function getTier(seats) {
+        if (seats >= 5) return TIERS.production;
+        if (seats >= 2) return TIERS.writersRoom;
+        return TIERS.individual;
+      }
+
+      function clampSeats(val) {
+        const parsed = parseInt(val, 10);
+        if (!Number.isFinite(parsed) || parsed < 1) return 1;
+        if (parsed > 50) return 50;
+        return parsed;
+      }
+
+      function renderPricing() {
+        const seats = clampSeats(seatInput.value);
+        seatInput.value = String(seats);
+        const tier = getTier(seats);
+        const total = seats * tier.unitPrice;
+        totalPriceEl.textContent = `$${total.toLocaleString('en-US')} USD`;
+        tierSummaryEl.textContent = `${tier.label} • $${tier.unitPrice}/seat • One-time`;
+      }
+
+      function openCheckout(seats) {
+        const count = clampSeats(seats);
+        seatInput.value = String(count);
+        renderPricing();
+        const tier = getTier(count);
+
+        if (!paddleReady || !window.Paddle) {
+          statusEl.textContent = 'Checkout script is still loading—please refresh or disable script blockers for paddle.com.';
+          return;
+        }
+
+        window.Paddle.Checkout.open({
+          items: [{ priceId: tier.priceId, quantity: count }],
+        });
+      }
+
+      document.getElementById('seat-minus').addEventListener('click', function () {
+        seatInput.value = String(clampSeats(Number(seatInput.value) - 1));
+        renderPricing();
+      });
+
+      document.getElementById('seat-plus').addEventListener('click', function () {
+        seatInput.value = String(clampSeats(Number(seatInput.value) + 1));
+        renderPricing();
+      });
+
+      seatInput.addEventListener('input', renderPricing);
+
+      document.getElementById('buy-now-btn').addEventListener('click', function () {
+        openCheckout(seatInput.value);
+      });
+
+      document.querySelectorAll('[data-quick-seats]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openCheckout(btn.getAttribute('data-quick-seats'));
+        });
+      });
+
+      renderPricing();
+    })();
+  </script>
 </body>
-<!-- build: 2026-12-14T23:40:43Z -->
 </html>

@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage 0.2.0-20 • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-26</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -70,7 +70,7 @@
     <div class="page-header">
       <span class="kicker">FEEDBACK</span>
       <h1>Something not working? Have an idea?</h1>
-      <p class="lead">I'd like to hear about it. If something isn't working as expected, let me know. If there's a feature you think would make EighthPage better, tell me about that too. Even small suggestions are welcome. Clicking <strong>Open GitHub Issue</strong> opens a prepared issue in a new tab for you to review before submitting.</p>
+      <p class="lead">I'd like to hear about it. If something isn't working as expected or there's a feature that would make EighthPage better, send it over. You can open a pre-filled GitHub issue or send the report straight to <strong>bravinevans@eighthpage.app</strong>.</p>
     </div>
 
     <section>
@@ -88,16 +88,23 @@
           <div class="form-group">
             <label for="platform">Platform</label>
             <select id="platform" name="platform">
-              <option value="Arch Linux">Arch Linux</option>
-              <option value="Linux (Other)">Linux (Other)</option>
+              <option value="Arch Linux / Manjaro (.pkg.tar.zst)">Arch Linux / Manjaro (.pkg.tar.zst)</option>
+              <option value="Ubuntu / Debian / Mint (.deb)">Ubuntu / Debian / Mint (.deb)</option>
+              <option value="Fedora / RHEL / openSUSE (.rpm)">Fedora / RHEL / openSUSE (.rpm)</option>
+              <option value="Linux Universal (AppImage)">Linux Universal (AppImage)</option>
               <option value="Windows 10 / 11">Windows 10 / 11</option>
               <option value="macOS">macOS</option>
             </select>
           </div>
           <div class="form-group">
             <label for="version">Version</label>
-            <input id="version" name="version" type="text" value="0.2.0-20" />
+            <input id="version" name="version" type="text" value="0.2.0-26" />
           </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reply-email">Your Email (optional, for follow-up)</label>
+          <input id="reply-email" name="replyEmail" type="email" placeholder="writer@example.com" />
         </div>
 
         <div class="form-group">
@@ -112,6 +119,7 @@
 
         <div class="cta-row">
           <button type="submit" class="btn btn-primary">Open GitHub Issue</button>
+          <button type="button" id="email-report" class="btn btn-secondary">Email bravinevans@eighthpage.app</button>
           <button type="button" id="copy-report" class="btn btn-secondary">Copy Report</button>
         </div>
         <p id="status-note" class="status-note" role="status" aria-live="polite"></p>
@@ -186,38 +194,107 @@
   <script>
     (function () {
       const form = document.getElementById('feedback-form');
+      const emailBtn = document.getElementById('email-report');
       const copyBtn = document.getElementById('copy-report');
       const statusNote = document.getElementById('status-note');
+      const versionInput = document.getElementById('version');
 
-      function formatReport() {
+      fetch('https://api.github.com/repos/bravinevans/EighthPage/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json' }
+      })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (release) {
+          if (!release || !release.tag_name) return;
+          const latest = release.tag_name.replace(/^v/, '');
+          document.querySelectorAll('[data-release-version]').forEach(function (el) {
+            el.textContent = latest;
+          });
+          if (versionInput && versionInput.value === '0.2.0-26') {
+            versionInput.value = latest;
+          }
+        })
+        .catch(function () {});
+
+      function getFields() {
         const category = document.getElementById('category').value;
         const platform = document.getElementById('platform').value;
-        const version = document.getElementById('version').value.trim();
+        const version = versionInput.value.trim();
+        const replyEmail = document.getElementById('reply-email').value.trim();
         const summary = document.getElementById('summary').value.trim();
         const details = document.getElementById('details').value.trim();
+        const prefix = category === 'bug' ? '[Bug] ' : (category === 'enhancement' ? '[Feature] ' : '');
+        return { category, platform, version, replyEmail, summary, details, prefix };
+      }
+
+      function formatReport() {
+        const f = getFields();
         return [
-          '**Type:** ' + category,
-          '**Platform:** ' + platform,
-          '**Version:** ' + version,
+          '**Type:** ' + f.category,
+          '**Platform:** ' + f.platform,
+          '**Version:** ' + f.version,
+          f.replyEmail ? '**Contact:** ' + f.replyEmail : null,
           '',
           '### Details',
-          details
-        ].join('\n');
+          f.details
+        ].filter(Boolean).join('\n');
+      }
+
+      function openMailtoFallback(f) {
+        const subject = encodeURIComponent(f.prefix + 'EighthPage ' + f.version + ' (' + f.platform + '): ' + f.summary);
+        const bodyLines = [
+          'Type: ' + f.category,
+          'Platform: ' + f.platform,
+          'Version: ' + f.version,
+          f.replyEmail ? 'Reply-To: ' + f.replyEmail : null,
+          '',
+          'Details:',
+          f.details
+        ].filter(Boolean).join('\n');
+        window.location.href = 'mailto:bravinevans@eighthpage.app?subject=' + subject + '&body=' + encodeURIComponent(bodyLines);
+        statusNote.textContent = 'Opened email draft to bravinevans@eighthpage.app.';
       }
 
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        const category = document.getElementById('category').value;
-        const summary = document.getElementById('summary').value.trim();
-        const prefix = category === 'bug' ? '[Bug] ' : (category === 'enhancement' ? '[Feature] ' : '');
-        const title = encodeURIComponent(prefix + summary);
+        const f = getFields();
+        const title = encodeURIComponent(f.prefix + f.summary);
         const body = encodeURIComponent(formatReport());
         const url = 'https://github.com/bravinevans/EighthPage/issues/new?title=' + title + '&body=' + body;
         window.open(url, '_blank', 'noopener');
         statusNote.textContent = 'Opened pre-filled GitHub issue draft in a new tab.';
       });
 
+      emailBtn.addEventListener('click', function () {
+        if (!form.reportValidity()) return;
+        const f = getFields();
+        emailBtn.disabled = true;
+        statusNote.textContent = 'Sending report to bravinevans@eighthpage.app...';
+
+        fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(f)
+        })
+          .then(function (res) { return res.ok ? res.json() : { ok: false, fallback: 'mailto' }; })
+          .then(function (data) {
+            if (data && data.ok) {
+              statusNote.textContent = 'Sent directly to bravinevans@eighthpage.app. Thank you.';
+              form.reset();
+              versionInput.value = document.querySelector('[data-release-version]')?.textContent || '0.2.0-26';
+            } else {
+              openMailtoFallback(f);
+            }
+          })
+          .catch(function () {
+            openMailtoFallback(f);
+          })
+          .finally(function () {
+            emailBtn.disabled = false;
+          });
+      });
+
       copyBtn.addEventListener('click', function () {
+        if (!form.reportValidity()) return;
         const text = formatReport();
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(function () {

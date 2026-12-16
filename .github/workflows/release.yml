@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install Linux GTK build dependencies
         run: |
@@ -61,7 +61,8 @@ jobs:
 
       - name: Package universal AppImage
         run: |
-          mkdir -p dist AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/512x512/apps
+          mkdir -p dist AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/512x512/apps AppDir/usr/share/metainfo
+          cp packaging/linux/eighthpage.appdata.xml AppDir/usr/share/metainfo/eighthpage.appdata.xml
           cp -a build/linux/x64/release/bundle/. AppDir/usr/bin/
           sed 's|Exec=/usr/bin/eighthpage %f|Exec=eighthpage %f|' packaging/arch/eighthpage.desktop > AppDir/eighthpage.desktop
           cp AppDir/eighthpage.desktop AppDir/usr/share/applications/eighthpage.desktop
@@ -90,7 +91,7 @@ jobs:
           cp packaging/arch/*.pkg.tar.zst dist/
 
       - name: Upload Linux packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: EighthPage-linux-packages
           path: dist/*
@@ -100,7 +101,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -141,7 +142,7 @@ jobs:
           Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath EighthPage-windows-x64.zip -Force
 
       - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: EighthPage-windows-x64
           path: EighthPage-windows-x64.zip
@@ -151,7 +152,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -177,7 +178,7 @@ jobs:
           hdiutil create -volname "EighthPage" -srcfolder dist_dmg -ov -format UDZO EighthPage-macos.dmg
 
       - name: Upload macOS artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: EighthPage-macos
           path: EighthPage-macos.dmg
@@ -189,7 +190,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           merge-multiple: true
 

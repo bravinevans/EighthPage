@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.bravinevans.eighthpage</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>EighthPage</name>
+  <summary>WGA-compliant screenwriting studio for Linux</summary>
+  <description>
+    <p>
+      EighthPage is an offline-first, native desktop screenwriting studio built for working writers.
+      Write in Fountain, import and export Final Draft (.fdx) and shooting-script PDFs, lock pages with WGA A-page numbering, and track 15-color production revisions.
+    </p>
+  </description>
+  <launchable type="desktop-id">eighthpage.desktop</launchable>
+  <url type="homepage">https://www.eighthpage.app</url>
+  <url type="bugtracker">https://www.eighthpage.app/feedback</url>
+  <developer id="io.github.bravinevans">
+    <name>Eighth Tech</name>
+  </developer>
+  <provides>
+    <binary>eighthpage</binary>
+  </provides>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.2.0" date="2026-12-16" />
+  </releases>
+</component>

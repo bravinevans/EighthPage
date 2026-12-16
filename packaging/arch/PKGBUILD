@@ -48,4 +48,6 @@ package() {
     "$pkgdir/usr/share/pixmaps/eighthpage.png"
   install -Dm644 "$repo_root/assets/icons/eighthpage.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/eighthpage.svg"
+  install -Dm644 "$repo_root/packaging/linux/eighthpage.appdata.xml" \
+    "$pkgdir/usr/share/metainfo/eighthpage.appdata.xml"
 }

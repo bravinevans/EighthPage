@@ -68,13 +68,12 @@ jobs:
           cp packaging/arch/eighthpage-logo.png AppDir/eighthpage.png
           cp packaging/arch/eighthpage-logo.png AppDir/.DirIcon
           cp packaging/arch/eighthpage-logo.png AppDir/usr/share/icons/hicolor/512x512/apps/eighthpage.png
-          cat > AppDir/AppRun << 'RUNEOF'
-          #!/usr/bin/env bash
-          HERE="$(dirname "$(readlink -f "${0}")")"
-          export PATH="${HERE}/usr/bin:${PATH}"
-          export LD_LIBRARY_PATH="${HERE}/usr/bin/lib:${LD_LIBRARY_PATH}"
-          exec "${HERE}/usr/bin/eighthpage" "$@"
-          RUNEOF
+          printf '%s\n' \
+            '#!/usr/bin/env bash' \
+            'HERE="$(dirname "$(readlink -f "${0}")")"' \
+            'export PATH="${HERE}/usr/bin:${PATH}"' \
+            'export LD_LIBRARY_PATH="${HERE}/usr/bin/lib:${LD_LIBRARY_PATH}"' \
+            'exec "${HERE}/usr/bin/eighthpage" "$@"' > AppDir/AppRun
           chmod +x AppDir/AppRun
           curl -fsSL -o appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool.AppImage

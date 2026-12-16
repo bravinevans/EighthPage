@@ -70,7 +70,7 @@
     <div class="page-header">
       <span class="kicker">FEEDBACK</span>
       <h1>Something not working? Have an idea?</h1>
-      <p class="lead">I'd like to hear about it. If something isn't working as expected or there's a feature that would make EighthPage better, send it over. You can open a pre-filled GitHub issue or send the report straight to <strong>bravinevans@eighthpage.app</strong>.</p>
+      <p class="lead">I'd like to hear about it. If something isn't working as expected or there's a feature that would make EighthPage better, send it over. You can open a pre-filled GitHub issue or send the report straight to <strong>feedback@eighthpage.app</strong>.</p>
     </div>
 
     <section>
@@ -119,7 +119,7 @@
 
         <div class="cta-row">
           <button type="submit" class="btn btn-primary">Open GitHub Issue</button>
-          <button type="button" id="email-report" class="btn btn-secondary">Email bravinevans@eighthpage.app</button>
+          <button type="button" id="email-report" class="btn btn-secondary">Email feedback@eighthpage.app</button>
           <button type="button" id="copy-report" class="btn btn-secondary">Copy Report</button>
         </div>
         <p id="status-note" class="status-note" role="status" aria-live="polite"></p>
@@ -250,8 +250,8 @@
           'Details:',
           f.details
         ].filter(Boolean).join('\n');
-        window.location.href = 'mailto:bravinevans@eighthpage.app?subject=' + subject + '&body=' + encodeURIComponent(bodyLines);
-        statusNote.textContent = 'Opened email draft to bravinevans@eighthpage.app.';
+        window.location.href = 'mailto:feedback@eighthpage.app?subject=' + subject + '&body=' + encodeURIComponent(bodyLines);
+        statusNote.textContent = 'Opened email draft to feedback@eighthpage.app.';
       }
 
       form.addEventListener('submit', function (e) {
@@ -268,7 +268,7 @@
         if (!form.reportValidity()) return;
         const f = getFields();
         emailBtn.disabled = true;
-        statusNote.textContent = 'Sending report to bravinevans@eighthpage.app...';
+        statusNote.textContent = 'Sending report to feedback@eighthpage.app...';
 
         fetch('/api/feedback', {
           method: 'POST',
@@ -278,7 +278,7 @@
           .then(function (res) { return res.ok ? res.json() : { ok: false, fallback: 'mailto' }; })
           .then(function (data) {
             if (data && data.ok) {
-              statusNote.textContent = 'Sent directly to bravinevans@eighthpage.app. Thank you.';
+              statusNote.textContent = 'Sent directly to feedback@eighthpage.app. Thank you.';
               form.reset();
               versionInput.value = document.querySelector('[data-release-version]')?.textContent || '0.2.0-26';
             } else {

@@ -675,12 +675,43 @@ class FdxCodec {
         .toList();
     if (lines.isEmpty) return const TitlePageMetadata();
 
+    String source = '';
+    String draftDate = '';
+    String copyright = '';
+    final contactLines = <String>[];
+
+    for (final line in lines.skip(3)) {
+      final lower = line.toLowerCase();
+      final isCopyright = line.contains('©') || lower.contains('copyright');
+      final isDraft = RegExp(
+        r'\b(?:draft|rev\.?|revision|revised)\b|\d{1,2}/\d{1,2}/\d{2,4}|\b20\d{2}\b',
+        caseSensitive: false,
+      ).hasMatch(line);
+      final isContact = line.contains('@') ||
+          RegExp(r'\+?\d[\d\s\-\(\)]{6,}\d').hasMatch(line) ||
+          RegExp(r'\b(?:email|tel|phone|cell|fax|street|ave|road|box)\b', caseSensitive: false).hasMatch(line);
+
+      if (copyright.isEmpty && isCopyright) {
+        copyright = line;
+      } else if (draftDate.isEmpty && isDraft && !isContact) {
+        draftDate = line;
+      } else if (isContact) {
+        contactLines.add(line);
+      } else if (source.isEmpty && draftDate.isEmpty && copyright.isEmpty && contactLines.isEmpty) {
+        source = line;
+      } else {
+        contactLines.add(line);
+      }
+    }
+
     return TitlePageMetadata(
       title: lines.isNotEmpty ? lines[0] : '',
       credit: lines.length > 1 ? lines[1] : 'Written by',
       author: lines.length > 2 ? lines[2] : '',
-      draftDate: lines.length > 3 ? lines[3] : '',
-      contact: lines.length > 4 ? lines.sublist(4).join('\n') : '',
+      source: source,
+      draftDate: draftDate,
+      contact: contactLines.join('\n'),
+      copyright: copyright,
     );
   }
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fountain Syntax Guide — EighthPage Desktop Studio</title>
-  <meta name="description" content="Write WGA-paginated screenplays in plain-text Fountain (.fountain) with scene headings, character cues, extensions, and dual dialogue in EighthPage." />
+  <meta name="description" content="Complete reference for the plain-text Fountain (.fountain) screenplay syntax supported by EighthPage: title pages, scene headings, scene numbers, dual dialogue, inline formatting, lyrics, notes, and safe round-trip saving." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="author" content="Eighth Tech" />
   <link rel="canonical" href="https://www.eighthpage.app/guide/fountain" />
@@ -13,24 +13,24 @@
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="EighthPage" />
   <meta property="og:title" content="Fountain Syntax Guide — EighthPage Desktop Studio" />
-  <meta property="og:description" content="Write WGA-paginated screenplays in plain-text Fountain (.fountain) with scene headings, character cues, extensions, and dual dialogue in EighthPage." />
+  <meta property="og:description" content="Complete reference for Fountain (.fountain) screenplay syntax in EighthPage: title pages, scene numbers, dual dialogue, inline formatting, forced elements, and round-trip serialization." />
   <meta property="og:url" content="https://www.eighthpage.app/guide/fountain" />
   <meta property="og:image" content="https://www.eighthpage.app/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Fountain Syntax Guide — EighthPage Desktop Studio" />
-  <meta name="twitter:description" content="Write WGA-paginated screenplays in plain-text Fountain (.fountain) with scene headings, character cues, extensions, and dual dialogue in EighthPage." />
+  <meta name="twitter:description" content="Reference guide for plain-text Fountain screenplay formatting in EighthPage on Linux, Windows, and macOS." />
   <meta name="twitter:image" content="https://www.eighthpage.app/og-card.png" />
   <link rel="stylesheet" href="/style.css" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "Working with Fountain",
-    "description": "Write WGA-paginated screenplays in plain-text Fountain (.fountain) with scene headings, character cues, extensions, and dual dialogue in EighthPage.",
+    "headline": "Fountain Syntax Guide for EighthPage",
+    "description": "Complete reference for the plain-text Fountain (.fountain) screenplay syntax supported by EighthPage: title pages, scene headings, scene numbers, dual dialogue, inline formatting, lyrics, notes, and safe round-trip saving.",
     "url": "https://www.eighthpage.app/guide/fountain",
-    "dateModified": "2026-12-15",
+    "dateModified": "2026-12-17",
     "author": {
       "@type": "Organization",
       "name": "Eighth Tech"
@@ -75,7 +75,7 @@
     <div class="page-header">
       <span class="kicker">GUIDE 01 • FOUNTAIN SYNTAX</span>
       <h1>Working with Fountain</h1>
-      <p class="lead">A quick look at the plain-text format EighthPage uses. Scripts save as clean UTF-8 .fountain files and format into WGA US Letter blocks as you type.</p>
+      <p class="lead">EighthPage saves every screenplay as clean UTF-8 plain text (<code>.fountain</code>) and paginates it into WGA US Letter script blocks offline. Below is the exact Fountain syntax implemented by EighthPage's parser, serializer, and editor.</p>
     </div>
 
     <div class="doc-layout">
@@ -84,7 +84,7 @@
         <ul>
           <li><a href="/guide">Guide Overview</a></li>
           <li><a href="/guide/fountain" style="color: var(--text); border-left-color: var(--text); font-weight: 600;">Fountain Syntax</a></li>
-          <li><a href="/guide/pdf-import">PDF & Text Import</a></li>
+          <li><a href="/guide/pdf-import">PDF &amp; Text Import</a></li>
           <li><a href="/guide/shortcuts">Keyboard Shortcuts</a></li>
           <li><a href="/guide/licensing">Offline Key Activation</a></li>
         </ul>
@@ -92,16 +92,23 @@
 
       <div class="doc-main">
         <section>
-          <h2>Basic Scene &amp; Dialogue Structure</h2>
-          <p style="color: var(--muted);">Title page metadata sits at the top of the file, followed by scene headings (<code>INT.</code> / <code>EXT.</code>), action lines, uppercase character cues, parentheticals, and transitions:</p>
+          <h2>Complete Script Example</h2>
+          <p style="color: var(--muted);">A valid <code>.fountain</code> file starts with optional title-page metadata followed by a blank line, then standard screenplay blocks separated by blank lines:</p>
           <div class="code-box">Title: LATE TRAIN
 Credit: Written by
 Author: Eighth Tech
 Draft date: December 2026
+Contact:
+   Eighth Tech
+   support@eighthpage.app
 
-INT. SUBWAY PLATFORM - NIGHT
+# ACT I
 
-Fluorescent tubes flicker above wet concrete.
+= Cole waits for a late-night courier and realizes he is being followed.
+
+INT. SUBWAY PLATFORM - NIGHT #1#
+
+Fluorescent tubes flicker above *wet concrete*. A distant horn echoes.
 
 DETECTIVE COLE (40s) checks his watch.
 
@@ -109,22 +116,231 @@ COLE
 (under his breath)
 The last train is three minutes behind schedule.
 
+MARA (V.O.)
+Check the corridor before you unlock the door.
+
+TOMAS ^
+(whispering)
+Nobody's on this floor.
+
+&gt; MEANWHILE &lt;
+
 CUT TO:</div>
         </section>
 
         <section>
-          <h2>Extensions &amp; Dual Dialogue</h2>
-          <p style="color: var(--muted);">Character extensions (<code>(V.O.)</code>, <code>(O.S.)</code>) and simultaneous dual dialogue (<code>^</code>) format cleanly in the same plain-text flow:</p>
-          <div class="code-box">MARA (V.O.)
-Check the corridor before you unlock the door.
+          <h2>Quick Reference Table</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Element</th>
+                <th>Syntax</th>
+                <th>Parser Rule</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Scene Heading</strong></td>
+                <td><code>INT. LOBBY - DAY</code></td>
+                <td>Preceded by a blank line; starts with <code>INT.</code>, <code>EXT.</code>, <code>EST.</code>, <code>INT./EXT.</code>, <code>INT/EXT.</code>, <code>I/E.</code>, or space variants (<code>INT </code>, <code>EXT </code>, <code>EST </code>, <code>I/E </code>).</td>
+              </tr>
+              <tr>
+                <td><strong>Forced Scene Heading</strong></td>
+                <td><code>.MONTAGE - HARBOR</code></td>
+                <td>Leading single period (<code>.</code>, not <code>..</code>) preceded by a blank line. Auto-uppercased.</td>
+              </tr>
+              <tr>
+                <td><strong>Scene Number</strong></td>
+                <td><code>INT. LOBBY - DAY #12A#</code></td>
+                <td>Whitespace followed by <code>#number#</code> at the end of a scene heading.</td>
+              </tr>
+              <tr>
+                <td><strong>Action</strong></td>
+                <td>Plain text paragraph</td>
+                <td>Any line not matched as another element; consecutive lines merge into one block. Prefix <code>!</code> to force action.</td>
+              </tr>
+              <tr>
+                <td><strong>Character Cue</strong></td>
+                <td><code>MARA (V.O.)</code></td>
+                <td>All-uppercase line with at least one letter, after a blank line and before a non-blank line. Prefix <code>@</code> to force mixed-case or non-letter cues.</td>
+              </tr>
+              <tr>
+                <td><strong>Dual Dialogue</strong></td>
+                <td><code>TOMAS ^</code></td>
+                <td>Trailing caret (<code>^</code>) on the second speaker's character cue.</td>
+              </tr>
+              <tr>
+                <td><strong>Parenthetical</strong></td>
+                <td><code>(beat)</code></td>
+                <td>Inside a dialogue block; starts with <code>(</code> and ends with <code>)</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Dialogue</strong></td>
+                <td>Line below cue</td>
+                <td>Any non-blank line after a character cue until the next blank line.</td>
+              </tr>
+              <tr>
+                <td><strong>Transition</strong></td>
+                <td><code>CUT TO:</code></td>
+                <td>After a blank line: <code>FADE IN:</code>, <code>FADE OUT.</code>, <code>FADE TO BLACK.</code>, uppercase ending in <code>TO:</code>, or forced with leading <code>&gt;</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Centered Text</strong></td>
+                <td><code>&gt; THE END &lt;</code></td>
+                <td>Starts with <code>&gt;</code> and ends with <code>&lt;</code> on the same line.</td>
+              </tr>
+              <tr>
+                <td><strong>Lyrics</strong></td>
+                <td><code>~ Rain on the roof</code></td>
+                <td>Starts with a tilde (<code>~</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>Section</strong></td>
+                <td><code># ACT II</code></td>
+                <td>Starts with <code>#</code> after a blank line.</td>
+              </tr>
+              <tr>
+                <td><strong>Synopsis</strong></td>
+                <td><code>= Cole misses the train</code></td>
+                <td>Starts with <code>=</code> after a blank line.</td>
+              </tr>
+              <tr>
+                <td><strong>Page Break</strong></td>
+                <td><code>===</code></td>
+                <td>Three or more equals signs on their own line.</td>
+              </tr>
+              <tr>
+                <td><strong>Inline Note</strong></td>
+                <td><code>[[verify timeline]]</code></td>
+                <td>Double square brackets; rendered inline in muted italics in the editor.</td>
+              </tr>
+              <tr>
+                <td><strong>Boneyard Comment</strong></td>
+                <td><code>/* cut later */</code></td>
+                <td>Isolated single-line comment stripped during import.</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
 
-TOMAS
-I already checked it.
+        <section>
+          <h2>Title Page Frontmatter</h2>
+          <p style="color: var(--muted);">Place metadata key-value pairs at the very top of the file (leading blank lines are ignored). Stop the title page block with a single blank line before your first scene or section. Key names are case-insensitive:</p>
+          <ul>
+            <li><strong>Supported fields:</strong> <code>Title</code>, <code>Credit</code>, <code>Author</code>, <code>Source</code>, <code>Draft date</code>, <code>Contact</code>, <code>Copyright</code>, and <code>Notes</code>.</li>
+            <li><strong>Accepted aliases:</strong> <code>Authors</code> maps to <code>Author</code>, and <code>Date</code> maps to <code>Draft date</code> when saved back out.</li>
+            <li><strong>Multi-line values:</strong> Indent continuation lines with at least three spaces (<code>   </code>) or a tab (<code>\t</code>).</li>
+            <li><strong>Default credit:</strong> If you leave <code>Credit</code> empty while providing a title or author, EighthPage defaults it to <code>Written by</code>.</li>
+          </ul>
+          <div class="code-box">Title:
+   MIDNIGHT
+   COURIER
+Credit: Written by
+Authors:
+   Jane Doe
+   John Smith
+Source: Based on the short story "Last Stop"
+Date: December 17, 2026
+Copyright: (c) 2026 Jane Doe
+Notes: Table-read draft</div>
+        </section>
+
+        <section>
+          <h2>Scene Headings, Scene Numbers &amp; Forced Elements</h2>
+          <p style="color: var(--muted);">Standard scene prefixes match case-insensitively at the start of a line after a blank line (<code>INT.</code>, <code>EXT.</code>, <code>EST.</code>, <code>INT./EXT.</code>, <code>INT/EXT.</code>, <code>I/E.</code>, or the space-separated forms <code>INT </code>, <code>EXT </code>, <code>EST </code>, <code>I/E </code>). EighthPage uppercases the heading and extracts trailing scene numbers when preceded by at least one space (<code> #4B#</code>):</p>
+          <div class="code-box">INT./EXT. DELIVERY VAN - DAWN #4A#
+
+.HALLWAY - CONTINUOUS #4B#
+
+!INT. SIGN painted on the brick wall stays an action line.
+
+@911 OPERATOR
+Stay on the line.
+
+&gt; IRIS OUT.</div>
+          <p style="color: var(--muted); margin-top: 12px;">Use <code>.</code> to force non-standard sluglines, <code>!</code> to force an action line that would otherwise look like a scene heading or transition, <code>@</code> to force mixed-case or numeric character cues (such as <code>@McCLANE</code>), and <code>&gt;</code> (without a closing <code>&lt;</code>) for custom transitions.</p>
+        </section>
+
+        <section>
+          <h2>Dual Dialogue, Parentheticals &amp; Lyrics</h2>
+          <p style="color: var(--muted);">Every character cue needs a blank line before it and at least one non-blank line directly below it. Any line inside the dialogue block wrapped in parentheses (<code>(beat)</code>, <code>(softly)</code>) formats as a parenthetical. Extensions such as <code>(V.O.)</code>, <code>(O.S.)</code>, and <code>(CONT'D)</code> stay directly on the character cue line. To place two characters side by side in dual dialogue, add <code>^</code> after the second speaker's cue:</p>
+          <div class="code-box">MARA (O.S.)
+Take the stairwell on the left.
 
 TOMAS ^
-(whispering)
-Nobody's on this floor.</div>
+(out of breath)
+It's bolted from the outside.
+
+~ Somewhere down the hall a radio plays softly.</div>
+          <p style="color: var(--muted); margin-top: 12px;">Keep a blank line between the first speaker's dialogue and the second speaker's <code>^</code> cue so the parser treats the second cue as a fresh character block rather than another dialogue line.</p>
         </section>
+
+        <section>
+          <h2>Inline Formatting, Notes &amp; Comments</h2>
+          <p style="color: var(--muted);">Inside script blocks, EighthPage parses inline Fountain emphasis markers and escapes without altering your underlying plain text:</p>
+          <ul>
+            <li><strong>Bold &amp; italic:</strong> <code>***bold italic***</code>, <code>**bold**</code>, <code>*italic*</code>, and <code>_underline_</code>.</li>
+            <li><strong>Escaped literals:</strong> <code>\*</code>, <code>\_</code>, and <code>\|</code> render as plain <code>*</code>, <code>_</code>, and <code>|</code> characters.</li>
+            <li><strong>Inline notes:</strong> Text wrapped in <code>[[double brackets]]</code> stays visible inside the editor in muted italics so revision reminders never disappear while drafting.</li>
+            <li><strong>Boneyard comments:</strong> Isolated single-line <code>/* comment */</code> lines are skipped on import. Multi-line boneyard blocks spanning several lines are not currently stripped by the parser, so keep comments to one line or move cut beats into <code>[[notes]]</code>.</li>
+          </ul>
+          <div class="code-box">She slides the **sealed folder** across the table. *Neither* speaks.
+
+She checks the _third_ lock [[confirm whether key is brass or steel]].
+
+/* Alternate opening saved in draft 1 */
+
+It reads: \*NO ENTRY\*.</div>
+        </section>
+
+        <section>
+          <h2>Sections, Synopses &amp; Page Breaks</h2>
+          <p style="color: var(--muted);">Use structural markers after a blank line to organize acts and sequences alongside your script, and force manual page breaks wherever you need a hard cut before a new sequence:</p>
+          <div class="code-box"># ACT II
+
+## Sequence 3: The Exchange
+
+= Mara trades the drive for the locker key before police arrive.
+
+===
+
+EXT. FERRY TERMINAL - MORNING</div>
+        </section>
+
+        <section>
+          <h2>How EighthPage Saves &amp; Round-Trips Files</h2>
+          <p style="color: var(--muted);">When you save a script in EighthPage, the serializer normalizes Windows (<code>\r\n</code>) and legacy Mac (<code>\r</code>) line endings to Unix <code>\n</code>, ends the file with a trailing newline, and protects your element types automatically so re-opening the file parses identically:</p>
+          <ul>
+            <li><strong>Non-standard scene headings</strong> automatically save with a leading <code>.</code> prefix, and scene numbers append as <code> #number#</code>.</li>
+            <li><strong>Ambiguous action lines</strong> starting with a scene prefix (like <code>INT.</code>) or ending as uppercase <code>TO:</code> automatically save with a leading <code>!</code> prefix.</li>
+            <li><strong>Letterless character cues</strong> automatically save with a leading <code>@</code> prefix, and dual dialogue cues save with trailing <code> ^</code>.</li>
+            <li><strong>Dialogue spacing</strong> stays tight with single line breaks between character cues, parentheticals, and dialogue lines, while blank lines separate distinct blocks.</li>
+          </ul>
+          <p style="color: var(--muted); margin-top: 12px;">Because <code>.fountain</code> files are plain text, you can commit them to Git, open them in any code editor, or move between EighthPage and Final Draft (<code>.fdx</code>) anytime. Compare workflows on <a href="/compare" style="color: var(--text);">EighthPage vs Final Draft</a>, or grab the desktop build on the <a href="/download" style="color: var(--text);">Download page</a>.</p>
+        </section>
+
+        <section>
+          <h2>Common Formatting Questions</h2>
+          <div class="grid">
+            <div class="card">
+              <h3>Why did my character cue stay an action line?</h3>
+              <p>A character cue requires a blank line above it, no lowercase letters (unless prefixed with <code>@</code>), and a non-blank dialogue or parenthetical line immediately underneath.</p>
+            </div>
+            <div class="card">
+              <h3>Why didn't my scene number show up?</h3>
+              <p>Include at least one space before the opening hash (<code>INT. BAR - NIGHT #7#</code>). Numbers glued directly to the heading text without a space are treated as part of the location name.</p>
+            </div>
+            <div class="card">
+              <h3>Are EighthPage .fountain files portable?</h3>
+              <p>Yes. EighthPage writes standard UTF-8 Fountain syntax with no proprietary wrappers or binary lock-in—every draft stays readable in any text editor or Fountain-compatible app.</p>
+            </div>
+            <div class="card">
+              <h3>Can I import existing PDFs or Final Draft files?</h3>
+              <p>Yes. See <a href="/guide/pdf-import" style="color: var(--text);">PDF &amp; Text Import</a> for converting shooting-script PDFs, plain text, and <code>.fdx</code> scripts into clean <code>.fountain</code> drafts.</p>
+            </div>
+          </div>
+        </section>
+
         <div class="cta-row" style="justify-content: space-between;">
           <a class="btn btn-secondary" href="/guide">&larr; All Guide Topics</a>
           <a class="btn btn-primary" href="/guide/pdf-import">Next: Importing an Existing Script &rarr;</a>
@@ -182,5 +398,4 @@ Nobody's on this floor.</div>
     </div>
   </footer>
 </body>
-<!-- build: 2026-12-14T23:40:43Z -->
 </html>

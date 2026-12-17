@@ -343,7 +343,7 @@ class WgaPdfExporter {
                         ),
                       if (lineHasRevision)
                         pw.Positioned(
-                          right: 54.0,
+                          right: 20.0,
                           top: 0,
                           child: pw.Text(
                             '*',

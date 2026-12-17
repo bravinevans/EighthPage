@@ -156,7 +156,7 @@ class PdfTextImporter {
       }
     }
 
-    final joined = pageOutputs.join('\n\n').trim();
+    final joined = pageOutputs.join('\n\f\n').trim();
     if (joined.isNotEmpty) {
       return joined;
     }
@@ -348,13 +348,6 @@ class PdfTextImporter {
 
         final text = decodedBuf.toString();
         if (text.isEmpty) return;
-
-        // Skip top-right running page numbers (e.g., "2.", "3.")
-        if (tmY > 742.0 &&
-            tmX > 470.0 &&
-            RegExp(r'^\d+\.?$').hasMatch(text.trim())) {
-          return;
-        }
 
         const charWidth = 7.2; // 12pt Courier monospace width
         const leftMargin = 72.0;

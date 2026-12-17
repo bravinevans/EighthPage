@@ -1,6 +1,8 @@
 import '../models/screenplay_document.dart';
 import '../models/screenplay_element.dart';
 import '../models/title_page_metadata.dart';
+import '../pagination/wga_paginator.dart';
+import '../services/production_tools_service.dart';
 
 class SmartTextImporter {
   static final RegExp _numberedSceneRegex = RegExp(
@@ -41,6 +43,27 @@ class SmartTextImporter {
     caseSensitive: false,
   );
 
+  static final RegExp _revHeaderWithPageRegex = RegExp(
+    r'^(?:.+?\s+)??((?:(?:2nd|second|double)\s+)?(?:white|blue|pink|yellow|green|goldenrod|buff|salmon|cherry|tan))\s+(?:rev\.?|revision|revised|draft)(?:\s*\(([^()]*\d[^()]*)\)|\s+(\d{1,2}/\d{1,2}/\d{2,4}))?\s+[A-Z]?\d+[A-Z]?\.?$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _revDateParenHeaderRegex = RegExp(
+    r'^(\d{1,2}/\d{1,2}/\d{2,4})\s*\(\s*((?:(?:2nd|second|double)\s+)?(?:white|blue|pink|yellow|green|goldenrod|buff|salmon|cherry|tan)(?:\s+(?:rev\.?|revision|draft))?)\s*\)\s*[A-Z]?\d+[A-Z]?\.?$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _revBannerRegex = RegExp(
+    r'\b((?:(?:2nd|second|double)[\s\-]+)?(?:blue|pink|yellow|green|goldenrod|buff|salmon|cherry|tan))\s+(?:rev\.?|revision|revised|draft)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _trailingSceneNumAndStarRegex = RegExp(
+    r'\s{4,}[A-Z]?\d+(?:[\.\-]?[A-Z0-9]+)?\.?\s*(\**)$',
+  );
+
+  static final RegExp _trailingStarRegex = RegExp(r'\s+\*+$');
+
   static final RegExp _creditLineRegex = RegExp(
     r'^(written by|screenplay by|story by|teleplay by|by)$',
     caseSensitive: false,
@@ -70,6 +93,97 @@ class SmartTextImporter {
     int counter = 0;
     String nextId() => 'el_${counter++}';
 
+    String? detectedRevColorKey = parsedTitle.revisionColorKey;
+    String? currentPageRevColorKey = parsedTitle.revisionColorKey;
+    String detectedRevDate = parsedTitle.revisionDate;
+    bool hasAnyAsterisk = false;
+    final pendingRevColorIndices = <int>[];
+
+    void recordHeaderRevision(String line) {
+      final revInfo = _parseRevisionHeaderInfo(line);
+      if (revInfo == null) return;
+      if (revInfo.colorKey != null) {
+        currentPageRevColorKey = revInfo.colorKey;
+        detectedRevColorKey = revInfo.colorKey;
+      }
+      if (revInfo.date.isNotEmpty) {
+        detectedRevDate = revInfo.date;
+      }
+    }
+
+    void addSingleElement(
+      ScreenplayElementType type,
+      String text, {
+      String? sceneNumber,
+      required bool revised,
+    }) {
+      final idx = elements.length;
+      Set<int> revLines = const <int>{};
+      String? revColor;
+      if (revised) {
+        hasAnyAsterisk = true;
+        final maxChars = WgaPaginator.maxCharsForType(
+          type,
+          compactColumn: false,
+          text: text,
+        );
+        final wrappedCount = WgaPaginator.wrapText(text, maxChars).length;
+        final count = wrappedCount < 1 ? 1 : wrappedCount;
+        revLines = {for (int li = 0; li < count; li++) li};
+        if (currentPageRevColorKey != null) {
+          revColor = currentPageRevColorKey;
+        } else {
+          pendingRevColorIndices.add(idx);
+          revColor = 'blue';
+        }
+      }
+      elements.add(
+        ScreenplayElement(
+          id: nextId(),
+          type: type,
+          text: text,
+          sceneNumber: sceneNumber,
+          revisionColorKey: revColor,
+          revisedLines: revLines,
+        ),
+      );
+    }
+
+    void addPartElement(
+      ScreenplayElementType type,
+      List<({String text, bool revised, String? colorKey})> parts,
+    ) {
+      if (parts.isEmpty) return;
+      final joined = _joinWrappedLines(parts.map((p) => p.text).toList());
+      final revLines = _mapPartRevisionsToWrappedLines(
+        type: type,
+        joinedText: joined,
+        parts: parts,
+      );
+      String? revColor;
+      if (revLines.isNotEmpty) {
+        hasAnyAsterisk = true;
+        for (final p in parts) {
+          if (p.revised && p.colorKey != null) {
+            revColor = p.colorKey;
+          }
+        }
+        if (revColor == null) {
+          pendingRevColorIndices.add(elements.length);
+          revColor = 'blue';
+        }
+      }
+      elements.add(
+        ScreenplayElement(
+          id: nextId(),
+          type: type,
+          text: joined,
+          revisionColorKey: revColor,
+          revisedLines: revLines,
+        ),
+      );
+    }
+
     bool seenTheEnd = false;
     int elementsAfterEnd = 0;
 
@@ -77,13 +191,15 @@ class SmartTextImporter {
     while (i < rawLines.length) {
       final rawLine = rawLines[i];
       final indent = _leadingSpaces(rawLine);
-      final line = _cleanLine(rawLine);
+      final parsedLine = _stripLineAndDetectRevision(rawLine);
+      final line = parsedLine.text;
       if (line.isEmpty) {
         i++;
         continue;
       }
 
       if (_isNoiseOrHeaderLine(line)) {
+        recordHeaderRevision(line);
         i++;
         continue;
       }
@@ -105,12 +221,10 @@ class SmartTextImporter {
       final lower = line.toLowerCase();
 
       if (lower == 'the end' || lower == 'the end.') {
-        elements.add(
-          ScreenplayElement(
-            id: nextId(),
-            type: ScreenplayElementType.centered,
-            text: 'THE END',
-          ),
+        addSingleElement(
+          ScreenplayElementType.centered,
+          'THE END',
+          revised: parsedLine.hasAsterisk,
         );
         if (elements.length >= 8) {
           seenTheEnd = true;
@@ -121,34 +235,28 @@ class SmartTextImporter {
 
       // Transitions
       if (lower == 'fade in' || lower == 'fade in:') {
-        elements.add(
-          ScreenplayElement(
-            id: nextId(),
-            type: ScreenplayElementType.transition,
-            text: 'FADE IN:',
-          ),
+        addSingleElement(
+          ScreenplayElementType.transition,
+          'FADE IN:',
+          revised: parsedLine.hasAsterisk,
         );
         i++;
         continue;
       }
       if (lower == 'fade out' || lower == 'fade out.') {
-        elements.add(
-          ScreenplayElement(
-            id: nextId(),
-            type: ScreenplayElementType.transition,
-            text: 'FADE OUT.',
-          ),
+        addSingleElement(
+          ScreenplayElementType.transition,
+          'FADE OUT.',
+          revised: parsedLine.hasAsterisk,
         );
         i++;
         continue;
       }
       if (lower == 'fade to black' || lower == 'fade to black.') {
-        elements.add(
-          ScreenplayElement(
-            id: nextId(),
-            type: ScreenplayElementType.transition,
-            text: 'FADE TO BLACK.',
-          ),
+        addSingleElement(
+          ScreenplayElementType.transition,
+          'FADE TO BLACK.',
+          revised: parsedLine.hasAsterisk,
         );
         i++;
         continue;
@@ -158,12 +266,10 @@ class SmartTextImporter {
               RegExp(r'^[A-Za-z ]{2,24}\s+to:?$', caseSensitive: false)
                   .hasMatch(line))) {
         final clean = line.endsWith(':') ? line : '$line:';
-        elements.add(
-          ScreenplayElement(
-            id: nextId(),
-            type: ScreenplayElementType.transition,
-            text: clean.toUpperCase(),
-          ),
+        addSingleElement(
+          ScreenplayElementType.transition,
+          clean.toUpperCase(),
+          revised: parsedLine.hasAsterisk,
         );
         i++;
         continue;
@@ -172,13 +278,11 @@ class SmartTextImporter {
       // Scene Headings (numbered shooting-script headings & standard headings)
       final sceneInfo = _isSceneHeadingLine(line);
       if (sceneInfo != null) {
-        elements.add(
-          ScreenplayElement(
-            id: nextId(),
-            type: ScreenplayElementType.sceneHeading,
-            text: sceneInfo.text,
-            sceneNumber: sceneInfo.sceneNumber,
-          ),
+        addSingleElement(
+          ScreenplayElementType.sceneHeading,
+          sceneInfo.text,
+          sceneNumber: sceneInfo.sceneNumber,
+          revised: parsedLine.hasAsterisk,
         );
         i++;
         continue;
@@ -189,39 +293,31 @@ class SmartTextImporter {
       if (colonMatch != null) {
         final speaker = _normalizeCharacterCue(colonMatch.group(1)!);
         final speech = colonMatch.group(2)!.trim();
-        elements.add(
-          ScreenplayElement(
-            id: nextId(),
-            type: ScreenplayElementType.character,
-            text: speaker,
-          ),
+        addSingleElement(
+          ScreenplayElementType.character,
+          speaker,
+          revised: parsedLine.hasAsterisk,
         );
         final parenMatch = _leadingParenRegex.firstMatch(speech);
         if (parenMatch != null) {
-          elements.add(
-            ScreenplayElement(
-              id: nextId(),
-              type: ScreenplayElementType.parenthetical,
-              text: '(${parenMatch.group(1)!.trim()})',
-            ),
+          addSingleElement(
+            ScreenplayElementType.parenthetical,
+            '(${parenMatch.group(1)!.trim()})',
+            revised: parsedLine.hasAsterisk,
           );
           final remainder = parenMatch.group(2)!.trim();
           if (remainder.isNotEmpty) {
-            elements.add(
-              ScreenplayElement(
-                id: nextId(),
-                type: ScreenplayElementType.dialogue,
-                text: remainder,
-              ),
+            addSingleElement(
+              ScreenplayElementType.dialogue,
+              remainder,
+              revised: parsedLine.hasAsterisk,
             );
           }
         } else {
-          elements.add(
-            ScreenplayElement(
-              id: nextId(),
-              type: ScreenplayElementType.dialogue,
-              text: speech,
-            ),
+          addSingleElement(
+            ScreenplayElementType.dialogue,
+            speech,
+            revised: parsedLine.hasAsterisk,
           );
         }
         i++;
@@ -232,31 +328,25 @@ class SmartTextImporter {
       if (_isLikelyCharacterCue(line, indent: indent, lines: rawLines, index: i)) {
         final speaker = _normalizeCharacterCue(line);
         if (speaker.isNotEmpty) {
-          elements.add(
-            ScreenplayElement(
-              id: nextId(),
-              type: ScreenplayElementType.character,
-              text: speaker,
-            ),
+          addSingleElement(
+            ScreenplayElementType.character,
+            speaker,
+            revised: parsedLine.hasAsterisk,
           );
           i++;
-          final dialogueParts = <String>[];
+          final dialogueParts =
+              <({String text, bool revised, String? colorKey})>[];
           void flushDialogue() {
             if (dialogueParts.isEmpty) return;
-            elements.add(
-              ScreenplayElement(
-                id: nextId(),
-                type: ScreenplayElementType.dialogue,
-                text: _joinWrappedLines(dialogueParts),
-              ),
-            );
+            addPartElement(ScreenplayElementType.dialogue, dialogueParts);
             dialogueParts.clear();
           }
 
           while (i < rawLines.length) {
             final nextRaw = rawLines[i];
             final nextIndent = _leadingSpaces(nextRaw);
-            final nextLine = _cleanLine(nextRaw);
+            final nextParsed = _stripLineAndDetectRevision(nextRaw);
+            final nextLine = nextParsed.text;
             if (nextLine.isEmpty) {
               // In pdftotext -layout, a blank line between parenthetical and dialogue or between
               // two dialogue lines of the same indented block can occur across page breaks.
@@ -273,6 +363,7 @@ class SmartTextImporter {
               break;
             }
             if (_isNoiseOrHeaderLine(nextLine)) {
+              recordHeaderRevision(nextLine);
               i++;
               continue;
             }
@@ -284,15 +375,17 @@ class SmartTextImporter {
             }
             if (nextLine.startsWith('(') && nextLine.endsWith(')')) {
               flushDialogue();
-              elements.add(
-                ScreenplayElement(
-                  id: nextId(),
-                  type: ScreenplayElementType.parenthetical,
-                  text: nextLine,
-                ),
+              addSingleElement(
+                ScreenplayElementType.parenthetical,
+                nextLine,
+                revised: nextParsed.hasAsterisk,
               );
             } else {
-              dialogueParts.add(nextLine);
+              dialogueParts.add((
+                text: nextLine,
+                revised: nextParsed.hasAsterisk,
+                colorKey: currentPageRevColorKey,
+              ));
             }
             i++;
           }
@@ -302,14 +395,22 @@ class SmartTextImporter {
       }
 
       // Action paragraph: unwrap contiguous soft-wrapped lines at similar action margin
-      final actionParts = <String>[line];
+      final actionParts = <({String text, bool revised, String? colorKey})>[
+        (
+          text: line,
+          revised: parsedLine.hasAsterisk,
+          colorKey: currentPageRevColorKey,
+        ),
+      ];
       i++;
       while (i < rawLines.length) {
         final nextRaw = rawLines[i];
         final nextIndent = _leadingSpaces(nextRaw);
-        final nextLine = _cleanLine(nextRaw);
+        final nextParsed = _stripLineAndDetectRevision(nextRaw);
+        final nextLine = nextParsed.text;
         if (nextLine.isEmpty) break;
         if (_isNoiseOrHeaderLine(nextLine)) {
+          recordHeaderRevision(nextLine);
           i++;
           continue;
         }
@@ -335,17 +436,25 @@ class SmartTextImporter {
           break;
         }
         if (RegExp(r'^[A-Z][A-Z ]{1,24}\s+TO:$').hasMatch(nextLine)) break;
-        actionParts.add(nextLine);
+        actionParts.add((
+          text: nextLine,
+          revised: nextParsed.hasAsterisk,
+          colorKey: currentPageRevColorKey,
+        ));
         i++;
       }
 
-      elements.add(
-        ScreenplayElement(
-          id: nextId(),
-          type: ScreenplayElementType.action,
-          text: _joinWrappedLines(actionParts),
-        ),
-      );
+      addPartElement(ScreenplayElementType.action, actionParts);
+    }
+
+    final resolvedActiveRevKey =
+        detectedRevColorKey ?? (hasAnyAsterisk ? 'blue' : 'white');
+    if (pendingRevColorIndices.isNotEmpty) {
+      for (final idx in pendingRevColorIndices) {
+        elements[idx] = elements[idx].copyWith(
+          revisionColorKey: resolvedActiveRevKey,
+        );
+      }
     }
 
     return ScreenplayDocument(
@@ -361,13 +470,19 @@ class SmartTextImporter {
               ),
             ]
           : elements,
+      activeRevisionKey: resolvedActiveRevKey,
+      revisionDate: detectedRevDate,
       isDirty: true,
       lastModified: lastModified,
     );
   }
 
-  static ({TitlePageMetadata metadata, int bodyStartIndex})
-      _extractTitlePageAndStartIndex(
+  static ({
+    TitlePageMetadata metadata,
+    int bodyStartIndex,
+    String? revisionColorKey,
+    String revisionDate,
+  }) _extractTitlePageAndStartIndex(
     List<String> rawLines, {
     required String fallbackTitle,
     required bool hasFormFeed,
@@ -390,6 +505,8 @@ class SmartTextImporter {
       return (
         metadata: TitlePageMetadata(title: fallbackTitle),
         bodyStartIndex: 0,
+        revisionColorKey: null,
+        revisionDate: '',
       );
     }
 
@@ -404,6 +521,8 @@ class SmartTextImporter {
       return (
         metadata: TitlePageMetadata(title: fallbackTitle),
         bodyStartIndex: firstBodyIdx,
+        revisionColorKey: null,
+        revisionDate: '',
       );
     }
 
@@ -412,6 +531,8 @@ class SmartTextImporter {
     String author = '';
     String draftDate = '';
     String copyright = '';
+    String? revisionColorKey;
+    String revisionDate = '';
 
     int creditIdx = -1;
     for (int i = 0; i < frontLines.length; i++) {
@@ -426,6 +547,8 @@ class SmartTextImporter {
       return (
         metadata: TitlePageMetadata(title: fallbackTitle),
         bodyStartIndex: 0,
+        revisionColorKey: null,
+        revisionDate: '',
       );
     }
 
@@ -448,9 +571,9 @@ class SmartTextImporter {
     }
 
     for (final line in frontLines) {
-      if (copyright.isEmpty &&
-          (line.contains('©') ||
-              RegExp(r'\bcopyright\b', caseSensitive: false).hasMatch(line))) {
+      final isCopyright = line.contains('©') ||
+          RegExp(r'\bcopyright\b', caseSensitive: false).hasMatch(line);
+      if (copyright.isEmpty && isCopyright) {
         copyright = line;
       } else if (draftDate.isEmpty &&
           RegExp(r'\b(draft|rev\.?|revised|\d{1,2}/\d{1,2}/\d{2,4}|\b20\d{2}\b)\b',
@@ -459,6 +582,22 @@ class SmartTextImporter {
           line != title &&
           line != author) {
         draftDate = line;
+      }
+
+      if (!isCopyright && line != title && line != author) {
+        final revBannerMatch = _revBannerRegex.firstMatch(line);
+        if (revBannerMatch != null) {
+          final matchedKey = _revisionColorKeyFromPhrase(revBannerMatch.group(1)!);
+          if (matchedKey != null) {
+            revisionColorKey = matchedKey;
+          }
+          final dateMatch = RegExp(r'\(([^()]*\d[^()]*)\)').firstMatch(line) ??
+              RegExp(r'\b(\d{1,2}/\d{1,2}/\d{2,4})\b').firstMatch(line);
+          final matchedDate = dateMatch?.group(1)?.trim() ?? '';
+          if (matchedDate.isNotEmpty) {
+            revisionDate = matchedDate;
+          }
+        }
       }
     }
 
@@ -471,7 +610,134 @@ class SmartTextImporter {
         copyright: copyright,
       ),
       bodyStartIndex: firstBodyIdx,
+      revisionColorKey: revisionColorKey,
+      revisionDate: revisionDate,
     );
+  }
+
+  static ({String? colorKey, String date})? _parseRevisionHeaderInfo(String line) {
+    final m1 = _revHeaderWithPageRegex.firstMatch(line);
+    if (m1 != null) {
+      final colorKey = _revisionColorKeyFromPhrase(m1.group(1) ?? '');
+      final date = (m1.group(2) ?? m1.group(3) ?? '').trim();
+      return (colorKey: colorKey, date: date);
+    }
+    final m2 = _revDateParenHeaderRegex.firstMatch(line);
+    if (m2 != null) {
+      final date = (m2.group(1) ?? '').trim();
+      final colorKey = _revisionColorKeyFromPhrase(m2.group(2) ?? '');
+      return (colorKey: colorKey, date: date);
+    }
+    return null;
+  }
+
+  static String? _revisionColorKeyFromPhrase(String phrase) {
+    var cleaned = phrase
+        .replaceAll(
+          RegExp(
+            r'\b(?:rev\.|rev\b|revision\b|revised\b|draft\b)',
+            caseSensitive: false,
+          ),
+          ' ',
+        )
+        .replaceAll(RegExp(r'[.,;:]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .toLowerCase();
+    if (cleaned.isEmpty || cleaned == 'white') return null;
+
+    bool isSecond = false;
+    final secondPrefix = RegExp(r'^(?:2nd|second|double)[\s\-]+');
+    if (secondPrefix.hasMatch(cleaned)) {
+      isSecond = true;
+      cleaned = cleaned.replaceFirst(secondPrefix, '').trim();
+    }
+
+    if (isSecond) {
+      return switch (cleaned) {
+        'blue' => WgaRevisionColor.secondBlue.name,
+        'pink' => WgaRevisionColor.secondPink.name,
+        'yellow' => WgaRevisionColor.secondYellow.name,
+        'green' => WgaRevisionColor.secondGreen.name,
+        'goldenrod' => WgaRevisionColor.secondGoldenrod.name,
+        _ => null,
+      };
+    }
+
+    for (final c in WgaRevisionColor.values) {
+      if (c != WgaRevisionColor.white && c.name.toLowerCase() == cleaned) {
+        return c.name;
+      }
+    }
+    return null;
+  }
+
+  static Set<int> _mapPartRevisionsToWrappedLines({
+    required ScreenplayElementType type,
+    required String joinedText,
+    required List<({String text, bool revised, String? colorKey})> parts,
+  }) {
+    final revisedParts = parts.where((p) => p.revised).toList();
+    if (revisedParts.isEmpty) return const <int>{};
+
+    final maxChars = WgaPaginator.maxCharsForType(
+      type,
+      compactColumn: false,
+      text: joinedText,
+    );
+    final wrapped = WgaPaginator.wrapText(joinedText, maxChars);
+    if (wrapped.isEmpty) return const <int>{0};
+    if (revisedParts.length == parts.length) {
+      return {for (int i = 0; i < wrapped.length; i++) i};
+    }
+
+    final revisedSpans = <(int, int)>[];
+    final buf = StringBuffer();
+    for (final part in parts) {
+      final trimmed = part.text.trim();
+      if (trimmed.isEmpty) continue;
+      int start;
+      if (buf.isEmpty) {
+        start = 0;
+        buf.write(trimmed);
+      } else {
+        final prev = buf.toString();
+        if (prev.endsWith('-') && !prev.endsWith('--')) {
+          start = prev.length;
+          buf.write(trimmed);
+        } else {
+          start = prev.length + 1;
+          buf.write(' $trimmed');
+        }
+      }
+      final end = start + trimmed.length;
+      if (part.revised) {
+        revisedSpans.add((start, end));
+      }
+    }
+
+    final result = <int>{};
+    int cursor = 0;
+    for (int li = 0; li < wrapped.length; li++) {
+      final needle = wrapped[li].trim();
+      if (needle.isEmpty) continue;
+      final idx = joinedText.indexOf(needle, cursor);
+      if (idx < 0) {
+        return {for (int i = 0; i < wrapped.length; i++) i};
+      }
+      final lineStart = idx;
+      final lineEnd = idx + needle.length;
+      cursor = lineEnd;
+      for (final (spanStart, spanEnd) in revisedSpans) {
+        if (lineStart < spanEnd && lineEnd > spanStart) {
+          result.add(li);
+          break;
+        }
+      }
+    }
+    return result.isNotEmpty
+        ? result
+        : {for (int i = 0; i < wrapped.length; i++) i};
   }
 
   static ({String text, String? sceneNumber})? _isSceneHeadingLine(String line) {
@@ -529,26 +795,36 @@ class SmartTextImporter {
     return count;
   }
 
-  static String _cleanLine(String rawLine) {
+  static ({String text, bool hasAsterisk}) _stripLineAndDetectRevision(
+    String rawLine,
+  ) {
     var s = rawLine.trim();
-    if (s.isEmpty) return '';
+    if (s.isEmpty) return (text: '', hasAsterisk: false);
+    bool hasAsterisk = false;
     // Strip right-margin shooting-script scene numbers (e.g. "        158." or "      159 *")
-    s = s
-        .replaceFirst(
-          RegExp(r'\s{4,}[A-Z]?\d+(?:[\.\-]?[A-Z0-9]+)?\.?\s*\**$'),
-          '',
-        )
-        .trim();
+    final sceneNumMatch = _trailingSceneNumAndStarRegex.firstMatch(s);
+    if (sceneNumMatch != null) {
+      if ((sceneNumMatch.group(1) ?? '').isNotEmpty) {
+        hasAsterisk = true;
+      }
+      s = s.substring(0, sceneNumMatch.start).trim();
+    }
     // Strip trailing shooting-script revision asterisks ("   *")
-    s = s.replaceFirst(RegExp(r'\s+\*+$'), '').trim();
-    return s;
+    if (_trailingStarRegex.hasMatch(s)) {
+      hasAsterisk = true;
+      s = s.replaceFirst(_trailingStarRegex, '').trim();
+    }
+    return (text: s, hasAsterisk: hasAsterisk);
   }
+
+  static String _cleanLine(String rawLine) =>
+      _stripLineAndDetectRevision(rawLine).text;
 
   static bool _isNoiseOrHeaderLine(String line) {
     final upper = line.toUpperCase();
     if (upper == '(MORE)' ||
         upper == 'MORE' ||
-        upper == '(CONT\'D)' ||
+        upper == "(CONT'D)" ||
         upper == '(CONTINUED)' ||
         upper == 'CONTINUED:' ||
         upper == 'CONTINUED') {
@@ -556,13 +832,15 @@ class SmartTextImporter {
     }
     if (_pageNumberOnlyRegex.hasMatch(line)) return true;
     if (_runningHeaderRegex.hasMatch(line)) return true;
+    if (_revHeaderWithPageRegex.hasMatch(line)) return true;
+    if (_revDateParenHeaderRegex.hasMatch(line)) return true;
     return false;
   }
 
   static bool _looksLikeOcrGarbage(String line) {
     if (line.length <= 2) return true;
     if (RegExp(r'^[^A-Za-z0-9]+$').hasMatch(line)) return true;
-    if (line.startsWith('&') && line.toUpperCase().contains('(CONT\'D)')) {
+    if (line.startsWith('&') && line.toUpperCase().contains("(CONT'D)")) {
       return true;
     }
     return false;

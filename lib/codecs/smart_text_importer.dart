@@ -198,6 +198,12 @@ class SmartTextImporter {
         continue;
       }
 
+      final rawTrimmed = rawLine.trim();
+      if (_isNoiseOrHeaderLine(rawTrimmed)) {
+        recordHeaderRevision(rawTrimmed);
+        i++;
+        continue;
+      }
       if (_isNoiseOrHeaderLine(line)) {
         recordHeaderRevision(line);
         i++;

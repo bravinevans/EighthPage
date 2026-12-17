@@ -33,33 +33,43 @@ async function readRawBody(req) {
 }
 
 function verifyPaddleSignature(rawBody, signatureHeader, secret) {
-  if (!signatureHeader || !secret) return false;
+  const header = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
+  const cleanSecret = String(secret || '').trim();
+  if (!header || !cleanSecret) return { ok: false, reason: 'missing_header_or_secret' };
 
-  const parts = {};
-  for (const segment of signatureHeader.split(';')) {
+  let ts = '';
+  const h1Values = [];
+  for (const segment of String(header).split(';')) {
     const idx = segment.indexOf('=');
-    if (idx > 0) {
-      parts[segment.slice(0, idx).trim()] = segment.slice(idx + 1).trim();
+    if (idx <= 0) continue;
+    const key = segment.slice(0, idx).trim();
+    const val = segment.slice(idx + 1).trim();
+    if (key === 'ts') ts = val;
+    if (key === 'h1' && val) h1Values.push(val);
+  }
+
+  if (!ts || h1Values.length === 0) return { ok: false, reason: 'bad_signature_parts' };
+
+  const ageSeconds = Math.abs(Math.floor(Date.now() / 1000) - Number(ts));
+  if (!Number.isFinite(ageSeconds) || ageSeconds > 300) {
+    return { ok: false, reason: `ts_drift_${ageSeconds}` };
+  }
+
+  const expectedHex = crypto
+    .createHmac('sha256', cleanSecret)
+    .update(`${ts}:${rawBody}`)
+    .digest('hex');
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+
+  for (const h1 of h1Values) {
+    if (h1.length !== expectedHex.length || !/^[0-9a-f]+$/i.test(h1)) continue;
+    const receivedBuf = Buffer.from(h1, 'hex');
+    if (expectedBuf.length === receivedBuf.length && crypto.timingSafeEqual(expectedBuf, receivedBuf)) {
+      return { ok: true };
     }
   }
 
-  const ts = parts.ts;
-  const h1 = parts.h1;
-  if (!ts || !h1) return false;
-
-  const ageSeconds = Math.abs(Math.floor(Date.now() / 1000) - Number(ts));
-  if (!Number.isFinite(ageSeconds) || ageSeconds > 300) return false;
-
-  const expectedHex = crypto
-    .createHmac('sha256', secret)
-    .update(`${ts}:${rawBody}`)
-    .digest('hex');
-
-  const expectedBuf = Buffer.from(expectedHex, 'hex');
-  const receivedBuf = Buffer.from(h1, 'hex');
-  if (expectedBuf.length !== receivedBuf.length) return false;
-
-  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+  return { ok: false, reason: 'hmac_mismatch' };
 }
 
 function loadEd25519PrivateKey(rawSeed) {
@@ -102,12 +112,21 @@ async function resolveBuyer(data, paddleApiKey) {
       headers: {
         Authorization: `Bearer ${paddleApiKey}`,
         Accept: 'application/json',
+        'Paddle-Version': '1',
       },
     });
     if (resp.ok) {
       const json = await resp.json();
       email = email || (json.data?.email || '').trim();
       name = name || (json.data?.name || '').trim();
+    } else {
+      const errText = await resp.text().catch(() => '');
+      console.error('Paddle customer lookup failed', {
+        transactionId: data.id,
+        customerId: data.customer_id,
+        status: resp.status,
+        body: errText.slice(0, 300),
+      });
     }
   }
 
@@ -123,10 +142,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
 
-  const webhookSecret = process.env.PADDLE_WEBHOOK_SECRET;
+  const webhookSecret = (process.env.PADDLE_WEBHOOK_SECRET || '').trim();
   const privateKeyB64 = process.env.ED25519_PRIVATE_KEY;
   const resendApiKey = process.env.RESEND_API_KEY;
-  const paddleApiKey = process.env.PADDLE_API_KEY;
+  const paddleApiKey = (process.env.PADDLE_API_KEY || '').trim();
 
   if (!webhookSecret || !privateKeyB64 || !resendApiKey) {
     console.error('Missing required server environment variables for Paddle webhook');
@@ -136,7 +155,14 @@ export default async function handler(req, res) {
   const rawBody = await readRawBody(req);
   const signatureHeader = req.headers['paddle-signature'];
 
-  if (!verifyPaddleSignature(rawBody, signatureHeader, webhookSecret)) {
+  const sigCheck = verifyPaddleSignature(rawBody, signatureHeader, webhookSecret);
+  if (!sigCheck.ok) {
+    console.warn('Paddle signature rejected', {
+      reason: sigCheck.reason,
+      rawBodyLen: rawBody.length,
+      secretLen: webhookSecret.length,
+      hasHeader: Boolean(signatureHeader),
+    });
     return res.status(401).json({ ok: false, error: 'Invalid Paddle signature' });
   }
 

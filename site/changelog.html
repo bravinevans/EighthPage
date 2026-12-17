@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-26</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-27</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,20 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-27</h3>
+          <span class="kicker" style="margin: 0;">December 17, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">This release improves PDF and smart-text revision header recovery, refines Final Draft title page parsing, and hardens live perpetual license delivery.</p>
+        <ul class="changelog-list">
+          <li><strong>PDF &amp; Smart-Text Revision Recovery:</strong> Preserved form feeds and top-right page numbers during PDF text extraction, and matched running revision headers before stripping right-margin scene numbers so imported revisions recover cleanly.</li>
+          <li><strong>Final Draft (.fdx) Title Page Classification:</strong> Updated <code>_parseTitlePage</code> to accurately classify <code>source</code>, <code>draftDate</code>, <code>contact</code>, and <code>copyright</code> fields, backed by new FDX and smart-text revision import regression tests.</li>
+          <li><strong>Live Perpetual Licensing &amp; Webhook Hardening:</strong> Replaced pre-launch licensing copy with live $29 one-time perpetual licensing via Paddle checkout and offline Ed25519 keys, hardened webhook signature verification (secret trimming, multi-<code>h1</code> rotation checks, and pinned <code>Paddle-Version: 1</code>), and added non-secret failure logging.</li>
+          <li><strong>Guides, Feedback &amp; Packaging:</strong> Expanded the Fountain syntax reference guide, updated feedback routing, added FreeDesktop AppStream metadata, and upgraded CI actions to v5.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-26</h3>

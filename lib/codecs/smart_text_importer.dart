@@ -21,7 +21,12 @@ class SmartTextImporter {
   );
 
   static final RegExp _timeOfDaySuffixRegex = RegExp(
-    r'^(.+?)\s+(DAY|NIGHT|DAWN|DUSK|CONTINUOUS|LATER|MORNING|EVENING|MOMENTS LATER|SAME TIME)$',
+    r'^(.+?)(?:\s+(?:[-–—]+\s*)?|\s*(?:--+|–|—)\s*)(DAY|NIGHT|DAWN|DUSK|CONTINUOUS|LATER|MORNING|EVENING|MOMENTS LATER|SAME TIME)$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _shotOrDirectivePrefixRegex = RegExp(
+    r'^(?:INSERT\s+CUT|INSERT|ANGLE\s+ON|CLOSE\s+ON|(?:EXTREME\s+)?CLOSE[\s-]?UP(?:\s+ON)?|POV|P\.O\.V\.|SUPER|TITLE(?:\s+CARD)?|CARD|CHYRON|INTERCUT(?:\s+WITH)?|MONTAGE(?:\s+OF)?|FLASHBACK(?:\s+TO)?|SERIES\s+OF\s+SHOTS|SUBTITLE|SIGN|NOTE|ON\s+SCREEN|BACK\s+TO|TIME\s+CUT|MATCH\s+CUT(?:\s+TO)?)\s*:',
     caseSensitive: false,
   );
 
@@ -88,6 +93,7 @@ class SmartTextImporter {
       fallbackTitle: (fallbackTitle ?? '').trim(),
       hasFormFeed: hasFormFeed,
     );
+    final margins = _detectLayoutMargins(rawLines, parsedTitle.bodyStartIndex);
 
     final elements = <ScreenplayElement>[];
     int counter = 0;
@@ -296,7 +302,7 @@ class SmartTextImporter {
 
       // Inline "CHARACTER: (parenthetical) Dialogue" lines
       final colonMatch = _colonDialogueRegex.firstMatch(line);
-      if (colonMatch != null) {
+      if (colonMatch != null && !_isShotOrDirectiveLine(line)) {
         final speaker = _normalizeCharacterCue(colonMatch.group(1)!);
         final speech = colonMatch.group(2)!.trim();
         addSingleElement(
@@ -331,7 +337,14 @@ class SmartTextImporter {
       }
 
       // Standalone ALL-CAPS Character Cue followed by dialogue / parenthetical
-      if (_isLikelyCharacterCue(line, indent: indent, lines: rawLines, index: i)) {
+      if (_isLikelyCharacterCue(
+        line,
+        indent: indent,
+        lines: rawLines,
+        index: i,
+        hasIndentedLayout: margins.hasIndentedLayout,
+        cueMinIndent: margins.cueMinIndent,
+      )) {
         final speaker = _normalizeCharacterCue(line);
         if (speaker.isNotEmpty) {
           addSingleElement(
@@ -360,8 +373,10 @@ class SmartTextImporter {
               if (peek != null &&
                   !_isNoiseOrHeaderLine(peek.text) &&
                   _isSceneHeadingLine(peek.text) == null &&
-                  !_looksLikeAllCapsCue(peek.text) &&
-                  peek.indent >= 16) {
+                  !_isShotOrDirectiveLine(peek.text) &&
+                  !(_looksLikeAllCapsCue(peek.text) &&
+                      !peek.text.startsWith('(')) &&
+                  peek.indent >= margins.dialogueMinIndent) {
                 flushDialogue();
                 i++;
                 continue;
@@ -376,7 +391,16 @@ class SmartTextImporter {
             if (_isSceneHeadingLine(nextLine) != null) {
               break;
             }
-            if (_looksLikeAllCapsCue(nextLine) && nextIndent >= 24) {
+            if (_isShotOrDirectiveLine(nextLine)) {
+              break;
+            }
+            if (_looksLikeAllCapsCue(nextLine) &&
+                !nextLine.startsWith('(') &&
+                nextIndent >= margins.cueMinIndent) {
+              break;
+            }
+            if (margins.hasIndentedLayout &&
+                nextIndent < margins.dialogueMinIndent) {
               break;
             }
             if (nextLine.startsWith('(') && nextLine.endsWith(')')) {
@@ -432,12 +456,15 @@ class SmartTextImporter {
           break;
         }
         if (_isSceneHeadingLine(nextLine) != null) break;
+        if (_isShotOrDirectiveLine(nextLine)) break;
         if (_colonDialogueRegex.hasMatch(nextLine)) break;
         if (_isLikelyCharacterCue(
           nextLine,
           indent: nextIndent,
           lines: rawLines,
           index: i,
+          hasIndentedLayout: margins.hasIndentedLayout,
+          cueMinIndent: margins.cueMinIndent,
         )) {
           break;
         }
@@ -779,7 +806,12 @@ class SmartTextImporter {
     if (!rest.contains(' - ')) {
       final todMatch = _timeOfDaySuffixRegex.firstMatch(rest);
       if (todMatch != null) {
-        rest = '${todMatch.group(1)!.trim()} - ${todMatch.group(2)!.trim()}';
+        final location =
+            todMatch.group(1)!.replaceFirst(RegExp(r'[\s\-–—]+$'), '').trim();
+        final timeOfDay = todMatch.group(2)!.trim();
+        if (location.isNotEmpty) {
+          rest = '$location - $timeOfDay';
+        }
       }
     }
 
@@ -826,8 +858,90 @@ class SmartTextImporter {
   static String _cleanLine(String rawLine) =>
       _stripLineAndDetectRevision(rawLine).text;
 
+  static bool _isShotOrDirectiveLine(String line) =>
+      _shotOrDirectivePrefixRegex.hasMatch(line.trimLeft());
+
+  static ({
+    int baseIndent,
+    bool hasIndentedLayout,
+    int dialogueMinIndent,
+    int cueMinIndent,
+  }) _detectLayoutMargins(
+    List<String> lines,
+    int startIndex,
+  ) {
+    final proseCounts = <int, int>{};
+    int total = 0;
+
+    for (int i = startIndex; i < lines.length; i++) {
+      final raw = lines[i];
+      final clean = _cleanLine(raw);
+      if (clean.length < 2) continue;
+      if (!RegExp(r'[a-z]').hasMatch(clean)) continue;
+      if (_isNoiseOrHeaderLine(clean) || _looksLikeOcrGarbage(clean)) continue;
+      if (_isSceneHeadingLine(clean) != null) continue;
+      if (_isShotOrDirectiveLine(clean)) continue;
+      if (clean.startsWith('(') && clean.endsWith(')')) continue;
+      final lower = clean.toLowerCase();
+      if (lower == 'fade in' ||
+          lower == 'fade in:' ||
+          lower == 'fade out' ||
+          lower == 'fade out:' ||
+          lower == 'fade out.' ||
+          lower == 'fade to black' ||
+          lower == 'fade to black.') {
+        continue;
+      }
+      if (clean.endsWith(':') &&
+          RegExp(r'^[A-Za-z ]{2,24}\s+to:$', caseSensitive: false)
+              .hasMatch(clean)) {
+        continue;
+      }
+
+      final indent = _leadingSpaces(raw);
+      proseCounts[indent] = (proseCounts[indent] ?? 0) + 1;
+      total++;
+    }
+
+    if (total == 0) {
+      return (
+        baseIndent: 0,
+        hasIndentedLayout: false,
+        dialogueMinIndent: 16,
+        cueMinIndent: 22,
+      );
+    }
+
+    // Smallest indent holding >= 5% of prose lines avoids stray col-0 artifacts
+    // pulling the baseline left while still counting short beats in small excerpts.
+    final minCount = (total * 0.05).ceil();
+    final sortedIndents = proseCounts.keys.toList()..sort();
+    int baseIndent = sortedIndents.first;
+    for (final ind in sortedIndents) {
+      if ((proseCounts[ind] ?? 0) >= minCount) {
+        baseIndent = ind;
+        break;
+      }
+    }
+
+    int shiftedCount = 0;
+    for (final entry in proseCounts.entries) {
+      if (entry.key >= baseIndent + 8 && entry.key <= baseIndent + 32) {
+        shiftedCount += entry.value;
+      }
+    }
+    final hasIndentedLayout = shiftedCount >= (total * 0.03).ceil();
+
+    return (
+      baseIndent: baseIndent,
+      hasIndentedLayout: hasIndentedLayout,
+      dialogueMinIndent: hasIndentedLayout ? baseIndent + 8 : 16,
+      cueMinIndent: hasIndentedLayout ? baseIndent + 18 : 22,
+    );
+  }
+
   static bool _isNoiseOrHeaderLine(String line) {
-    final upper = line.toUpperCase();
+    final upper = line.toUpperCase().replaceAll('’', "'");
     if (upper == '(MORE)' ||
         upper == 'MORE' ||
         upper == "(CONT'D)" ||
@@ -846,7 +960,8 @@ class SmartTextImporter {
   static bool _looksLikeOcrGarbage(String line) {
     if (line.length <= 2) return true;
     if (RegExp(r'^[^A-Za-z0-9]+$').hasMatch(line)) return true;
-    if (line.startsWith('&') && line.toUpperCase().contains("(CONT'D)")) {
+    final upper = line.toUpperCase().replaceAll('’', "'");
+    if (line.startsWith('&') && upper.contains("(CONT'D)")) {
       return true;
     }
     return false;
@@ -867,13 +982,20 @@ class SmartTextImporter {
     required int indent,
     required List<String> lines,
     required int index,
+    required bool hasIndentedLayout,
+    required int cueMinIndent,
   }) {
     if (!_looksLikeAllCapsCue(line)) return false;
+    if (_isShotOrDirectiveLine(line)) return false;
     if (line.startsWith('(') && line.endsWith(')')) return false;
-    // In layout-extracted PDFs, character cues sit well right of the 1.5" action margin (indent >= 22)
-    // In plain unindented text files (indent == 0), allow <= 36 chars followed by dialogue
-    if (indent > 0 && indent < 22) return false;
-    if (indent == 0 && line.length > 36) return false;
+    // Use relative margin offsets on indented PDF layouts so col-0/col-10 scripts
+    // (cue at 20) and col-10/col-22 scripts (cue at 36) both parse cleanly.
+    if (hasIndentedLayout) {
+      if (indent < cueMinIndent) return false;
+    } else {
+      if (indent > 0 && indent < cueMinIndent) return false;
+      if (indent == 0 && line.length > 36) return false;
+    }
 
     final next = _peekNextNonEmpty(lines, index + 1);
     if (next == null) return false;

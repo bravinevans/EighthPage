@@ -82,4 +82,60 @@ void main() {
       isFalse,
     );
   });
+
+  test('imports left-aligned TDK-style PDF layout, INSERT CUT, and double-hyphen sluglines', () {
+    const rawTdk = '''
+INT. WAYNE PENTHOUSE -- DAY
+
+Remembering.
+INSERT CUT: A darkened room.
+
+                    GORDON
+          He's the hero Gotham deserves,
+          but not the one it needs right now.
+                    BATMAN (V.O.)(CONT’D)
+          I'm whatever Gotham needs me to be.
+
+          Because he can take it.
+A beat. Wind cuts across the roof.
+                    (CONT’D)
+''';
+
+    final doc = SmartTextImporter.importPlainText(
+      id: 'tdk_test',
+      rawText: rawTdk,
+      fallbackTitle: 'the-dark-knight-2008',
+    );
+
+    final scenes = doc.elements
+        .where((e) => e.type == ScreenplayElementType.sceneHeading)
+        .toList();
+    expect(scenes.map((s) => s.text), ['INT. WAYNE PENTHOUSE - DAY']);
+
+    final characters = doc.elements
+        .where((e) => e.type == ScreenplayElementType.character)
+        .toList();
+    expect(characters.map((c) => c.text), ['GORDON', 'BATMAN (V.O.)']);
+
+    final dialogues = doc.elements
+        .where((e) => e.type == ScreenplayElementType.dialogue)
+        .toList();
+    expect(
+      dialogues.map((d) => d.text),
+      [
+        "He's the hero Gotham deserves, but not the one it needs right now.",
+        "I'm whatever Gotham needs me to be.",
+        'Because he can take it.',
+      ],
+    );
+
+    final actions = doc.elements
+        .where((e) => e.type == ScreenplayElementType.action)
+        .toList();
+    expect(actions.map((a) => a.text), [
+      'Remembering.',
+      'INSERT CUT: A darkened room.',
+      'A beat. Wind cuts across the roof.',
+    ]);
+  });
 }

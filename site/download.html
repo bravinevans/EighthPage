@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Download EighthPage — Linux, Windows &amp; macOS Studio</title>
-  <meta name="description" content="Download EighthPage for Arch Linux (.pkg.tar.zst), Windows 10/11 (.zip), and macOS (.dmg) with WGA pagination, Fountain, .fdx, and offline Ed25519 licensing." />
+  <meta name="description" content="Download EighthPage for Linux (AppImage, DEB, RPM, Arch), Windows 10/11 (.zip), and macOS (.dmg). Offline studio with WGA pagination and SHA-256 verification." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="author" content="Eighth Tech" />
   <link rel="canonical" href="https://www.eighthpage.app/download" />
@@ -13,16 +13,197 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="EighthPage" />
   <meta property="og:title" content="Download EighthPage — Linux, Windows &amp; macOS Studio" />
-  <meta property="og:description" content="Download EighthPage for Arch Linux (.pkg.tar.zst), Windows 10/11 (.zip), and macOS (.dmg) with WGA pagination, Fountain, .fdx, and offline Ed25519 licensing." />
+  <meta property="og:description" content="Download EighthPage for Linux (AppImage, DEB, RPM, Arch), Windows 10/11 (.zip), and macOS (.dmg) with WGA pagination, Fountain, .fdx, and offline Ed25519 licensing." />
   <meta property="og:url" content="https://www.eighthpage.app/download" />
   <meta property="og:image" content="https://www.eighthpage.app/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Download EighthPage — Linux, Windows &amp; macOS Studio" />
-  <meta name="twitter:description" content="Download EighthPage for Arch Linux, Windows 10/11, and macOS." />
+  <meta name="twitter:description" content="Download EighthPage for Linux, Windows 10/11, and macOS with SHA-256 checksums." />
   <meta name="twitter:image" content="https://www.eighthpage.app/og-card.png" />
   <link rel="stylesheet" href="/style.css" />
+  <style>
+    .dl-shell {
+      margin-top: 20px;
+    }
+    .dl-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 22px;
+      padding: 10px;
+      background: var(--surface, #18181b);
+      border: 1px solid var(--border, #27272a);
+    }
+    .dl-panel > h2 {
+      margin: 0 0 8px;
+    }
+    .dl-lead {
+      color: var(--muted, #a1a1aa);
+      margin: 0 0 18px;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .dl-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border, #27272a);
+      background: var(--surface, #18181b);
+    }
+    .dl-table-wrap table {
+      width: 100%;
+      margin: 0;
+      border-collapse: collapse;
+    }
+    .dl-table-wrap th,
+    .dl-table-wrap td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border, #27272a);
+      text-align: left;
+      vertical-align: middle;
+    }
+    .dl-table-wrap tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .dl-size {
+      white-space: nowrap;
+      color: var(--muted, #a1a1aa);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dl-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .dl-card {
+      background: var(--surface, #18181b);
+      border: 1px solid var(--border, #27272a);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .dl-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .dl-card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text, #f4f4f5);
+    }
+    .dl-card-meta {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: var(--muted, #a1a1aa);
+    }
+    .dl-hash-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--bg, #09090b);
+      border: 1px solid var(--border, #27272a);
+    }
+    .dl-hash-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted, #a1a1aa);
+      flex-shrink: 0;
+    }
+    .dl-hash-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--text, #f4f4f5);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+    .dl-hash-full {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      word-break: break-all;
+      color: var(--text, #f4f4f5);
+    }
+    .dl-copy-btn {
+      padding: 3px 8px;
+      font-size: 11.5px;
+      background: var(--elevated, #18181b);
+      color: var(--text, #f4f4f5);
+      border: 1px solid var(--border, #27272a);
+      cursor: pointer;
+      flex-shrink: 0;
+      font-family: inherit;
+    }
+    .dl-copy-btn:hover {
+      border-color: var(--muted, #71717a);
+    }
+    .pre-wrap {
+      position: relative;
+      margin: 0;
+    }
+    .pre-wrap pre {
+      margin: 0;
+      padding: 12px 72px 12px 14px;
+      background: var(--bg, #09090b);
+      border: 1px solid var(--border, #27272a);
+      color: var(--text, #f4f4f5);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .pre-wrap .dl-copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+    }
+    .dl-steps {
+      margin: 4px 0 0;
+      padding-left: 20px;
+      color: var(--muted, #a1a1aa);
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+    .dl-steps li + li {
+      margin-top: 6px;
+    }
+    .dl-steps strong,
+    .dl-steps code {
+      color: var(--text, #f4f4f5);
+    }
+    .dl-note {
+      color: var(--muted, #a1a1aa);
+      font-size: 13px;
+      line-height: 1.55;
+      margin: 14px 0 0;
+    }
+    .dl-subhead {
+      margin: 22px 0 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text, #f4f4f5);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .dl-preview {
+      margin-top: 40px;
+      padding-top: 28px;
+      border-top: 1px solid var(--border, #27272a);
+    }
+    .dl-preview h2 {
+      margin: 0 0 6px;
+    }
+  </style>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -34,7 +215,7 @@
     "url": "https://www.eighthpage.app/download",
     "downloadUrl": "https://github.com/bravinevans/EighthPage/releases/latest",
     "image": "https://www.eighthpage.app/eighthpage-logo.png",
-    "description": "Download EighthPage for Arch Linux (.pkg.tar.zst), Windows 10/11 (.zip), and macOS (.dmg) with WGA pagination, Fountain, .fdx, and offline Ed25519 licensing.",
+    "description": "Download EighthPage for Linux (AppImage, DEB, RPM, Arch), Windows 10/11 (.zip), and macOS (.dmg) with WGA pagination, Fountain, .fdx, and offline Ed25519 licensing.",
     "author": {
       "@type": "Organization",
       "name": "Eighth Tech"
@@ -52,8 +233,7 @@
   <div class="topbar">
     <div class="wrap topbar-inner">
       <span>EighthPage <span data-release-version>0.2.0-27</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
-      <span><a href="/compare">Vs Final Draft</a>
-        <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
+      <span><a href="/compare">Vs Final Draft</a> · <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
   </div>
 
@@ -84,39 +264,28 @@
       <p class="lead">Select your operating system below. Every package includes the full studio feature set, bundled Courier Prime fonts, and local Ed25519 license verification.</p>
     </div>
 
-    <div class="doc-layout">
-      <aside class="doc-sidebar" aria-label="Download Sections">
-        <span class="doc-sidebar-title">On This Page</span>
-        <ul>
-          <li><a href="#matrix">Platform Packages</a></li>
-          <li><a href="#linux">Arch Linux Install</a></li>
-          <li><a href="#windows">Windows Install</a></li>
-          <li><a href="#macos">macOS Install</a></li>
-          <li><a href="#verify">Checksum &amp; Archives</a></li>
-        </ul>
-      </aside>
-
-      <div class="doc-main">
-        
-    <!-- dl-tabs-start -->
-    <div id="download-tabs" role="tablist" aria-label="Download & Verification Sections"
-         style="display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; padding: 10px; background: var(--surface); border: 1px solid var(--border);">
-        <button type="button" role="tab" class="btn btn-primary btn-sm" data-dl-tab="matrix" aria-selected="true">Platform Matrix</button>
-        <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="linux" aria-selected="false">Arch Linux</button>
+    <div class="dl-shell">
+      <!-- dl-tabs-start -->
+      <div id="download-tabs" class="dl-tabs" role="tablist" aria-label="Download and Verification Sections">
+        <button type="button" role="tab" class="btn btn-primary btn-sm" data-dl-tab="matrix" aria-selected="true">All Platforms</button>
+        <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="linux" aria-selected="false">Linux</button>
         <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="windows" aria-selected="false">Windows</button>
         <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="macos" aria-selected="false">macOS</button>
         <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="verify" aria-selected="false">Verify Checksums</button>
-        <button type="button" role="tab" class="btn btn-secondary btn-sm" data-dl-tab="desktop-preview" aria-selected="false">Desktop Preview</button>
-    </div>
-    <!-- dl-tabs-end -->
-<section id="matrix" data-dl-panel="matrix">
-          <h2>Platform Packages</h2>
+      </div>
+      <!-- dl-tabs-end -->
+
+      <section id="matrix" class="dl-panel" data-dl-panel="matrix">
+        <h2>Platform Packages</h2>
+        <p class="dl-lead">Direct release binaries for <span data-release-version>0.2.0-27</span> hosted on GitHub Releases.</p>
+        <div class="dl-table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Platform</th>
-                <th>Architecture</th>
+                <th>Arch</th>
                 <th>Package File</th>
+                <th>Size</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -125,91 +294,265 @@
                 <td><strong>Linux (Universal AppImage)</strong></td>
                 <td>x86_64</td>
                 <td><code data-appimage-filename>EighthPage-linux-x86_64.AppImage</code></td>
+                <td class="dl-size" data-appimage-size>10.8 MB</td>
                 <td><a class="btn btn-primary btn-sm" data-appimage-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-linux-x86_64.AppImage">Download</a></td>
               </tr>
               <tr>
                 <td><strong>Ubuntu / Debian / Mint</strong></td>
                 <td>amd64</td>
                 <td><code data-deb-filename>eighthpage_0.2.0-27_amd64.deb</code></td>
+                <td class="dl-size" data-deb-size>11.9 MB</td>
                 <td><a class="btn btn-primary btn-sm" data-deb-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage_0.2.0-27_amd64.deb">Download</a></td>
               </tr>
               <tr>
                 <td><strong>Fedora / RHEL / openSUSE</strong></td>
                 <td>x86_64</td>
                 <td><code data-rpm-filename>eighthpage-0.2.0-27.x86_64.rpm</code></td>
+                <td class="dl-size" data-rpm-size>12.2 MB</td>
                 <td><a class="btn btn-primary btn-sm" data-rpm-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-27.x86_64.rpm">Download</a></td>
               </tr>
               <tr>
                 <td><strong>Arch Linux / Manjaro</strong></td>
                 <td>x86_64</td>
                 <td><code data-arch-filename>eighthpage-0.2.0-27-x86_64.pkg.tar.zst</code></td>
+                <td class="dl-size" data-arch-size>10.9 MB</td>
                 <td><a class="btn btn-primary btn-sm" data-arch-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-27-x86_64.pkg.tar.zst">Download</a></td>
               </tr>
               <tr>
                 <td><strong>Windows 10 / 11</strong></td>
                 <td>x64</td>
-                <td><code>EighthPage-windows-x64.zip</code></td>
+                <td><code data-win-filename>EighthPage-windows-x64.zip</code></td>
+                <td class="dl-size" data-win-size>13.3 MB</td>
                 <td><a class="btn btn-primary btn-sm" data-win-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-windows-x64.zip">Download</a></td>
               </tr>
               <tr>
                 <td><strong>macOS</strong></td>
-                <td>Apple Silicon &amp; Intel</td>
-                <td><code>EighthPage-macos.dmg</code></td>
+                <td>Universal</td>
+                <td><code data-mac-filename>EighthPage-macos.dmg</code></td>
+                <td class="dl-size" data-mac-size>23.3 MB</td>
                 <td><a class="btn btn-primary btn-sm" data-mac-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-macos.dmg">Download</a></td>
               </tr>
             </tbody>
           </table>
-          <p style="color: var(--muted); margin-top: 12px; font-size: 13px;">Every installer includes a full 30-day evaluation — your <code>.fountain</code> and <code>.fdx</code> files stay locally on disk and are never locked.</p>
-        </section>
+        </div>
+        <p class="dl-note">Every installer includes a full 30-day evaluation — your <code>.fountain</code> and <code>.fdx</code> files stay locally on disk and are never locked. Need hashes? Open <a href="#verify">Verify Checksums</a>.</p>
+      </section>
 
-        <section id="linux" data-dl-panel="linux">
-          <h2>Linux Installation (All Distributions)</h2>
-          <p style="color: var(--muted);">Choose the package format for your distribution. Every Linux build installs the native GTK3 desktop studio with bundled Courier Prime fonts and <code>.fountain</code> / <code>.fdx</code> file associations.</p>
-          <div class="code-box"># Universal AppImage (Ubuntu, Fedora, Mint, openSUSE, NixOS, Arch)
-chmod +x EighthPage-linux-x86_64.AppImage
-./EighthPage-linux-x86_64.AppImage
-
-# Debian / Ubuntu / Linux Mint / Pop!_OS
-sudo apt install ./eighthpage_0.2.0-27_amd64.deb
-
-# Fedora / RHEL / openSUSE
-sudo dnf install ./eighthpage-0.2.0-27.x86_64.rpm
-
-# Arch Linux / EndeavourOS / Manjaro
-sudo pacman -U eighthpage-0.2.0-27-x86_64.pkg.tar.zst</div>
-        </section>
-
-        <section id="windows" data-dl-panel="windows">
-          <h2>Windows 10 / 11 Installation</h2>
-          <p style="color: var(--muted);">Extract <code>EighthPage-windows-x64.zip</code> into any permanent folder (for example, <code>C:\Program Files\EighthPage\</code>) and launch <code>eighthpage.exe</code>. Keep the accompanying <code>.dll</code> runtime files and <code>data/</code> directory alongside the executable.</p>
-        </section>
-
-        <section id="macos" data-dl-panel="macos">
-          <h2>macOS Installation</h2>
-          <p style="color: var(--muted);">Open <code>EighthPage-macos.dmg</code> and drag <code>EighthPage.app</code> into your <strong>Applications</strong> folder. On first launch, <strong>Control-click → Open</strong> on <code>EighthPage.app</code> to approve the initial macOS Gatekeeper prompt.</p>
-        </section>
-
-        <section id="verify" data-dl-panel="verify">
-          <h2>Release Archives &amp; Source</h2>
-          <p style="color: var(--muted);">All release binaries and source tags are hosted publicly on GitHub Releases.</p>
-          <div class="cta-row" style="margin-top: 14px;">
-            <a class="btn btn-secondary" href="https://github.com/bravinevans/EighthPage/releases" target="_blank" rel="noopener">Browse GitHub Releases</a>
-            <a class="btn btn-secondary" href="/changelog">View Changelog</a>
+      <section id="linux" class="dl-panel" data-dl-panel="linux" hidden>
+        <h2>Linux Installation (All Distributions)</h2>
+        <p class="dl-lead">Pick the package format for your distro. Every Linux build ships the native GTK3 desktop studio with bundled Courier Prime fonts and <code>.fountain</code> / <code>.fdx</code> file associations.</p>
+        <div class="dl-grid-2">
+          <div class="dl-card">
+            <div class="dl-card-head">
+              <div>
+                <h3 class="dl-card-title">Universal AppImage</h3>
+                <p class="dl-card-meta">Ubuntu, Fedora, Mint, openSUSE, NixOS, Arch · x86_64 · <span data-appimage-size>10.8 MB</span></p>
+              </div>
+              <a class="btn btn-primary btn-sm" data-appimage-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-linux-x86_64.AppImage">Download</a>
+            </div>
+            <pre class="code-box"><code>chmod +x <span data-appimage-filename>EighthPage-linux-x86_64.AppImage</span>
+./<span data-appimage-filename>EighthPage-linux-x86_64.AppImage</span></code></pre>
+            <div class="dl-hash-row">
+              <span class="dl-hash-label">SHA-256</span>
+              <code class="dl-hash-code" data-appimage-sha256>5f9d867a31bc5049847ffc0bbbde0a97a38aa8d33957a787771a8f07023f3d04</code>
+              <button type="button" class="dl-copy-btn" data-copy-sibling=".dl-hash-code">Copy</button>
+            </div>
           </div>
-        </section>
-      </div>
+
+          <div class="dl-card">
+            <div class="dl-card-head">
+              <div>
+                <h3 class="dl-card-title">Debian / Ubuntu / Mint</h3>
+                <p class="dl-card-meta">Pop!_OS and Debian derivatives · amd64 · <span data-deb-size>11.9 MB</span></p>
+              </div>
+              <a class="btn btn-primary btn-sm" data-deb-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage_0.2.0-27_amd64.deb">Download</a>
+            </div>
+            <pre class="code-box"><code>sudo apt install ./<span data-deb-filename>eighthpage_0.2.0-27_amd64.deb</span></code></pre>
+            <div class="dl-hash-row">
+              <span class="dl-hash-label">SHA-256</span>
+              <code class="dl-hash-code" data-deb-sha256>864c338ed2c8a18daaf37a61d10913d35510c13d51ac379974cb5c8c785bacd1</code>
+              <button type="button" class="dl-copy-btn" data-copy-sibling=".dl-hash-code">Copy</button>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-card-head">
+              <div>
+                <h3 class="dl-card-title">Fedora / RHEL / openSUSE</h3>
+                <p class="dl-card-meta">RPM-based distributions · x86_64 · <span data-rpm-size>12.2 MB</span></p>
+              </div>
+              <a class="btn btn-primary btn-sm" data-rpm-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-27.x86_64.rpm">Download</a>
+            </div>
+            <pre class="code-box"><code>sudo dnf install ./<span data-rpm-filename>eighthpage-0.2.0-27.x86_64.rpm</span></code></pre>
+            <div class="dl-hash-row">
+              <span class="dl-hash-label">SHA-256</span>
+              <code class="dl-hash-code" data-rpm-sha256>509a878cf173b2bcb94f7f2c40fbbcae4dfad6830bd3e9e9f3aedc86cf866571</code>
+              <button type="button" class="dl-copy-btn" data-copy-sibling=".dl-hash-code">Copy</button>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-card-head">
+              <div>
+                <h3 class="dl-card-title">Arch Linux / Manjaro</h3>
+                <p class="dl-card-meta">EndeavourOS &amp; Arch derivatives · x86_64 · <span data-arch-size>10.9 MB</span></p>
+              </div>
+              <a class="btn btn-primary btn-sm" data-arch-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/eighthpage-0.2.0-27-x86_64.pkg.tar.zst">Download</a>
+            </div>
+            <pre class="code-box"><code>sudo pacman -U ./<span data-arch-filename>eighthpage-0.2.0-27-x86_64.pkg.tar.zst</span></code></pre>
+            <div class="dl-hash-row">
+              <span class="dl-hash-label">SHA-256</span>
+              <code class="dl-hash-code" data-arch-sha256>3b4c4f9f8496f611f98c7c360f20bf7438ede37dcf3c3562aa70067519f3dc1e</code>
+              <button type="button" class="dl-copy-btn" data-copy-sibling=".dl-hash-code">Copy</button>
+            </div>
+          </div>
+        </div>
+        <p class="dl-note">Running an AppImage without FUSE? Pass <code>--appimage-extract-and-run</code> to launch directly. Run <code>sha256sum</code> against any file using the hashes in <a href="#verify">Verify Checksums</a>.</p>
+      </section>
+
+      <section id="windows" class="dl-panel" data-dl-panel="windows" hidden>
+        <h2>Windows 10 / 11 Installation</h2>
+        <p class="dl-lead">Portable x64 archive — no installer bloat, registry locks, or background updaters.</p>
+        <div class="dl-card">
+          <div class="dl-card-head">
+            <div>
+              <h3 class="dl-card-title"><code data-win-filename>EighthPage-windows-x64.zip</code></h3>
+              <p class="dl-card-meta">Windows 10 / 11 (x64) · Portable archive · <span data-win-size>13.3 MB</span></p>
+            </div>
+            <a class="btn btn-primary btn-sm" data-win-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-windows-x64.zip">Download for Windows</a>
+          </div>
+          <div class="dl-hash-row">
+            <span class="dl-hash-label">SHA-256</span>
+            <code class="dl-hash-code" data-win-sha256>3af3bf139f95964687ff4c76c102cc7c546082af1bb2ccc5fc1cbad57f2a2972</code>
+            <button type="button" class="dl-copy-btn" data-copy-sibling=".dl-hash-code">Copy</button>
+          </div>
+          <ol class="dl-steps">
+            <li>Extract <code data-win-filename>EighthPage-windows-x64.zip</code> to a permanent folder such as <code>%LOCALAPPDATA%\Programs\EighthPage\</code> (no admin prompt required; <code>C:\Program Files\EighthPage\</code> also works if extracting as Administrator).</li>
+            <li>Keep all bundled <code>.dll</code> runtime libraries and the <code>data\</code> directory beside <code>eighthpage.exe</code>.</li>
+            <li>Launch <code>eighthpage.exe</code>. Because builds are currently unsigned, click <strong>More info → Run anyway</strong> if Windows SmartScreen prompts on first launch.</li>
+          </ol>
+          <p class="dl-subhead" style="margin-top: 8px;">Verify SHA-256 (PowerShell)</p>
+          <pre class="code-box"><code>Get-FileHash .\<span data-win-filename>EighthPage-windows-x64.zip</span> -Algorithm SHA256</code></pre>
+        </div>
+      </section>
+
+      <section id="macos" class="dl-panel" data-dl-panel="macos" hidden>
+        <h2>macOS Installation</h2>
+        <p class="dl-lead">Universal disk image covering both Apple Silicon (M-series) and Intel Macs.</p>
+        <div class="dl-card">
+          <div class="dl-card-head">
+            <div>
+              <h3 class="dl-card-title"><code data-mac-filename>EighthPage-macos.dmg</code></h3>
+              <p class="dl-card-meta">Universal (Apple Silicon &amp; Intel) · Disk image · <span data-mac-size>23.3 MB</span></p>
+            </div>
+            <a class="btn btn-primary btn-sm" data-mac-download href="https://github.com/bravinevans/EighthPage/releases/latest/download/EighthPage-macos.dmg">Download for macOS</a>
+          </div>
+          <div class="dl-hash-row">
+            <span class="dl-hash-label">SHA-256</span>
+            <code class="dl-hash-code" data-mac-sha256>ea34201e7c7578d83649b338de64680310abdbc445ba693bc5a727320ef0fb4c</code>
+            <button type="button" class="dl-copy-btn" data-copy-sibling=".dl-hash-code">Copy</button>
+          </div>
+          <ol class="dl-steps">
+            <li>Open <code data-mac-filename>EighthPage-macos.dmg</code> and drag <strong>EighthPage.app</strong> into your <strong>Applications</strong> folder.</li>
+            <li>Because builds are not yet Apple-notarized, approve first launch in <strong>System Settings → Privacy &amp; Security → Open Anyway</strong> (or <strong>Control-click → Open</strong> on older macOS releases).</li>
+          </ol>
+          <p class="dl-subhead" style="margin-top: 8px;">Verify SHA-256 (Terminal)</p>
+          <pre class="code-box"><code>shasum -a 256 ~/Downloads/<span data-mac-filename>EighthPage-macos.dmg</span></code></pre>
+          <p class="dl-note" style="margin-top: 4px;">Only if macOS Gatekeeper still blocks launch after moving to Applications, clear the quarantine attribute:</p>
+          <pre class="code-box"><code>xattr -dr com.apple.quarantine /Applications/EighthPage.app</code></pre>
+        </div>
+      </section>
+
+      <section id="verify" class="dl-panel" data-dl-panel="verify" hidden>
+        <h2>Verify Checksums &amp; Release Archives</h2>
+        <p class="dl-lead">SHA-256 digests for release <span data-release-version>0.2.0-27</span> — match these against your downloaded installer before installing.</p>
+        <div class="dl-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Package File</th>
+                <th>Size</th>
+                <th>SHA-256 Digest</th>
+                <th>Copy</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code data-appimage-filename>EighthPage-linux-x86_64.AppImage</code></td>
+                <td class="dl-size" data-appimage-size>10.8 MB</td>
+                <td><code class="dl-hash-full" data-appimage-sha256>5f9d867a31bc5049847ffc0bbbde0a97a38aa8d33957a787771a8f07023f3d04</code></td>
+                <td><button type="button" class="dl-copy-btn" data-copy-row-hash>Copy</button></td>
+              </tr>
+              <tr>
+                <td><code data-deb-filename>eighthpage_0.2.0-27_amd64.deb</code></td>
+                <td class="dl-size" data-deb-size>11.9 MB</td>
+                <td><code class="dl-hash-full" data-deb-sha256>864c338ed2c8a18daaf37a61d10913d35510c13d51ac379974cb5c8c785bacd1</code></td>
+                <td><button type="button" class="dl-copy-btn" data-copy-row-hash>Copy</button></td>
+              </tr>
+              <tr>
+                <td><code data-rpm-filename>eighthpage-0.2.0-27.x86_64.rpm</code></td>
+                <td class="dl-size" data-rpm-size>12.2 MB</td>
+                <td><code class="dl-hash-full" data-rpm-sha256>509a878cf173b2bcb94f7f2c40fbbcae4dfad6830bd3e9e9f3aedc86cf866571</code></td>
+                <td><button type="button" class="dl-copy-btn" data-copy-row-hash>Copy</button></td>
+              </tr>
+              <tr>
+                <td><code data-arch-filename>eighthpage-0.2.0-27-x86_64.pkg.tar.zst</code></td>
+                <td class="dl-size" data-arch-size>10.9 MB</td>
+                <td><code class="dl-hash-full" data-arch-sha256>3b4c4f9f8496f611f98c7c360f20bf7438ede37dcf3c3562aa70067519f3dc1e</code></td>
+                <td><button type="button" class="dl-copy-btn" data-copy-row-hash>Copy</button></td>
+              </tr>
+              <tr>
+                <td><code data-win-filename>EighthPage-windows-x64.zip</code></td>
+                <td class="dl-size" data-win-size>13.3 MB</td>
+                <td><code class="dl-hash-full" data-win-sha256>3af3bf139f95964687ff4c76c102cc7c546082af1bb2ccc5fc1cbad57f2a2972</code></td>
+                <td><button type="button" class="dl-copy-btn" data-copy-row-hash>Copy</button></td>
+              </tr>
+              <tr>
+                <td><code data-mac-filename>EighthPage-macos.dmg</code></td>
+                <td class="dl-size" data-mac-size>23.3 MB</td>
+                <td><code class="dl-hash-full" data-mac-sha256>ea34201e7c7578d83649b338de64680310abdbc445ba693bc5a727320ef0fb4c</code></td>
+                <td><button type="button" class="dl-copy-btn" data-copy-row-hash>Copy</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="dl-subhead">SHA256SUMS Format</h3>
+        <pre class="code-box" id="sha256sums-block"><code><span data-appimage-sha256>5f9d867a31bc5049847ffc0bbbde0a97a38aa8d33957a787771a8f07023f3d04</span>  <span data-appimage-filename>EighthPage-linux-x86_64.AppImage</span>
+<span data-deb-sha256>864c338ed2c8a18daaf37a61d10913d35510c13d51ac379974cb5c8c785bacd1</span>  <span data-deb-filename>eighthpage_0.2.0-27_amd64.deb</span>
+<span data-rpm-sha256>509a878cf173b2bcb94f7f2c40fbbcae4dfad6830bd3e9e9f3aedc86cf866571</span>  <span data-rpm-filename>eighthpage-0.2.0-27.x86_64.rpm</span>
+<span data-arch-sha256>3b4c4f9f8496f611f98c7c360f20bf7438ede37dcf3c3562aa70067519f3dc1e</span>  <span data-arch-filename>eighthpage-0.2.0-27-x86_64.pkg.tar.zst</span>
+<span data-win-sha256>3af3bf139f95964687ff4c76c102cc7c546082af1bb2ccc5fc1cbad57f2a2972</span>  <span data-win-filename>EighthPage-windows-x64.zip</span>
+<span data-mac-sha256>ea34201e7c7578d83649b338de64680310abdbc445ba693bc5a727320ef0fb4c</span>  <span data-mac-filename>EighthPage-macos.dmg</span></code></pre>
+
+        <h3 class="dl-subhead">Verification Commands</h3>
+        <pre class="code-box"><code># Linux
+sha256sum &lt;downloaded-file&gt;
+
+# macOS
+shasum -a 256 &lt;downloaded-file&gt;
+
+# Windows (PowerShell)
+Get-FileHash .\&lt;downloaded-file&gt; -Algorithm SHA256</code></pre>
+
+        <div class="cta-row" style="margin-top: 18px;">
+          <a class="btn btn-secondary" href="https://github.com/bravinevans/EighthPage/releases" target="_blank" rel="noopener">Browse GitHub Releases</a>
+          <a class="btn btn-secondary" href="/changelog">View Changelog</a>
+        </div>
+      </section>
     </div>
-      <section id="desktop-preview" data-dl-panel="desktop-preview">
+
+    <section id="desktop-preview" class="dl-preview">
       <h2>Desktop Interface Preview</h2>
-      <p style="color: var(--muted); margin-bottom: 14px;">Native dark-zinc workspace with WGA US Letter pagination, scene navigator, and project hub.</p>
+      <p class="dl-lead">Native dark-zinc workspace with WGA US Letter pagination, scene navigator, and project hub.</p>
       <div class="grid">
         <div class="card" style="padding: 10px;">
-          <img src="/screenshots/editor-main.png" alt="EighthPage screenplay editor with scene index and title page inspector" style="width: 100%; height: auto; display: block; border: 1px solid var(--border); margin-bottom: 8px;" />
-          <p style="font-size: 13px; color: var(--muted);">Screenplay canvas with live scene index and WGA title page metadata.</p>
+          <img src="/screenshots/editor-main.png" alt="EighthPage screenplay editor with scene index and title page inspector" style="width: 100%; height: auto; display: block; border: 1px solid var(--border, #27272a); margin-bottom: 8px;" />
+          <p style="font-size: 13px; color: var(--muted, #a1a1aa);">Screenplay canvas with live scene index and WGA title page metadata.</p>
         </div>
         <div class="card" style="padding: 10px;">
-          <img src="/screenshots/hub.png" alt="EighthPage Project Hub showing recent scripts and supported formats" style="width: 100%; height: auto; display: block; border: 1px solid var(--border); margin-bottom: 8px;" />
-          <p style="font-size: 13px; color: var(--muted);">Project Hub with recent projects and instant <code>.fountain</code> / <code>.fdx</code> / <code>.pdf</code> import.</p>
+          <img src="/screenshots/hub.png" alt="EighthPage Project Hub showing recent scripts and supported formats" style="width: 100%; height: auto; display: block; border: 1px solid var(--border, #27272a); margin-bottom: 8px;" />
+          <p style="font-size: 13px; color: var(--muted, #a1a1aa);">Project Hub with recent projects and instant <code>.fountain</code> / <code>.fdx</code> / <code>.pdf</code> import.</p>
         </div>
       </div>
     </section>
@@ -270,8 +613,39 @@ sudo pacman -U eighthpage-0.2.0-27-x86_64.pkg.tar.zst</div>
       var panels = Array.prototype.slice.call(document.querySelectorAll("[data-dl-panel]"));
       if (!tabs.length || !panels.length) return;
 
+      var titles = {
+        matrix: "Download EighthPage — Linux, Windows & macOS Studio",
+        linux: "Download EighthPage — Linux (AppImage, DEB, RPM, Arch)",
+        windows: "Download EighthPage — Windows 10/11",
+        macos: "Download EighthPage — macOS (Apple Silicon & Intel)",
+        verify: "Download EighthPage — Verify SHA-256 Checksums"
+      };
+
       var validIds = {};
       panels.forEach(function (p) { validIds[p.getAttribute("data-dl-panel")] = true; });
+
+      function copyText(text, btn) {
+        function done() {
+          btn.textContent = "Copied";
+          setTimeout(function () { btn.textContent = "Copy"; }, 1400);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else {
+          fallback();
+        }
+        function fallback() {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); done(); } catch (_) {}
+          document.body.removeChild(ta);
+        }
+      }
 
       function activate(id, updateHash) {
         if (!validIds[id]) id = tabs[0].getAttribute("data-dl-tab");
@@ -286,8 +660,9 @@ sudo pacman -U eighthpage-0.2.0-27-x86_64.pkg.tar.zst</div>
         panels.forEach(function (panel) {
           var active = panel.getAttribute("data-dl-panel") === id;
           panel.hidden = !active;
-          panel.style.display = active ? "" : "none";
         });
+
+        if (titles[id]) document.title = titles[id];
 
         if (updateHash && window.history && window.history.replaceState) {
           window.history.replaceState(null, "", "#" + id);
@@ -301,12 +676,30 @@ sudo pacman -U eighthpage-0.2.0-27-x86_64.pkg.tar.zst</div>
       });
 
       document.addEventListener("click", function (e) {
+        var copyRowBtn = e.target.closest("[data-copy-row-hash]");
+        if (copyRowBtn) {
+          var tr = copyRowBtn.closest("tr");
+          var hashEl = tr && tr.querySelector(".dl-hash-full");
+          if (hashEl) copyText(hashEl.textContent.trim(), copyRowBtn);
+          return;
+        }
+
+        var copySibBtn = e.target.closest("[data-copy-sibling]");
+        if (copySibBtn) {
+          var sel = copySibBtn.getAttribute("data-copy-sibling");
+          var target = copySibBtn.parentElement && copySibBtn.parentElement.querySelector(sel);
+          if (target) copyText(target.textContent.trim(), copySibBtn);
+          return;
+        }
+
         var link = e.target.closest('a[href^="#"]');
         if (!link) return;
         var targetId = link.getAttribute("href").slice(1);
         if (validIds[targetId]) {
           e.preventDefault();
           activate(targetId, true);
+          var tabBar = document.getElementById("download-tabs");
+          if (tabBar) tabBar.scrollIntoView({ behavior: "smooth", block: "start" });
         }
       });
 
@@ -316,78 +709,84 @@ sudo pacman -U eighthpage-0.2.0-27-x86_64.pkg.tar.zst</div>
       });
 
       var initial = window.location.hash.replace(/^#/, "");
-      activate(validIds[initial] ? initial : tabs[0].getAttribute("data-dl-tab"), false);
       if (validIds[initial]) {
-        window.scrollTo(0, 0);
+        activate(initial, false);
+      } else {
+        activate(tabs[0].getAttribute("data-dl-tab"), false);
       }
 
-      // Add 1-click Copy buttons to every command/checksum <pre> block
+      // Wrap every <pre> block with a 1-click Copy button
       document.querySelectorAll("main pre").forEach(function (pre) {
         if (pre.parentElement && pre.parentElement.classList.contains("pre-wrap")) return;
         var wrap = document.createElement("div");
         wrap.className = "pre-wrap";
-        wrap.style.position = "relative";
         pre.parentNode.insertBefore(wrap, pre);
         wrap.appendChild(pre);
 
         var copyBtn = document.createElement("button");
         copyBtn.type = "button";
+        copyBtn.className = "dl-copy-btn";
         copyBtn.textContent = "Copy";
-        copyBtn.style.cssText =
-          "position:absolute;top:8px;right:8px;padding:3px 8px;font-size:11.5px;" +
-          "background:var(--elevated);color:var(--text);border:1px solid var(--border);cursor:pointer;";
         copyBtn.addEventListener("click", function () {
-          var text = pre.innerText.trim();
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(text).then(function () {
-              copyBtn.textContent = "Copied";
-              setTimeout(function () { copyBtn.textContent = "Copy"; }, 1500);
-            });
-          }
+          copyText(pre.innerText.trim(), copyBtn);
         });
         wrap.appendChild(copyBtn);
       });
     })();
   </script>
 
-  <script>
+  <script id="eighthpage-release-hydrate">
     (function () {
-      const apiUrl = 'https://api.github.com/repos/bravinevans/EighthPage/releases/latest';
-      fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((release) => {
+      var apiUrl = "https://api.github.com/repos/bravinevans/EighthPage/releases/latest";
+      fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (release) {
           if (!release || !release.tag_name) return;
-          const version = release.tag_name.replace(/^v/, '');
-          document.querySelectorAll('[data-release-version]').forEach((el) => {
+          var version = release.tag_name.replace(/^v/, "");
+          document.querySelectorAll("[data-release-version]").forEach(function (el) {
             el.textContent = version;
           });
 
-          const assets = Array.isArray(release.assets) ? release.assets : [];
-          const bindAsset = (selectorFile, selectorLink, matcher) => {
-            const match = assets.find((a) => a.name && matcher(a.name));
+          var assets = Array.isArray(release.assets) ? release.assets : [];
+          function bindAsset(key, matcher) {
+            var match = assets.find(function (a) { return a.name && matcher(a.name); });
             if (!match) return;
-            if (selectorFile) {
-              document.querySelectorAll(selectorFile).forEach((el) => {
-                el.textContent = match.name;
-              });
-            }
-            if (selectorLink) {
-              document.querySelectorAll(selectorLink).forEach((el) => {
-                el.href = match.browser_download_url;
-              });
-            }
-          };
 
-          bindAsset('[data-appimage-filename]', '[data-appimage-download]', (n) => n.endsWith('.AppImage'));
-          bindAsset('[data-deb-filename]', '[data-deb-download]', (n) => n.endsWith('_amd64.deb'));
-          bindAsset('[data-rpm-filename]', '[data-rpm-download]', (n) => n.endsWith('.x86_64.rpm'));
-          bindAsset('[data-arch-filename]', '[data-arch-download]', (n) => n.endsWith('.pkg.tar.zst'));
-          bindAsset(null, '[data-win-download]', (n) => n.endsWith('-windows-x64.zip'));
-          bindAsset(null, '[data-mac-download]', (n) => n.endsWith('-macos.dmg'));
+            var sha = typeof match.digest === "string"
+              ? match.digest.replace(/^sha256:/i, "").trim()
+              : "";
+            var sizeLabel = typeof match.size === "number" && match.size > 0
+              ? (match.size / (1024 * 1024)).toFixed(1) + " MB"
+              : "";
+
+            document.querySelectorAll("[data-" + key + "-filename]").forEach(function (el) {
+              el.textContent = match.name;
+            });
+            document.querySelectorAll("[data-" + key + "-download]").forEach(function (el) {
+              el.href = match.browser_download_url;
+            });
+            if (sizeLabel) {
+              document.querySelectorAll("[data-" + key + "-size]").forEach(function (el) {
+                el.textContent = sizeLabel;
+              });
+            }
+            if (sha) {
+              document.querySelectorAll("[data-" + key + "-sha256]").forEach(function (el) {
+                el.textContent = sha;
+              });
+            }
+          }
+
+          bindAsset("appimage", function (n) { return n.endsWith(".AppImage"); });
+          bindAsset("deb", function (n) { return n.endsWith("_amd64.deb"); });
+          bindAsset("rpm", function (n) { return n.endsWith(".x86_64.rpm"); });
+          bindAsset("arch", function (n) { return n.endsWith(".pkg.tar.zst"); });
+          bindAsset("win", function (n) { return n.endsWith("-windows-x64.zip"); });
+          bindAsset("mac", function (n) { return n.endsWith("-macos.dmg"); });
         })
-        .catch(() => {});
+        .catch(function () {});
     })();
   </script>
 </body>
-<!-- build: 2026-12-14T23:56:04Z -->
+<!-- build: 2026-12-19 -->
 </html>

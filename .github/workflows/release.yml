@@ -62,7 +62,7 @@ jobs:
       - name: Package universal AppImage
         run: |
           mkdir -p dist AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/512x512/apps AppDir/usr/share/metainfo
-          cp packaging/linux/eighthpage.appdata.xml AppDir/usr/share/metainfo/eighthpage.appdata.xml
+          cp packaging/linux/io.github.bravinevans.eighthpage.metainfo.xml AppDir/usr/share/metainfo/io.github.bravinevans.eighthpage.metainfo.xml
           cp -a build/linux/x64/release/bundle/. AppDir/usr/bin/
           sed 's|Exec=/usr/bin/eighthpage %f|Exec=eighthpage %f|' packaging/arch/eighthpage.desktop > AppDir/eighthpage.desktop
           cp AppDir/eighthpage.desktop AppDir/usr/share/applications/eighthpage.desktop

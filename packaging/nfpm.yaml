@@ -43,5 +43,5 @@ contents:
     dst: /usr/share/pixmaps/eighthpage.png
   - src: assets/icons/eighthpage.svg
     dst: /usr/share/icons/hicolor/scalable/apps/eighthpage.svg
-  - src: packaging/linux/eighthpage.appdata.xml
-    dst: /usr/share/metainfo/eighthpage.appdata.xml
+  - src: packaging/linux/io.github.bravinevans.eighthpage.metainfo.xml
+    dst: /usr/share/metainfo/io.github.bravinevans.eighthpage.metainfo.xml

@@ -54,7 +54,17 @@ class SmartTextImporter {
   );
 
   static final RegExp _revDateParenHeaderRegex = RegExp(
-    r'^(\d{1,2}/\d{1,2}/\d{2,4})\s*\(\s*((?:(?:2nd|second|double)\s+)?(?:white|blue|pink|yellow|green|goldenrod|buff|salmon|cherry|tan)(?:\s+(?:rev\.?|revision|draft))?)\s*\)\s*[A-Z]?\d+[A-Z]?\.?$',
+    r'^(\d{1,2}/\d{1,2}/\d{2,4})\s*\(\s*((?:(?:2nd|second|double)[\s\-]+)?(?:w\s*h\s*i\s*t\s*e|b\s*l\s*u\s*e|p\s*i\s*n\s*k|y\s*e\s*l\s*l\s*o\s*w|g\s*r\s*e\s*e\s*n|g\s*o\s*l\s*d\s*e\s*n\s*r\s*o\s*d|b\s*u\s*f\s*f|s\s*a\s*l\s*m\s*o\s*n|c\s*h\s*e\s*r\s*r\s*y|t\s*a\s*n))(?:\b[^()]*)?\)\s*[A-Z]?\d+[A-Z]?\.?$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _revPrefixDateParenHeaderRegex = RegExp(
+    r'^(?:(?:.+?\s+)?(?:rev\.?|revision|revised)\s+(\d{1,2}/\d{1,2}/\d{2,4})\s*\(\s*([^()]+?)\s*\)\s+[A-Z]?\d+[A-Z]?\.?|(?:rev\.?|revision|revised)\s+(\d{1,2}/\d{1,2}/\d{2,4})\s*\(\s*([^()]+?)\s*\))$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _parenRevColorRegex = RegExp(
+    r'^(?:(?:final|revised|shooting|production|network|studio)\s+)*((?:(?:2nd|second|double)[\s\-]+)?(?:w\s*h\s*i\s*t\s*e|b\s*l\s*u\s*e|p\s*i\s*n\s*k|y\s*e\s*l\s*l\s*o\s*w|g\s*r\s*e\s*e\s*n|g\s*o\s*l\s*d\s*e\s*n\s*r\s*o\s*d|b\s*u\s*f\s*f|s\s*a\s*l\s*m\s*o\s*n|c\s*h\s*e\s*r\s*r\s*y|t\s*a\s*n))\b',
     caseSensitive: false,
   );
 
@@ -81,17 +91,24 @@ class SmartTextImporter {
     String? fallbackTitle,
     DateTime? lastModified,
   }) {
-    final hasFormFeed = rawText.contains('\f');
-    final normalized = rawText
-        .replaceAll('\f', '\n')
+    final normalizedLineEndings = rawText
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n');
-    final rawLines = normalized.split('\n');
+    final firstFormFeedPos = normalizedLineEndings.indexOf('\f');
+    final hasFormFeed = firstFormFeedPos >= 0;
+    final firstPageEndIndex = hasFormFeed
+        ? '\n'
+                .allMatches(normalizedLineEndings.substring(0, firstFormFeedPos))
+                .length +
+            1
+        : null;
+    final rawLines = normalizedLineEndings.replaceAll('\f', '\n').split('\n');
 
     final parsedTitle = _extractTitlePageAndStartIndex(
       rawLines,
       fallbackTitle: (fallbackTitle ?? '').trim(),
       hasFormFeed: hasFormFeed,
+      firstPageEndIndex: firstPageEndIndex,
     );
     final margins = _detectLayoutMargins(rawLines, parsedTitle.bodyStartIndex);
 
@@ -112,7 +129,8 @@ class SmartTextImporter {
         currentPageRevColorKey = revInfo.colorKey;
         detectedRevColorKey = revInfo.colorKey;
       }
-      if (revInfo.date.isNotEmpty) {
+      if (revInfo.date.isNotEmpty &&
+          (revInfo.colorKey != null || detectedRevColorKey == null)) {
         detectedRevDate = revInfo.date;
       }
     }
@@ -383,6 +401,12 @@ class SmartTextImporter {
               }
               break;
             }
+            final nextRawTrimmed = rawLines[i].trim();
+            if (_isNoiseOrHeaderLine(nextRawTrimmed)) {
+              recordHeaderRevision(nextRawTrimmed);
+              i++;
+              continue;
+            }
             if (_isNoiseOrHeaderLine(nextLine)) {
               recordHeaderRevision(nextLine);
               i++;
@@ -439,6 +463,12 @@ class SmartTextImporter {
         final nextParsed = _stripLineAndDetectRevision(nextRaw);
         final nextLine = nextParsed.text;
         if (nextLine.isEmpty) break;
+        final nextRawTrimmed = nextRaw.trim();
+        if (_isNoiseOrHeaderLine(nextRawTrimmed)) {
+          recordHeaderRevision(nextRawTrimmed);
+          i++;
+          continue;
+        }
         if (_isNoiseOrHeaderLine(nextLine)) {
           recordHeaderRevision(nextLine);
           i++;
@@ -519,9 +549,15 @@ class SmartTextImporter {
     List<String> rawLines, {
     required String fallbackTitle,
     required bool hasFormFeed,
+    int? firstPageEndIndex,
   }) {
     int firstBodyIdx = -1;
-    final scanLimit = rawLines.length < 90 ? rawLines.length : 90;
+    final hasBoundedPage1 = firstPageEndIndex != null && firstPageEndIndex > 0;
+    final scanLimit = hasBoundedPage1
+        ? (firstPageEndIndex < rawLines.length
+            ? firstPageEndIndex
+            : rawLines.length)
+        : (rawLines.length < 90 ? rawLines.length : 90);
     for (int i = 0; i < scanLimit; i++) {
       final clean = _cleanLine(rawLines[i]);
       if (clean.isEmpty) continue;
@@ -531,6 +567,51 @@ class SmartTextImporter {
           _isSceneHeadingLine(clean) != null) {
         firstBodyIdx = i;
         break;
+      }
+    }
+
+    if (firstBodyIdx == 0) {
+      return (
+        metadata: TitlePageMetadata(title: fallbackTitle),
+        bodyStartIndex: 0,
+        revisionColorKey: null,
+        revisionDate: '',
+      );
+    }
+
+    if (firstBodyIdx < 0 &&
+        hasBoundedPage1 &&
+        firstPageEndIndex < rawLines.length) {
+      final page1Lines = <String>[];
+      bool page1HasRevHeader = false;
+      for (int i = 0; i < firstPageEndIndex; i++) {
+        final rawTrimmed = rawLines[i].trim();
+        final clean = _cleanLine(rawLines[i]);
+        if (clean.isEmpty) continue;
+        if (_parseRevisionHeaderInfo(rawTrimmed) != null ||
+            _parseRevisionHeaderInfo(clean) != null) {
+          page1HasRevHeader = true;
+        }
+        if (_isNoiseOrHeaderLine(rawTrimmed) || _isNoiseOrHeaderLine(clean)) {
+          continue;
+        }
+        page1Lines.add(clean);
+      }
+      final hasCredit = page1Lines.any((l) => _creditLineRegex.hasMatch(l));
+      final hasTitleMarker = page1HasRevHeader ||
+          page1Lines.any(
+            (l) => RegExp(
+              r'\b(based on|copyright|draft|shooting script)\b|©',
+              caseSensitive: false,
+            ).hasMatch(l),
+          );
+      final nextPageFirst = _peekNextNonEmpty(rawLines, firstPageEndIndex);
+      final page2StartsWithSlug = nextPageFirst != null &&
+          (nextPageFirst.text.toLowerCase() == 'fade in' ||
+              nextPageFirst.text.toLowerCase() == 'fade in:' ||
+              _isSceneHeadingLine(nextPageFirst.text) != null);
+      if (hasCredit || hasTitleMarker || page2StartsWithSlug) {
+        firstBodyIdx = firstPageEndIndex;
       }
     }
 
@@ -544,9 +625,29 @@ class SmartTextImporter {
     }
 
     final frontLines = <String>[];
+    String? revisionColorKey;
+    String revisionDate = '';
+    String headerDraftDate = '';
     for (int i = 0; i < firstBodyIdx; i++) {
+      final rawTrimmed = rawLines[i].trim();
       final clean = _cleanLine(rawLines[i]);
-      if (clean.isEmpty || _isNoiseOrHeaderLine(clean)) continue;
+      if (clean.isEmpty) continue;
+      final revInfo = _parseRevisionHeaderInfo(rawTrimmed) ??
+          _parseRevisionHeaderInfo(clean);
+      if (revInfo != null) {
+        if (revInfo.colorKey != null) {
+          revisionColorKey = revInfo.colorKey;
+        }
+        if (revInfo.date.isNotEmpty) {
+          revisionDate = revInfo.date;
+        }
+        if (headerDraftDate.isEmpty) {
+          headerDraftDate = clean;
+        }
+      }
+      if (_isNoiseOrHeaderLine(rawTrimmed) || _isNoiseOrHeaderLine(clean)) {
+        continue;
+      }
       frontLines.add(clean);
     }
 
@@ -554,8 +655,8 @@ class SmartTextImporter {
       return (
         metadata: TitlePageMetadata(title: fallbackTitle),
         bodyStartIndex: firstBodyIdx,
-        revisionColorKey: null,
-        revisionDate: '',
+        revisionColorKey: revisionColorKey,
+        revisionDate: revisionDate,
       );
     }
 
@@ -564,8 +665,6 @@ class SmartTextImporter {
     String author = '';
     String draftDate = '';
     String copyright = '';
-    String? revisionColorKey;
-    String revisionDate = '';
 
     int creditIdx = -1;
     for (int i = 0; i < frontLines.length; i++) {
@@ -634,6 +733,10 @@ class SmartTextImporter {
       }
     }
 
+    if (draftDate.isEmpty && headerDraftDate.isNotEmpty) {
+      draftDate = headerDraftDate;
+    }
+
     return (
       metadata: TitlePageMetadata(
         title: title.isNotEmpty ? title : fallbackTitle,
@@ -658,10 +761,32 @@ class SmartTextImporter {
     final m2 = _revDateParenHeaderRegex.firstMatch(line);
     if (m2 != null) {
       final date = (m2.group(1) ?? '').trim();
-      final colorKey = _revisionColorKeyFromPhrase(m2.group(2) ?? '');
+      final colorKey = _extractRevisionColorKeyFromParen(m2.group(2) ?? '');
+      return (colorKey: colorKey, date: date);
+    }
+    final m3 = _revPrefixDateParenHeaderRegex.firstMatch(line);
+    if (m3 != null) {
+      final date = (m3.group(1) ?? m3.group(3) ?? '').trim();
+      final inner = (m3.group(2) ?? m3.group(4) ?? '').trim();
+      final colorKey = _extractRevisionColorKeyFromParen(inner);
       return (colorKey: colorKey, date: date);
     }
     return null;
+  }
+
+  static String? _extractRevisionColorKeyFromParen(String inner) {
+    final m = _parenRevColorRegex.firstMatch(inner.trim());
+    if (m == null) return null;
+    var token = m.group(1)!.trim().toLowerCase();
+    String prefix = '';
+    final prefixMatch =
+        RegExp(r'^((?:2nd|second|double)[\s\-]+)').firstMatch(token);
+    if (prefixMatch != null) {
+      prefix = '2nd ';
+      token = token.substring(prefixMatch.end);
+    }
+    final compactColor = token.replaceAll(RegExp(r'\s+'), '');
+    return _revisionColorKeyFromPhrase('$prefix$compactColor');
   }
 
   static String? _revisionColorKeyFromPhrase(String phrase) {
@@ -954,6 +1079,7 @@ class SmartTextImporter {
     if (_runningHeaderRegex.hasMatch(line)) return true;
     if (_revHeaderWithPageRegex.hasMatch(line)) return true;
     if (_revDateParenHeaderRegex.hasMatch(line)) return true;
+    if (_revPrefixDateParenHeaderRegex.hasMatch(line)) return true;
     return false;
   }
 
@@ -1014,7 +1140,9 @@ class SmartTextImporter {
     for (int j = startIndex; j < lines.length && j < startIndex + 4; j++) {
       final clean = _cleanLine(lines[j]);
       if (clean.isEmpty) continue;
-      if (_isNoiseOrHeaderLine(clean)) continue;
+      if (_isNoiseOrHeaderLine(lines[j].trim()) || _isNoiseOrHeaderLine(clean)) {
+        continue;
+      }
       return (text: clean, indent: _leadingSpaces(lines[j]));
     }
     return null;

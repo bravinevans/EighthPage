@@ -113,5 +113,121 @@ Guards stand by the turnstiles.
       expect(doc.revisionDate, '');
       expect(doc.elements.any((e) => e.hasRevisions), isFalse);
     });
+
+    test('bounds title page at form feed when page 2 opens without INT/EXT', () {
+      const raw = '''                                       Rev. 12/17/20 (B lue)
+
+                                    THE BATMAN
+
+                                       by
+
+                         Matt Reeves & Peter Craig
+\f
+1   BLACK SCREEN                                                       1
+
+    The quiet hum of CITY TRAFFIC and DISTANT SIRENS.
+
+2   AN OUT OF FOCUS BINOCULAR POV - DUSK                               2
+
+    We focus on the facade.
+       02/09/20 (White February Shooting Script)            2.
+    Wind rattles the glass.
+''';
+
+      final doc = SmartTextImporter.importPlainText(
+        id: 'imp_batman_style',
+        rawText: raw,
+        fallbackTitle: 'the-batman-2022',
+      );
+
+      expect(doc.titlePage.title, 'THE BATMAN');
+      expect(doc.titlePage.author, 'Matt Reeves & Peter Craig');
+      expect(doc.activeRevisionKey, 'blue');
+      expect(doc.revisionDate, '12/17/20');
+      expect(
+        doc.elements.any((e) => e.text.contains('THE BATMAN')),
+        isFalse,
+      );
+      expect(
+        doc.elements.any((e) => e.text.contains('Matt Reeves')),
+        isFalse,
+      );
+      expect(
+        doc.elements.any((e) => e.text.contains('Shooting Script')),
+        isFalse,
+      );
+      expect(doc.elements.first.text, contains('BLACK SCREEN'));
+    });
+
+    test('strips mid-block headers with trailing page numbers inside action and dialogue', () {
+      const raw = '''INT. OFFICE - NIGHT
+
+    Rain taps against the tall corner window
+       12/17/20 (Blue Shooting Script)            2.
+    while a phone rings down the hall.   *
+
+                            ALICE
+              Hold on a second,
+       PINK REV. (12/18/26)            3.
+              let me grab the file.   *
+
+              Still there?
+''';
+
+      final doc = SmartTextImporter.importPlainText(
+        id: 'imp_midblock',
+        rawText: raw,
+      );
+
+      expect(doc.activeRevisionKey, 'pink');
+      expect(doc.revisionDate, '12/18/26');
+      expect(
+        doc.elements.any((e) => e.text.contains('Shooting Script')),
+        isFalse,
+      );
+      expect(
+        doc.elements.any((e) => e.text.contains('PINK REV.')),
+        isFalse,
+      );
+      final action = doc.elements.firstWhere(
+        (e) => e.type == ScreenplayElementType.action,
+      );
+      expect(action.revisionColorKey, 'blue');
+      final dialogue = doc.elements.firstWhere(
+        (e) => e.type == ScreenplayElementType.dialogue,
+      );
+      expect(dialogue.text, contains('Hold on a second'));
+      expect(dialogue.text, contains('let me grab the file.'));
+      expect(dialogue.revisionColorKey, 'pink');
+    });
+
+    test('peek skips running headers with trailing page numbers after blank dialogue line', () {
+      const raw = '''INT. LAB - DAY
+
+    Equipment hums quietly.
+
+                            KIP
+              First line of thought.
+
+       BLUE REV. (12/17/26)            2.
+              Second line continues cleanly.   *
+''';
+
+      final doc = SmartTextImporter.importPlainText(
+        id: 'imp_peek_header',
+        rawText: raw,
+      );
+
+      expect(
+        doc.elements.any((e) => e.text.contains('BLUE REV.')),
+        isFalse,
+      );
+      final dialogues = doc.elements
+          .where((e) => e.type == ScreenplayElementType.dialogue)
+          .toList();
+      expect(dialogues.length, 2);
+      expect(dialogues[1].text, 'Second line continues cleanly.');
+      expect(dialogues[1].revisionColorKey, 'blue');
+    });
   });
 }

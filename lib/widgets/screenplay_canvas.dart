@@ -415,6 +415,13 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     final first = page.lines.first;
     if (first.isContinuationMarker &&
         first.type == ScreenplayElementType.character) {
+      final hasFollowingSpeech = page.lines.skip(1).any(
+        (l) =>
+            !l.isContinuationMarker &&
+            (l.type == ScreenplayElementType.dialogue ||
+                l.type == ScreenplayElementType.parenthetical),
+      );
+      if (!hasFollowingSpeech) return null;
       return first.text.replaceAll(RegExp(r"\s*\(CONT'D\)\s*$"), '').trim();
     }
     return null;

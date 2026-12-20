@@ -48,9 +48,29 @@ enum WgaRevisionColor {
   static WgaRevisionColor fromStorageKey(String? raw) {
     if (raw == null || raw.trim().isEmpty) return WgaRevisionColor.white;
     final lower = raw.trim().toLowerCase();
+    final compact = lower.replaceAll(RegExp(r'[\s_\-]+'), '');
+    const aliases = <String, WgaRevisionColor>{
+      '2ndblue': WgaRevisionColor.secondBlue,
+      '2ndbluerev': WgaRevisionColor.secondBlue,
+      '2ndpink': WgaRevisionColor.secondPink,
+      '2ndpinkrev': WgaRevisionColor.secondPink,
+      '2ndyellow': WgaRevisionColor.secondYellow,
+      '2ndyellowrev': WgaRevisionColor.secondYellow,
+      '2ndgreen': WgaRevisionColor.secondGreen,
+      '2ndgreenrev': WgaRevisionColor.secondGreen,
+      '2ndgold': WgaRevisionColor.secondGoldenrod,
+      '2ndgoldenrod': WgaRevisionColor.secondGoldenrod,
+      '2ndgoldenrodrev': WgaRevisionColor.secondGoldenrod,
+    };
+    final aliased = aliases[compact];
+    if (aliased != null) return aliased;
+
     for (final val in WgaRevisionColor.values) {
+      final tagCompact =
+          val.headerTag.toLowerCase().replaceAll(RegExp(r'[\s._\-]+'), '');
       if (val.name.toLowerCase() == lower ||
           val.headerTag.toLowerCase() == lower ||
+          tagCompact == compact ||
           val.label.toLowerCase().startsWith(lower)) {
         return val;
       }

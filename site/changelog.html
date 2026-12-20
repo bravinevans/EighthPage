@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-30</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-31</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,18 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-31</h3>
+          <span class="kicker" style="margin: 0;">December 20, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">This release prevents orphan continuation cues across page breaks and normalizes 2nd-generation WGA revision color keys.</p>
+        <ul class="changelog-list">
+          <li><strong>Pagination Continuation Guard:</strong> Prevented empty <code>(CONT'D)</code> markers from appearing at page breaks when no dialogue or parenthetical lines follow on the next page.</li>
+          <li><strong>Revision Color Key Normalization:</strong> Extended <code>WgaRevisionColor.fromStorageKey</code> to normalize <code>2nd</code> draft aliases (such as <code>2nd blue</code>, <code>2nd_gold</code>, and <code>2nd goldenrod</code>) so revision tracking stays consistent.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-30</h3>

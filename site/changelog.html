@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-29</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-30</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,20 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-30</h3>
+          <span class="kicker" style="margin: 0;">December 20, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">This release fixes word spacing on Chromium/Skia Type3 PDFs, removes running page footers during import, and improves inline dialogue, transition, and two-column title-page parsing.</p>
+        <ul class="changelog-list">
+          <li><strong>Type3 Font Spacing (Chromium / Skia PDFs):</strong> Scaled <code>/Subtype /Type3</code> font widths using each font's <code>FontMatrix</code>, recognized monospace font descriptors such as <code>LiberationMono</code>, and made multi-space detection height-aware so words stay separated when importing without <code>pdftotext</code>.</li>
+          <li><strong>Running Footers &amp; Transitions:</strong> Stripped standalone and column-separated <code>Page X of Y</code> footers while keeping in-sentence page references intact, and recognized <code>TO BLACK.</code> / <code>TO WHITE.</code> transitions (such as <code>SMASH CUT TO BLACK.</code>) even immediately after a <code>TITLE CARD:</code> line.</li>
+          <li><strong>Wrapped Inline Dialogue:</strong> Continued collecting soft-wrapped lines inside inline <code>Speaker: dialogue</code> blocks so trailing words no longer split into Action lines.</li>
+          <li><strong>Two-Column Title Pages:</strong> Split wide-gap title-page rows so <code>Draft Date</code>, <code>Contact</code>, and <code>Copyright</code> map to separate fields, extracted <code>Based on</code> / <code>Adapted from</code> lines into <code>Source</code>, and stripped leading <code>Draft:</code> prefixes.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-29</h3>

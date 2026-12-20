@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-29</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-30</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -98,7 +98,7 @@
           </div>
           <div class="form-group">
             <label for="version">Version</label>
-            <input id="version" name="version" type="text" value="0.2.0-29" />
+            <input id="version" name="version" type="text" value="0.2.0-30" />
           </div>
         </div>
 
@@ -207,7 +207,7 @@
           document.querySelectorAll('[data-release-version]').forEach(function (el) {
             el.textContent = latest;
           });
-          if (versionInput && versionInput.value === '0.2.0-29') {
+          if (versionInput && versionInput.value === '0.2.0-30') {
             versionInput.value = latest;
           }
         })
@@ -278,7 +278,7 @@
             if (data && data.ok) {
               statusNote.textContent = 'Sent directly to feedback@eighthpage.app. Thank you.';
               form.reset();
-              versionInput.value = document.querySelector('[data-release-version]')?.textContent || '0.2.0-29';
+              versionInput.value = document.querySelector('[data-release-version]')?.textContent || '0.2.0-30';
             } else {
               openMailtoFallback(f);
             }

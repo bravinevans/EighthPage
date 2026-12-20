@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-27</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-28</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,20 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-28</h3>
+          <span class="kicker" style="margin: 0;">December 20, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">This release improves shooting-script PDF and smart-text importing with relative layout margin detection, form-feed title page boundaries, and stronger running revision header filtering.</p>
+        <ul class="changelog-list">
+          <li><strong>Relative Layout Margins &amp; Slugline Normalization:</strong> Replaced hardcoded indent thresholds with relative layout margin detection so both left-aligned and indented shooting-script PDFs parse character cues and dialogue accurately, and normalized double-hyphen and Unicode-dash time-of-day slugline separators (<code>--</code>, <code>–</code>, <code>—</code>).</li>
+          <li><strong>Shot Directives &amp; Curly Apostrophes:</strong> Guarded shot and directive prefixes (<code>INSERT CUT:</code>, <code>ANGLE ON:</code>, <code>CLOSE ON:</code>, <code>POV:</code>, <code>SUPER:</code>, <code>TITLE CARD:</code>, <code>INTERCUT:</code>) from being classified as character cues, and normalized curly apostrophes (<code>’</code>) when filtering continuation and OCR noise lines.</li>
+          <li><strong>Form-Feed Title Page Boundaries:</strong> Bounded title-page scanning to the first form feed so scripts opening without <code>INT.</code>/<code>EXT.</code> or <code>FADE IN:</code> on page 2 preserve title metadata without swallowing opening scenes or leaking front matter into the script body.</li>
+          <li><strong>Expanded Revision &amp; Mid-Block Header Filtering:</strong> Added support for <code>Rev. &lt;date&gt; (&lt;color&gt;)</code> and <code>(&lt;color&gt; Shooting Script)</code> headers (including spaced OCR tokens), prevented white headers from overwriting an active revision color date, and checked raw untrimmed lines inside dialogue, action, and blank-line peek loops so mid-block running headers stay out of script text.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-27</h3>

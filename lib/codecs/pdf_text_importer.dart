@@ -189,7 +189,8 @@ class PdfTextImporter {
         final gap = frag.x - cursorX;
         final minSpaceGap = math.max(2.2, frag.height * 0.22);
 
-        if (gap > charWidth * 1.15) {
+        final multiSpaceThreshold = math.max(charWidth * 1.15, frag.height * 0.85);
+        if (gap > multiSpaceThreshold) {
           final spaces = (gap / charWidth).round().clamp(1, 75);
           out.write(' ' * spaces);
         } else if (gap > minSpaceGap) {
@@ -974,7 +975,11 @@ class _PdfDocument {
   _PdfFontInfo _buildFontInfo(Map<String, Object?> dict) {
     final subtype = _asName(dict['Subtype']) ?? '';
     final baseFont = _asName(dict['BaseFont']) ?? '';
-    final isCourier = baseFont.toLowerCase().contains('courier');
+    final descriptor = resolveDict(dict['FontDescriptor']);
+    final fontNameLower =
+        '$baseFont ${_asName(descriptor?['FontName']) ?? ''}'.toLowerCase();
+    final isCourier = fontNameLower.contains('courier') ||
+        fontNameLower.contains('mono');
 
     final encodingRaw = dict['Encoding'];
     final encodingName = _asName(encodingRaw) ?? '';
@@ -1236,17 +1241,27 @@ class _FontWidthTable {
         }
       }
     } else {
+      double widthTo1000 = 1.0;
+      if (subtype == 'Type3') {
+        final fm = doc.resolve(dict['FontMatrix']);
+        if (fm is List<Object?> && fm.isNotEmpty) {
+          final scaleX = _asDouble(fm[0]);
+          if (scaleX != null && scaleX.abs() > 1e-9) {
+            widthTo1000 = scaleX.abs() * 1000.0;
+          }
+        }
+      }
       final firstChar = _asInt(dict['FirstChar']);
       final widthsRaw = doc.resolve(dict['Widths']);
       if (firstChar != null && widthsRaw is List<Object?>) {
         for (int i = 0; i < widthsRaw.length; i++) {
           final w = _asDouble(widthsRaw[i]);
-          if (w != null) exact[firstChar + i] = w;
+          if (w != null) exact[firstChar + i] = w * widthTo1000;
         }
       }
       final descriptor = doc.resolveDict(dict['FontDescriptor']);
       final missing = _asDouble(descriptor?['MissingWidth']);
-      if (missing != null && missing > 0) defaultWidth = missing;
+      if (missing != null && missing > 0) defaultWidth = missing * widthTo1000;
     }
 
     return _FontWidthTable(

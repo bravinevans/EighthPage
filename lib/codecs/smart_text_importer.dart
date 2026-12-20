@@ -43,6 +43,15 @@ class SmartTextImporter {
     caseSensitive: false,
   );
 
+  static final RegExp _pageXOfYFooterRegex = RegExp(
+    r'^(?:.{1,100}(?:\s{2,}|\t))?(?:page|pg\.?)\s+\d+\s*(?:of|/)\s*\d+$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _transitionRegex = RegExp(
+    r'^(?:[A-Z][A-Z ]{1,24}\s+TO:|[A-Z][A-Z ]{1,24}\s+TO\s+(?:BLACK|WHITE)[.:]?)$',
+  );
+
   static final RegExp _runningHeaderRegex = RegExp(
     r'^(?:.+\s+(?:Rev\.?|Revision|Revised|Draft)\s+[\d/.\-A-Za-z]+\s+[A-Z]?\d+[A-Z]?\.?|\d{1,2}/\d{1,2}/\d{2,4}\s*\([^)]+\)\s*[\dA-Za-z.\s]+)$',
     caseSensitive: false,
@@ -291,14 +300,23 @@ class SmartTextImporter {
         i++;
         continue;
       }
-      if (RegExp(r'^[A-Z][A-Z ]{1,24}\s+TO:$').hasMatch(line) ||
+      if (_transitionRegex.hasMatch(line) ||
           (indent >= 38 &&
-              RegExp(r'^[A-Za-z ]{2,24}\s+to:?$', caseSensitive: false)
-                  .hasMatch(line))) {
-        final clean = line.endsWith(':') ? line : '$line:';
+              RegExp(
+                r'^[A-Za-z ]{2,24}\s+to(?:\s+(?:black|white)[.:]?)?:?$',
+                caseSensitive: false,
+              ).hasMatch(line))) {
+        final upperLine = line.toUpperCase();
+        final isToBlackOrWhite =
+            RegExp(r'\s+TO\s+(?:BLACK|WHITE)[.:]?$').hasMatch(upperLine);
+        final clean = isToBlackOrWhite
+            ? (RegExp(r'[.:]$').hasMatch(upperLine)
+                ? upperLine
+                : '$upperLine.')
+            : (upperLine.endsWith(':') ? upperLine : '$upperLine:');
         addSingleElement(
           ScreenplayElementType.transition,
-          clean.toUpperCase(),
+          clean,
           revised: parsedLine.hasAsterisk,
         );
         i++;
@@ -329,6 +347,7 @@ class SmartTextImporter {
           revised: parsedLine.hasAsterisk,
         );
         final parenMatch = _leadingParenRegex.firstMatch(speech);
+        final dialogueParts = <({String text, bool revised, String? colorKey})>[];
         if (parenMatch != null) {
           addSingleElement(
             ScreenplayElementType.parenthetical,
@@ -337,20 +356,81 @@ class SmartTextImporter {
           );
           final remainder = parenMatch.group(2)!.trim();
           if (remainder.isNotEmpty) {
-            addSingleElement(
-              ScreenplayElementType.dialogue,
-              remainder,
+            dialogueParts.add((
+              text: remainder,
               revised: parsedLine.hasAsterisk,
-            );
+              colorKey: currentPageRevColorKey,
+            ));
           }
         } else {
-          addSingleElement(
-            ScreenplayElementType.dialogue,
-            speech,
+          dialogueParts.add((
+            text: speech,
             revised: parsedLine.hasAsterisk,
-          );
+            colorKey: currentPageRevColorKey,
+          ));
         }
         i++;
+        while (i < rawLines.length) {
+          final nextRaw = rawLines[i];
+          final nextIndent = _leadingSpaces(nextRaw);
+          final nextParsed = _stripLineAndDetectRevision(nextRaw);
+          final nextLine = nextParsed.text;
+          if (nextLine.isEmpty) break;
+          final nextRawTrimmed = nextRaw.trim();
+          if (_isNoiseOrHeaderLine(nextRawTrimmed)) {
+            recordHeaderRevision(nextRawTrimmed);
+            i++;
+            continue;
+          }
+          if (_isNoiseOrHeaderLine(nextLine)) {
+            recordHeaderRevision(nextLine);
+            i++;
+            continue;
+          }
+          if ((nextIndent - indent).abs() > 4) break;
+          final nextLower = nextLine.toLowerCase();
+          if (nextLower == 'the end' ||
+              nextLower == 'the end.' ||
+              nextLower == 'fade in' ||
+              nextLower == 'fade in:' ||
+              nextLower == 'fade out' ||
+              nextLower == 'fade out.' ||
+              nextLower == 'fade to black' ||
+              nextLower == 'fade to black.') {
+            break;
+          }
+          if (_transitionRegex.hasMatch(nextLine)) break;
+          if (_isSceneHeadingLine(nextLine) != null) break;
+          if (_isShotOrDirectiveLine(nextLine)) break;
+          if (_colonDialogueRegex.hasMatch(nextLine)) break;
+          if (_isLikelyCharacterCue(
+            nextLine,
+            indent: nextIndent,
+            lines: rawLines,
+            index: i,
+            hasIndentedLayout: margins.hasIndentedLayout,
+            cueMinIndent: margins.cueMinIndent,
+          )) {
+            break;
+          }
+          final prevText =
+              dialogueParts.isNotEmpty ? dialogueParts.last.text : line;
+          final prevEndsSentence =
+              RegExp(r'[.!?]["\x27\u201d\u2019)]?$').hasMatch(prevText);
+          final nextStartsUpper = RegExp(r'^[A-Z]').hasMatch(nextLine);
+          if (prevEndsSentence && prevText.length < 52 && nextStartsUpper) {
+            break;
+          }
+          dialogueParts.add((
+            text: nextLine,
+            revised: nextParsed.hasAsterisk,
+            colorKey: currentPageRevColorKey,
+          ));
+          i++;
+        }
+        if (dialogueParts.isNotEmpty) {
+          addPartElement(ScreenplayElementType.dialogue, dialogueParts);
+        }
         continue;
       }
 
@@ -498,7 +578,7 @@ class SmartTextImporter {
         )) {
           break;
         }
-        if (RegExp(r'^[A-Z][A-Z ]{1,24}\s+TO:$').hasMatch(nextLine)) break;
+        if (_transitionRegex.hasMatch(nextLine)) break;
         actionParts.add((
           text: nextLine,
           revised: nextParsed.hasAsterisk,
@@ -663,7 +743,9 @@ class SmartTextImporter {
     String title = '';
     String credit = 'Written by';
     String author = '';
+    String source = '';
     String draftDate = '';
+    String contact = '';
     String copyright = '';
 
     int creditIdx = -1;
@@ -702,32 +784,60 @@ class SmartTextImporter {
       title = frontLines.first;
     }
 
-    for (final line in frontLines) {
-      final isCopyright = line.contains('©') ||
-          RegExp(r'\bcopyright\b', caseSensitive: false).hasMatch(line);
-      if (copyright.isEmpty && isCopyright) {
-        copyright = line;
-      } else if (draftDate.isEmpty &&
-          RegExp(r'\b(draft|rev\.?|revised|\d{1,2}/\d{1,2}/\d{2,4}|\b20\d{2}\b)\b',
-                  caseSensitive: false)
-              .hasMatch(line) &&
-          line != title &&
-          line != author) {
-        draftDate = line;
-      }
+    for (final rawFrontLine in frontLines) {
+      final cells = rawFrontLine
+          .split(RegExp(r'\s{4,}|\t+'))
+          .map((c) => c.trim())
+          .where((c) => c.isNotEmpty)
+          .toList();
+      final isTwoColumn = cells.length >= 2;
+      for (int cellIdx = 0; cellIdx < cells.length; cellIdx++) {
+        final line = cells[cellIdx];
+        final isCopyright = line.contains('©') ||
+            RegExp(r'\bcopyright\b', caseSensitive: false).hasMatch(line);
+        if (copyright.isEmpty && isCopyright) {
+          copyright = line;
+        } else if (source.isEmpty &&
+            RegExp(r'^(?:based\s+on|adapted\s+from)\b', caseSensitive: false)
+                .hasMatch(line) &&
+            line != title &&
+            line != author) {
+          source = line;
+        } else if (draftDate.isEmpty &&
+            RegExp(
+              r'\b(draft|rev\.?|revised|\d{1,2}/\d{1,2}/\d{2,4}|\b20\d{2}\b)\b',
+              caseSensitive: false,
+            ).hasMatch(line) &&
+            line != title &&
+            line != author) {
+          draftDate = line
+              .replaceFirst(
+                RegExp(r'^draft\s*:\s*', caseSensitive: false),
+                '',
+              )
+              .trim();
+        } else if (isTwoColumn &&
+            cellIdx == cells.length - 1 &&
+            line != title &&
+            line != author) {
+          contact = contact.isEmpty ? line : '$contact\n$line';
+        }
 
-      if (!isCopyright && line != title && line != author) {
-        final revBannerMatch = _revBannerRegex.firstMatch(line);
-        if (revBannerMatch != null) {
-          final matchedKey = _revisionColorKeyFromPhrase(revBannerMatch.group(1)!);
-          if (matchedKey != null) {
-            revisionColorKey = matchedKey;
-          }
-          final dateMatch = RegExp(r'\(([^()]*\d[^()]*)\)').firstMatch(line) ??
-              RegExp(r'\b(\d{1,2}/\d{1,2}/\d{2,4})\b').firstMatch(line);
-          final matchedDate = dateMatch?.group(1)?.trim() ?? '';
-          if (matchedDate.isNotEmpty) {
-            revisionDate = matchedDate;
+        if (!isCopyright && line != title && line != author) {
+          final revBannerMatch = _revBannerRegex.firstMatch(line);
+          if (revBannerMatch != null) {
+            final matchedKey =
+                _revisionColorKeyFromPhrase(revBannerMatch.group(1)!);
+            if (matchedKey != null) {
+              revisionColorKey = matchedKey;
+            }
+            final dateMatch =
+                RegExp(r'\(([^()]*\d[^()]*)\)').firstMatch(line) ??
+                    RegExp(r'\b(\d{1,2}/\d{1,2}/\d{2,4})\b').firstMatch(line);
+            final matchedDate = dateMatch?.group(1)?.trim() ?? '';
+            if (matchedDate.isNotEmpty) {
+              revisionDate = matchedDate;
+            }
           }
         }
       }
@@ -742,7 +852,9 @@ class SmartTextImporter {
         title: title.isNotEmpty ? title : fallbackTitle,
         credit: credit,
         author: author,
+        source: source,
         draftDate: draftDate,
+        contact: contact,
         copyright: copyright,
       ),
       bodyStartIndex: firstBodyIdx,
@@ -1080,6 +1192,7 @@ class SmartTextImporter {
     if (_revHeaderWithPageRegex.hasMatch(line)) return true;
     if (_revDateParenHeaderRegex.hasMatch(line)) return true;
     if (_revPrefixDateParenHeaderRegex.hasMatch(line)) return true;
+    if (_pageXOfYFooterRegex.hasMatch(line)) return true;
     return false;
   }
 

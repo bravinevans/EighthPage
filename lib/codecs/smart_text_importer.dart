@@ -31,7 +31,7 @@ class SmartTextImporter {
   );
 
   static final RegExp _colonDialogueRegex = RegExp(
-    r'^([A-Za-z][A-Za-z0-9 .\-\x27\(\)]{0,34}):\s+(.+)$',
+    r'^([A-Z][A-Za-z0-9 .\-\x27\(\)]{0,34}):\s+(.+)$',
   );
 
   static final RegExp _leadingParenRegex = RegExp(

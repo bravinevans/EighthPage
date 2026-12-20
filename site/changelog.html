@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-28</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-29</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,20 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-29</h3>
+          <span class="kicker" style="margin: 0;">December 20, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">This release upgrades the built-in PDF text extractor for modern compressed PDFs (PDF 1.5/1.6+) and tightens inline dialogue detection during import.</p>
+        <ul class="changelog-list">
+          <li><strong>Compressed PDF 1.5/1.6+ Import:</strong> Added native support for cross-reference streams, PNG/TIFF predictors, and compressed object streams so modern screenplay PDFs import cleanly even on systems without <code>pdftotext</code>.</li>
+          <li><strong>Per-Page Fonts, Page Order &amp; Layout:</strong> Isolated font mappings per page (preventing reused font names like <code>/C0_0</code> from swapping characters across pages), followed the real PDF page tree order across split content streams, applied transformation matrices (<code>cm</code>) and top-to-bottom sorting, and decoded embedded Form XObjects plus common WinAnsi/MacRoman punctuation.</li>
+          <li><strong>Duplicate Overprints &amp; Stream Lengths:</strong> Collapsed slightly shifted faux-bold/shadow overprints so lines no longer import twice, and respected direct and indirect <code>/Length</code> values so script text containing words like <code>endstream</code> never cuts a page short.</li>
+          <li><strong>Inline Dialogue Colon Guard:</strong> Tightened colon-dialogue matching so lowercase prefixes (such as <code>us: ...</code>) remain Action lines while capitalized speakers (such as <code>Dr. Smith:</code> and <code>THOMAS:</code>) still parse as Character and Dialogue.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-28</h3>

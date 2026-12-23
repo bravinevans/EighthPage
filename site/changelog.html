@@ -30,7 +30,7 @@
     "name": "EighthPage Changelog — Desktop Release History",
     "description": "Release notes and version history for EighthPage across Linux, Windows, and macOS.",
     "url": "https://www.eighthpage.app/changelog",
-    "dateModified": "2026-12-14",
+    "dateModified": "2026-12-23",
     "publisher": {
       "@type": "Organization",
       "name": "Eighth Tech"
@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-31</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-32</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,20 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-32</h3>
+          <span class="kicker" style="margin: 0;">December 23, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">Adds opt-in per-document A4 paper layout, tightens transition parsing and right-aligned width parity, and streamlines New Screenplay and Linux file-dialog flows.</p>
+        <ul class="changelog-list">
+          <li><strong>Per-Document A4 Paper Size:</strong> Added a <code>US Letter | A4</code> toggle in the Right Inspector. A4 (210&times;297 mm, 58 lines/page vs. 55 on US Letter) keeps the 1.5 in left margin and exact column widths (60 single-column characters / 2.9 in dual-dialogue columns), shifts right scene numbers and revision <code>*</code> marks clear of the edge, exports true A4 PDF dimensions, and round-trips Final Draft <code>&lt;PageLayout&gt;&lt;PageSize&gt;</code> XML.</li>
+          <li><strong>Transition Handling &amp; Parity:</strong> Fixed transition recognition, Fountain serialization (no redundant <code>&gt; </code> prefix), and plain-text import for edge cases including <code>FADE OUT:</code>, <code>SMASH CUT TO BLACK.</code>, <code>TO BLACK.</code>, <code>TO WHITE.</code>, and <code>HARD-CUT TO:</code>, with matching right-aligned 5.0 in / 25-char paginator parity.</li>
+          <li><strong>New Screenplay, Hub &amp; Linux Dialogs:</strong> Unified the shared New Screenplay dialog, pruned Hub entries, switched to instant Linux file dialogs, and fixed <code>Ctrl+N</code> focus.</li>
+          <li><strong>Regression Tests:</strong> Added <code>test/transitions_and_a4_test.dart</code> covering transition handling, A4 pagination/FDX/PDF output, and embedded <code>CourierPrime-Regular</code> font verification.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-31</h3>

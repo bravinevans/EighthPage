@@ -351,17 +351,21 @@ class FountainParser {
     return _scenePrefixRegex.hasMatch(line);
   }
 
+  static final RegExp _toBlackWhiteTransitionRegex = RegExp(
+    r'^(?:[A-Z][A-Z0-9 \-]{0,28}\s+)?TO\s+(?:BLACK|WHITE)[.:]$',
+  );
+
   static bool _isTransition(String line) {
     if (line.startsWith('>') && !line.endsWith('<')) return true;
     final upper = line.toUpperCase();
     if (upper == 'FADE IN:' ||
         upper == 'FADE OUT.' ||
+        upper == 'FADE OUT:' ||
         upper == 'FADE TO BLACK.') {
       return true;
     }
-    return line == upper &&
-        RegExp(r'[A-Z]').hasMatch(line) &&
-        upper.endsWith('TO:');
+    if (line != upper || !RegExp(r'[A-Z]').hasMatch(line)) return false;
+    return upper.endsWith('TO:') || _toBlackWhiteTransitionRegex.hasMatch(upper);
   }
 
   static bool _isCharacterCue(String line) {

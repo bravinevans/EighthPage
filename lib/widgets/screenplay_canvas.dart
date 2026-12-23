@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/screenplay_document.dart';
 import '../models/screenplay_editor_controller.dart';
 import '../models/screenplay_element.dart';
 import '../pagination/wga_paginator.dart';
@@ -124,6 +125,7 @@ class ScreenplayCanvas extends StatefulWidget {
     this.searchMatchCase = false,
     this.activeMatch,
     this.scrollController,
+    this.paperSize = ScreenplayPaperSize.usLetter,
   });
 
   final ScreenplayEditorController controller;
@@ -138,6 +140,7 @@ class ScreenplayCanvas extends StatefulWidget {
   final bool searchMatchCase;
   final FindMatch? activeMatch;
   final ScrollController? scrollController;
+  final ScreenplayPaperSize paperSize;
 
   @override
   State<ScreenplayCanvas> createState() => ScreenplayCanvasState();
@@ -469,6 +472,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         showSceneNumbers: widget.showSceneNumbers,
         sceneNumberLabel: sceneLabel,
         compactColumn: compactColumn,
+        paperSize: widget.paperSize,
         suggestions: isAutoTarget ? _suggestions : const [],
         selectedSuggestionIndex: isAutoTarget ? _selectedSuggestion : 0,
         searchQuery: widget.searchQuery,
@@ -630,7 +634,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
 
   @override
   Widget build(BuildContext context) {
-    const double pageWidthPt = 612.0;
+    final double pageWidthPt = widget.paperSize.pageWidthPt;
     final zoom = widget.zoom;
     final elements = widget.controller.elements;
     final focusedIndex = widget.controller.focusedIndex;
@@ -677,7 +681,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
                   padding: EdgeInsets.only(
                     top: (entry.leftStart == 0 ? 0.0 : 12.0) * zoom,
                     left: 108.0 * zoom,
-                    right: 72.0 * zoom,
+                    right: widget.paperSize.rightMarginPt * zoom,
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

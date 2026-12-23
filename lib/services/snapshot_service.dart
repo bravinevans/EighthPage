@@ -91,6 +91,7 @@ class SnapshotService {
     final pageCount = WgaPaginator.paginate(
       doc.elements,
       lockedPageAnchors: doc.lockedPageAnchors,
+      paperSize: doc.paperSize,
     ).totalPages;
     final sceneCount = doc.elements
         .where((e) => e.type == ScreenplayElementType.sceneHeading)

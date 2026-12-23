@@ -108,6 +108,7 @@ class _StudioScreenState extends State<StudioScreen> {
     _pagination = WgaPaginator.paginate(
       _editorController.elements,
       lockedPageAnchors: _activeDoc.lockedPageAnchors,
+      paperSize: _activeDoc.paperSize,
     );
     _lastStructureVersion = _editorController.structureVersion;
     _loadLicense();
@@ -177,6 +178,7 @@ class _StudioScreenState extends State<StudioScreen> {
         _pagination = WgaPaginator.paginate(
           _editorController.elements,
           lockedPageAnchors: _activeDoc.lockedPageAnchors,
+          paperSize: _activeDoc.paperSize,
         );
       });
     });
@@ -199,6 +201,7 @@ class _StudioScreenState extends State<StudioScreen> {
         _pagination = WgaPaginator.paginate(
           _editorController.elements,
           lockedPageAnchors: _activeDoc.lockedPageAnchors,
+          paperSize: _activeDoc.paperSize,
         );
       });
     } else {
@@ -207,6 +210,25 @@ class _StudioScreenState extends State<StudioScreen> {
       }
       _schedulePaginationRefresh();
     }
+  }
+
+  void _onPaperSizeChanged(ScreenplayPaperSize next) {
+    if (_activeDoc.paperSize == next) return;
+    final updated = _activeDoc.copyWith(
+      paperSize: next,
+      elements: _editorController.elements,
+      isDirty: true,
+    );
+    setState(() {
+      _openDocuments[_activeIndex] = updated;
+      _pagination = WgaPaginator.paginate(
+        _editorController.elements,
+        lockedPageAnchors: updated.lockedPageAnchors,
+        paperSize: next,
+      );
+    });
+    _scheduleAutosave();
+    _flashStatus('Paper size: ${next.label} (${next.linesPerPage} lines/page)');
   }
 
   void _onTitlePageChanged(TitlePageMetadata nextMeta) {
@@ -271,7 +293,7 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   void _lockPages() {
-    final basePagination = WgaPaginator.paginate(_editorController.elements);
+    final basePagination = WgaPaginator.paginate(_editorController.elements, paperSize: _activeDoc.paperSize);
     final anchors = ProductionToolsService.buildLockedPageAnchors(
       basePagination,
     );
@@ -285,6 +307,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _pagination = WgaPaginator.paginate(
         _editorController.elements,
         lockedPageAnchors: anchors,
+        paperSize: _activeDoc.paperSize,
       );
     });
     _scheduleAutosave();
@@ -299,7 +322,7 @@ class _StudioScreenState extends State<StudioScreen> {
     );
     setState(() {
       _openDocuments[_activeIndex] = updated;
-      _pagination = WgaPaginator.paginate(_editorController.elements);
+      _pagination = WgaPaginator.paginate(_editorController.elements, paperSize: _activeDoc.paperSize);
     });
     _scheduleAutosave();
     _flashStatus('Page numbers unlocked');
@@ -332,6 +355,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _pagination = WgaPaginator.paginate(
         _editorController.elements,
         lockedPageAnchors: _activeDoc.lockedPageAnchors,
+        paperSize: _activeDoc.paperSize,
       );
       _lastStructureVersion = _editorController.structureVersion;
     });
@@ -367,6 +391,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _pagination = WgaPaginator.paginate(
           _editorController.elements,
           lockedPageAnchors: _activeDoc.lockedPageAnchors,
+          paperSize: _activeDoc.paperSize,
         );
       _lastStructureVersion = _editorController.structureVersion;
     });
@@ -405,6 +430,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _pagination = WgaPaginator.paginate(
           _editorController.elements,
           lockedPageAnchors: _activeDoc.lockedPageAnchors,
+          paperSize: _activeDoc.paperSize,
         );
       _lastStructureVersion = _editorController.structureVersion;
     });
@@ -474,6 +500,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _pagination = WgaPaginator.paginate(
           _editorController.elements,
           lockedPageAnchors: _activeDoc.lockedPageAnchors,
+          paperSize: _activeDoc.paperSize,
         );
       _lastStructureVersion = _editorController.structureVersion;
     });
@@ -602,6 +629,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final pagination = WgaPaginator.paginate(
       doc.elements,
       lockedPageAnchors: doc.lockedPageAnchors,
+      paperSize: doc.paperSize,
     );
     final report = ProductionToolsService.formatBreakdownText(doc, pagination);
     final bytes = Uint8List.fromList(utf8.encode(report));
@@ -1298,6 +1326,7 @@ class _StudioScreenState extends State<StudioScreen> {
                               pagination: pagination,
                               zoom: _zoom,
                               nightPaperMode: _nightPaperMode,
+                              paperSize: _activeDoc.paperSize,
                               showSceneNumbers: _showSceneNumbers,
                               revisionDate: _revisionDate,
                               typewriterMode: _typewriterMode,
@@ -1329,6 +1358,7 @@ class _StudioScreenState extends State<StudioScreen> {
                       onRevisionColorChanged: _onRevisionColorChanged,
                       onRevisionDateChanged: _onRevisionDateChanged,
                       onClearAllRevisions: _clearAllRevisions,
+                      onPaperSizeChanged: _onPaperSizeChanged,
                       onToggleIncludeTitlePage: (v) =>
                           setState(() => _includeTitlePageInPdf = v),
                       onToggleSceneNumbers: (v) =>

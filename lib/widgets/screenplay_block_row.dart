@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/screenplay_document.dart';
 import '../models/screenplay_element.dart';
 import '../services/production_tools_service.dart';
 import '../theme/app_theme.dart';
@@ -20,6 +21,7 @@ class ScreenplayBlockRow extends StatelessWidget {
     required this.showSceneNumbers,
     this.sceneNumberLabel,
     this.compactColumn = false,
+    this.paperSize = ScreenplayPaperSize.usLetter,
     this.suggestions = const [],
     this.selectedSuggestionIndex = 0,
     this.searchQuery = '',
@@ -50,6 +52,7 @@ class ScreenplayBlockRow extends StatelessWidget {
   final bool showSceneNumbers;
   final String? sceneNumberLabel;
   final bool compactColumn;
+  final ScreenplayPaperSize paperSize;
   final List<String> suggestions;
   final int selectedSuggestionIndex;
   final String searchQuery;
@@ -156,7 +159,11 @@ class ScreenplayBlockRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final geom = _BlockGeometry.forElement(element, compact: compactColumn);
+    final geom = _BlockGeometry.forElement(
+      element,
+      compact: compactColumn,
+      rightDeltaPt: paperSize.rightMarginDeltaPt,
+    );
     final lineHeightPt = 12.0 * zoom;
     final inkColor = nightPaperMode
         ? EighthPageColors.inkNight
@@ -213,7 +220,7 @@ class ScreenplayBlockRow extends StatelessWidget {
                 ),
               if (showNums)
                 Positioned(
-                  right: 36.0 * zoom,
+                  right: paperSize.editorRightSceneNumberPt * zoom,
                   top: 0,
                   child: Text(
                     sceneNumberLabel!,
@@ -222,7 +229,7 @@ class ScreenplayBlockRow extends StatelessWidget {
                 ),
               if (hasRevision)
                 Positioned(
-                  right: (compactColumn ? 2.0 : 54.0) * zoom,
+                  right: (compactColumn ? 2.0 : paperSize.editorRevisionMarkPt) * zoom,
                   top: 0,
                   child: Tooltip(
                     message: '${revColor.label} (Click to clear *)',
@@ -410,7 +417,11 @@ class _BlockGeometry {
   final bool italic;
   final TextAlign textAlign;
 
-  static _BlockGeometry forElement(ScreenplayElement el, {bool compact = false}) {
+  static _BlockGeometry forElement(
+    ScreenplayElement el, {
+    bool compact = false,
+    double rightDeltaPt = 0.0,
+  }) {
     if (compact) {
       switch (el.type) {
         case ScreenplayElementType.character:
@@ -438,32 +449,32 @@ class _BlockGeometry {
     }
     switch (el.type) {
       case ScreenplayElementType.sceneHeading:
-        return const _BlockGeometry(leftPt: 108.0, rightPt: 72.0, bold: true);
+        return _BlockGeometry(leftPt: 108.0, rightPt: 72.0 - rightDeltaPt, bold: true);
       case ScreenplayElementType.action:
-        return const _BlockGeometry(leftPt: 108.0, rightPt: 72.0);
+        return _BlockGeometry(leftPt: 108.0, rightPt: 72.0 - rightDeltaPt);
       case ScreenplayElementType.character:
-        return const _BlockGeometry(leftPt: 266.4, rightPt: 72.0);
+        return _BlockGeometry(leftPt: 266.4, rightPt: 72.0 - rightDeltaPt);
       case ScreenplayElementType.parenthetical:
-        return const _BlockGeometry(leftPt: 223.2, rightPt: 208.8);
+        return _BlockGeometry(leftPt: 223.2, rightPt: 208.8 - rightDeltaPt);
       case ScreenplayElementType.dialogue:
-        return const _BlockGeometry(leftPt: 180.0, rightPt: 180.0);
+        return _BlockGeometry(leftPt: 180.0, rightPt: 180.0 - rightDeltaPt);
       case ScreenplayElementType.transition:
         final isFadeIn = el.text.trim().toUpperCase() == 'FADE IN:';
         return _BlockGeometry(
           leftPt: isFadeIn ? 108.0 : 360.0,
-          rightPt: 72.0,
+          rightPt: 72.0 - rightDeltaPt,
           textAlign: isFadeIn ? TextAlign.left : TextAlign.right,
         );
       case ScreenplayElementType.centered:
-        return const _BlockGeometry(
+        return _BlockGeometry(
           leftPt: 108.0,
-          rightPt: 72.0,
+          rightPt: 72.0 - rightDeltaPt,
           textAlign: TextAlign.center,
         );
       case ScreenplayElementType.lyric:
-        return const _BlockGeometry(
+        return _BlockGeometry(
           leftPt: 180.0,
-          rightPt: 180.0,
+          rightPt: 180.0 - rightDeltaPt,
           italic: true,
         );
       case ScreenplayElementType.section:

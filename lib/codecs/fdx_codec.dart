@@ -23,6 +23,7 @@ class FdxCodec {
     final titlePage = _parseTitlePage(root);
     final piMeta = _parseStatePi(root);
     final revInfo = _parseRevisionsHeader(root);
+    final paperSize = _parsePaperSize(root, piMeta);
 
     final contentEl = root.getElement('Content');
     final paragraphs = contentEl != null
@@ -159,6 +160,7 @@ class FdxCodec {
       lockedPageAnchors: lockedPageAnchors,
       activeRevisionKey: activeRevisionKey,
       revisionDate: revisionDate,
+      paperSize: paperSize,
     );
   }
 
@@ -211,7 +213,8 @@ class FdxCodec {
     final shouldWriteStatePi = lockEntries.isNotEmpty ||
         lineEntries.isNotEmpty ||
         activeColor != WgaRevisionColor.white ||
-        revDate.isNotEmpty;
+        revDate.isNotEmpty ||
+        doc.paperSize != ScreenplayPaperSize.usLetter;
 
     final builder = XmlBuilder();
     builder.processing('xml', 'version="1.0" encoding="UTF-8" standalone="no"');
@@ -346,6 +349,31 @@ class FdxCodec {
           );
         }
 
+        builder.element(
+          'PageLayout',
+          attributes: {
+            'BackgroundColor': '#FFFFFFFFFFFF',
+            'BottomMargin': doc.paperSize.bottomMarginPt.round().toString(),
+            'BreakDialogueAndActionAtSentences': 'Yes',
+            'DocumentLeading': 'Normal',
+            'FooterMargin': '36',
+            'ForegroundColor': '#000000000000',
+            'HeaderMargin': '36',
+            'InvisiblesColor': '#A0A0A0A0A0A0',
+            'TopMargin': '72',
+            'UsesSmartQuotes': 'Yes',
+          },
+          nest: () {
+            builder.element(
+              'PageSize',
+              attributes: {
+                'Height': doc.paperSize.fdxHeightIn,
+                'Width': doc.paperSize.fdxWidthIn,
+              },
+            );
+          },
+        );
+
         if (shouldWriteStatePi) {
           final payload = <String, dynamic>{
             'v': 1,
@@ -353,6 +381,8 @@ class FdxCodec {
             if (revDate.isNotEmpty) 'revisionDate': revDate,
             if (lockEntries.isNotEmpty) 'locks': lockEntries,
             if (lineEntries.isNotEmpty) 'lines': lineEntries,
+            if (doc.paperSize != ScreenplayPaperSize.usLetter)
+              'paperSize': doc.paperSize.storageKey,
           };
           builder.processing(
             _metaPiTarget,
@@ -516,6 +546,25 @@ class FdxCodec {
     if (bestId != null) return bestId;
     final pAttr = p.getAttribute('RevisionID')?.trim() ?? '';
     return (pAttr.isNotEmpty && pAttr != '0') ? pAttr : null;
+  }
+
+  static ScreenplayPaperSize _parsePaperSize(
+    XmlElement root,
+    Map<String, dynamic>? piMeta,
+  ) {
+    final pageLayout = root.getElement('PageLayout');
+    final pageSizeEl = pageLayout?.getElement('PageSize');
+    if (pageSizeEl != null) {
+      return ScreenplayPaperSize.fromFdxDimensions(
+        widthIn: pageSizeEl.getAttribute('Width'),
+        heightIn: pageSizeEl.getAttribute('Height'),
+      );
+    }
+    final piSize = piMeta?['paperSize'];
+    if (piSize is String && piSize.trim().isNotEmpty) {
+      return ScreenplayPaperSize.fromStorageKey(piSize);
+    }
+    return ScreenplayPaperSize.usLetter;
   }
 
   static Map<String, dynamic>? _parseStatePi(XmlElement root) {

@@ -49,7 +49,7 @@ class SmartTextImporter {
   );
 
   static final RegExp _transitionRegex = RegExp(
-    r'^(?:[A-Z][A-Z ]{1,24}\s+TO:|[A-Z][A-Z ]{1,24}\s+TO\s+(?:BLACK|WHITE)[.:]?)$',
+    r'^(?:[A-Z][A-Z0-9 \-]{0,28}\s+TO:|(?:[A-Z][A-Z0-9 \-]{0,28}\s+)?TO\s+(?:BLACK|WHITE)[.:]?)$',
   );
 
   static final RegExp _runningHeaderRegex = RegExp(
@@ -282,7 +282,7 @@ class SmartTextImporter {
         i++;
         continue;
       }
-      if (lower == 'fade out' || lower == 'fade out.') {
+      if (lower == 'fade out' || lower == 'fade out.' || lower == 'fade out:') {
         addSingleElement(
           ScreenplayElementType.transition,
           'FADE OUT.',
@@ -303,12 +303,12 @@ class SmartTextImporter {
       if (_transitionRegex.hasMatch(line) ||
           (indent >= 38 &&
               RegExp(
-                r'^[A-Za-z ]{2,24}\s+to(?:\s+(?:black|white)[.:]?)?:?$',
+                r'^(?:[A-Za-z0-9 \-]{2,28}\s+to(?:\s+(?:black|white)[.:]?)?:?|to\s+(?:black|white)[.:]?)$',
                 caseSensitive: false,
               ).hasMatch(line))) {
         final upperLine = line.toUpperCase();
         final isToBlackOrWhite =
-            RegExp(r'\s+TO\s+(?:BLACK|WHITE)[.:]?$').hasMatch(upperLine);
+            RegExp(r'(?:^|\s)TO\s+(?:BLACK|WHITE)[.:]?$').hasMatch(upperLine);
         final clean = isToBlackOrWhite
             ? (RegExp(r'[.:]$').hasMatch(upperLine)
                 ? upperLine

@@ -16,6 +16,7 @@ class WgaPdfExportOptions {
     this.watermarkText,
     this.onlyRevisedPages = false,
     this.tintRevisionPages = false,
+    this.paperSize,
   });
 
   final bool includeTitlePage;
@@ -23,6 +24,7 @@ class WgaPdfExportOptions {
   final String? watermarkText;
   final bool onlyRevisedPages;
   final bool tintRevisionPages;
+  final ScreenplayPaperSize? paperSize;
 }
 
 class WgaPdfExporter {
@@ -61,6 +63,10 @@ class WgaPdfExporter {
     WgaPdfExportOptions options = const WgaPdfExportOptions(),
   }) async {
     final theme = await _loadCourierPrimeTheme();
+    final paperSize = options.paperSize ?? doc.paperSize;
+    final pageFormat = paperSize == ScreenplayPaperSize.a4
+        ? PdfPageFormat.a4
+        : PdfPageFormat.letter;
     final pdf = pw.Document(
       title: doc.displayTitle,
       author: doc.titlePage.author,
@@ -123,11 +129,11 @@ class WgaPdfExporter {
 
       pdf.addPage(
         pw.Page(
-          pageFormat: PdfPageFormat.letter,
+          pageFormat: pageFormat,
           margin: pw.EdgeInsets.zero,
           build: (_) => wrapPageDecorations(
             pw.Padding(
-              padding: const pw.EdgeInsets.fromLTRB(108, 72, 72, 72),
+              padding: pw.EdgeInsets.fromLTRB(108, 72, paperSize.rightMarginPt, 72),
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
@@ -180,10 +186,11 @@ class WgaPdfExporter {
       );
     }
 
-    // 2. Paginated US Letter Body (55 lines/page, 12pt Courier Prime)
+    // 2. Paginated Body (US Letter 55 lines/page or A4 58 lines/page, 12pt Courier Prime)
     final pagination = WgaPaginator.paginate(
       doc.elements,
       lockedPageAnchors: doc.lockedPageAnchors,
+      paperSize: paperSize,
     );
     int sceneCounter = 0;
 
@@ -221,7 +228,7 @@ class WgaPdfExporter {
 
       pdf.addPage(
         pw.Page(
-          pageFormat: PdfPageFormat.letter,
+          pageFormat: pageFormat,
           margin: pw.EdgeInsets.zero,
           build: (_) {
             final lineWidgets = <pw.Widget>[];
@@ -337,13 +344,13 @@ class WgaPdfExporter {
                         ),
                       if (sceneNumLabel != null)
                         pw.Positioned(
-                          right: 36.0,
+                          right: paperSize.pdfRightSceneNumberPt,
                           top: 0,
                           child: pw.Text(sceneNumLabel, style: style),
                         ),
                       if (lineHasRevision)
                         pw.Positioned(
-                          right: 20.0,
+                          right: paperSize.pdfRevisionMarkPt,
                           top: 0,
                           child: pw.Text(
                             '*',
@@ -366,14 +373,14 @@ class WgaPdfExporter {
                   if (showHeader)
                     pw.Positioned(
                       top: 36.0,
-                      right: 72.0,
+                      right: paperSize.rightMarginPt,
                       child: pw.Text(
                         headerText,
                         style: const pw.TextStyle(fontSize: 12),
                       ),
                     ),
                   pw.Padding(
-                    padding: const pw.EdgeInsets.only(top: 72.0, bottom: 60.0),
+                    padding: pw.EdgeInsets.only(top: 72.0, bottom: paperSize.bottomMarginPt),
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                       children: lineWidgets,

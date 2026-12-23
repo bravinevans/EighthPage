@@ -1,3 +1,4 @@
+import '../models/screenplay_document.dart';
 import '../models/screenplay_element.dart';
 
 enum PaginatedLineAlign { left, right, center }
@@ -128,14 +129,17 @@ class WgaPaginator {
       case ScreenplayElementType.lyric:
         return 35;
       case ScreenplayElementType.transition:
-        return text.trim().toUpperCase() == 'FADE IN:' ? 60 : 20;
+        return text.trim().toUpperCase() == 'FADE IN:' ? 60 : 25;
     }
   }
 
   static PaginationResult paginate(
     List<ScreenplayElement> elements, {
     Map<String, String> lockedPageAnchors = const <String, String>{},
+    ScreenplayPaperSize paperSize = ScreenplayPaperSize.usLetter,
   }) {
+    final maxLines = paperSize.linesPerPage;
+    final rightDeltaIn = paperSize.rightMarginDeltaIn;
     final pages = <PaginatedPage>[];
     final elementStartPage = <String, int>{};
     var currentLines = <PaginatedLine>[];
@@ -151,7 +155,7 @@ class WgaPaginator {
     }
 
     int currentPageNumber() => pages.length + 1;
-    int remainingLines() => linesPerPage - currentLines.length;
+    int remainingLines() => maxLines - currentLines.length;
 
     void flushPage({String? nextLockedBaseLabel}) {
       if (currentLines.isEmpty) {
@@ -183,11 +187,11 @@ class WgaPaginator {
       if (currentLines.isEmpty) return;
       for (int i = 0; i < count && remainingLines() > 0; i++) {
         currentLines.add(
-          const PaginatedLine(
+          PaginatedLine(
             type: ScreenplayElementType.action,
             text: '',
             leftMarginIn: 1.5,
-            rightMarginIn: 1.0,
+            rightMarginIn: 1.0 - rightDeltaIn,
           ),
         );
       }
@@ -256,6 +260,8 @@ class WgaPaginator {
             addBlankLines: addBlankLines,
             flushPage: () => flushPage(),
             elementStartPage: elementStartPage,
+            maxLines: maxLines,
+            rightDeltaIn: rightDeltaIn,
           );
           i = k;
           continue;
@@ -269,12 +275,13 @@ class WgaPaginator {
           addBlankLines: addBlankLines,
           flushPage: () => flushPage(),
           elementStartPage: elementStartPage,
+          rightDeltaIn: rightDeltaIn,
         );
         i = j;
         continue;
       }
 
-      final wrapped = _wrapElement(el);
+      final wrapped = _wrapElement(el, rightDeltaIn: rightDeltaIn);
       final blankBefore = el.type == ScreenplayElementType.sceneHeading ? 2 : 1;
       final effectiveBlankBefore = currentLines.isEmpty ? 0 : blankBefore;
 
@@ -292,7 +299,7 @@ class WgaPaginator {
           if (nextEl.type == ScreenplayElementType.character) {
             followingNeeded = 4;
           } else {
-            final nextLines = _wrapElement(nextEl).length;
+            final nextLines = _wrapElement(nextEl, rightDeltaIn: rightDeltaIn).length;
             followingNeeded = 1 + (nextLines < 2 ? nextLines : 2);
           }
         }
@@ -332,7 +339,7 @@ class WgaPaginator {
     return PaginationResult(
       pages: pages,
       elementStartPage: elementStartPage,
-      eighthPagesLabel: _computeEighthPages(pages),
+      eighthPagesLabel: _computeEighthPages(pages, linesPerPage: maxLines),
     );
   }
 
@@ -345,14 +352,20 @@ class WgaPaginator {
     required void Function(int) addBlankLines,
     required void Function() flushPage,
     required Map<String, int> elementStartPage,
+    required int maxLines,
+    required double rightDeltaIn,
   }) {
     final leftLines = <PaginatedLine>[];
     for (final el in leftBlock) {
-      leftLines.addAll(_wrapDualColumnElement(el, isRightColumn: false));
+      leftLines.addAll(
+        _wrapDualColumnElement(el, isRightColumn: false, rightDeltaIn: rightDeltaIn),
+      );
     }
     final rightLines = <PaginatedLine>[];
     for (final el in rightBlock) {
-      rightLines.addAll(_wrapDualColumnElement(el, isRightColumn: true));
+      rightLines.addAll(
+        _wrapDualColumnElement(el, isRightColumn: true, rightDeltaIn: rightDeltaIn),
+      );
     }
 
     final totalRows =
@@ -360,7 +373,7 @@ class WgaPaginator {
     final blankBefore = currentLines().isEmpty ? 0 : 1;
 
     if (currentLines().isNotEmpty &&
-        totalRows <= linesPerPage &&
+        totalRows <= maxLines &&
         remainingLines() < blankBefore + totalRows) {
       flushPage();
     }
@@ -383,11 +396,11 @@ class WgaPaginator {
       }
       final left = r < leftLines.length
           ? leftLines[r]
-          : const PaginatedLine(
+          : PaginatedLine(
               type: ScreenplayElementType.dialogue,
               text: '',
               leftMarginIn: 1.5,
-              rightMarginIn: 4.1,
+              rightMarginIn: 4.1 - rightDeltaIn,
             );
       final right = r < rightLines.length ? rightLines[r] : null;
       if (left.elementId != null) {
@@ -417,11 +430,12 @@ class WgaPaginator {
   static List<PaginatedLine> _wrapDualColumnElement(
     ScreenplayElement el, {
     required bool isRightColumn,
+    double rightDeltaIn = 0.0,
   }) {
     final maxChars = maxCharsForType(el.type, compactColumn: true, text: el.text);
     final rawLines = wrapText(el.text, maxChars);
     final leftIn = isRightColumn ? 4.6 : 1.5;
-    final rightIn = isRightColumn ? 1.0 : 4.1;
+    final rightIn = (isRightColumn ? 1.0 : 4.1) - rightDeltaIn;
     final align = (el.type == ScreenplayElementType.character ||
             el.type == ScreenplayElementType.parenthetical)
         ? PaginatedLineAlign.center
@@ -451,12 +465,13 @@ class WgaPaginator {
     required void Function(int) addBlankLines,
     required void Function() flushPage,
     required Map<String, int> elementStartPage,
+    required double rightDeltaIn,
   }) {
     final characterEl = block.first;
-    final cueLines = _wrapElement(characterEl);
+    final cueLines = _wrapElement(characterEl, rightDeltaIn: rightDeltaIn);
     final bodyLines = <PaginatedLine>[];
     for (int k = 1; k < block.length; k++) {
-      bodyLines.addAll(_wrapElement(block[k]));
+      bodyLines.addAll(_wrapElement(block[k], rightDeltaIn: rightDeltaIn));
     }
 
     final minBodyOnStart = bodyLines.length < 2 ? bodyLines.length : 2;
@@ -519,7 +534,7 @@ class WgaPaginator {
             type: ScreenplayElementType.character,
             text: cursor == 0 ? characterEl.text.toUpperCase() : '$baseCharName (CONT\'D)',
             leftMarginIn: 3.7,
-            rightMarginIn: 1.0,
+            rightMarginIn: 1.0 - rightDeltaIn,
             isContinuationMarker: cursor > 0,
             isRevised: cursor == 0 && characterEl.hasRevisions,
             revisionColorKey: characterEl.revisionColorKey,
@@ -538,11 +553,11 @@ class WgaPaginator {
       cursor += takeCount;
 
       currentLines().add(
-        const PaginatedLine(
+        PaginatedLine(
           type: ScreenplayElementType.dialogue,
           text: '(MORE)',
           leftMarginIn: 2.5,
-          rightMarginIn: 2.5,
+          rightMarginIn: 2.5 - rightDeltaIn,
           align: PaginatedLineAlign.center,
           isContinuationMarker: true,
         ),
@@ -555,15 +570,18 @@ class WgaPaginator {
           type: ScreenplayElementType.character,
           text: '$baseCharName (CONT\'D)',
           leftMarginIn: 3.7,
-          rightMarginIn: 1.0,
+          rightMarginIn: 1.0 - rightDeltaIn,
           isContinuationMarker: true,
         ),
       );
     }
   }
 
-  static List<PaginatedLine> _wrapElement(ScreenplayElement el) {
-    final spec = _layoutSpecFor(el);
+  static List<PaginatedLine> _wrapElement(
+    ScreenplayElement el, {
+    double rightDeltaIn = 0.0,
+  }) {
+    final spec = _layoutSpecFor(el, rightDeltaIn: rightDeltaIn);
     final rawLines = wrapText(el.text, spec.maxChars);
     final result = <PaginatedLine>[];
     for (int i = 0; i < rawLines.length; i++) {
@@ -588,67 +606,70 @@ class WgaPaginator {
     return result;
   }
 
-  static _ElementLayoutSpec _layoutSpecFor(ScreenplayElement el) {
+  static _ElementLayoutSpec _layoutSpecFor(
+    ScreenplayElement el, {
+    double rightDeltaIn = 0.0,
+  }) {
     switch (el.type) {
       case ScreenplayElementType.sceneHeading:
-        return const _ElementLayoutSpec(
+        return _ElementLayoutSpec(
           leftMarginIn: 1.5,
-          rightMarginIn: 1.0,
+          rightMarginIn: 1.0 - rightDeltaIn,
           maxChars: 60,
           bold: true,
         );
       case ScreenplayElementType.action:
-        return const _ElementLayoutSpec(
+        return _ElementLayoutSpec(
           leftMarginIn: 1.5,
-          rightMarginIn: 1.0,
+          rightMarginIn: 1.0 - rightDeltaIn,
           maxChars: 60,
         );
       case ScreenplayElementType.character:
-        return const _ElementLayoutSpec(
+        return _ElementLayoutSpec(
           leftMarginIn: 3.7,
-          rightMarginIn: 1.0,
+          rightMarginIn: 1.0 - rightDeltaIn,
           maxChars: 38,
         );
       case ScreenplayElementType.parenthetical:
-        return const _ElementLayoutSpec(
+        return _ElementLayoutSpec(
           leftMarginIn: 3.1,
-          rightMarginIn: 2.9,
+          rightMarginIn: 2.9 - rightDeltaIn,
           maxChars: 25,
         );
       case ScreenplayElementType.dialogue:
-        return const _ElementLayoutSpec(
+        return _ElementLayoutSpec(
           leftMarginIn: 2.5,
-          rightMarginIn: 2.5,
+          rightMarginIn: 2.5 - rightDeltaIn,
           maxChars: 35,
         );
       case ScreenplayElementType.transition:
         final isFadeIn = el.text.trim().toUpperCase() == 'FADE IN:';
         return _ElementLayoutSpec(
-          leftMarginIn: isFadeIn ? 1.5 : 5.5,
-          rightMarginIn: 1.0,
-          maxChars: isFadeIn ? 60 : 20,
+          leftMarginIn: isFadeIn ? 1.5 : 5.0,
+          rightMarginIn: 1.0 - rightDeltaIn,
+          maxChars: isFadeIn ? 60 : 25,
           align: isFadeIn ? PaginatedLineAlign.left : PaginatedLineAlign.right,
         );
       case ScreenplayElementType.centered:
-        return const _ElementLayoutSpec(
+        return _ElementLayoutSpec(
           leftMarginIn: 1.5,
-          rightMarginIn: 1.0,
+          rightMarginIn: 1.0 - rightDeltaIn,
           maxChars: 60,
           align: PaginatedLineAlign.center,
         );
       case ScreenplayElementType.lyric:
-        return const _ElementLayoutSpec(
+        return _ElementLayoutSpec(
           leftMarginIn: 2.5,
-          rightMarginIn: 2.5,
+          rightMarginIn: 2.5 - rightDeltaIn,
           maxChars: 35,
           italic: true,
         );
       case ScreenplayElementType.section:
       case ScreenplayElementType.synopsis:
       case ScreenplayElementType.pageBreak:
-        return const _ElementLayoutSpec(
+        return _ElementLayoutSpec(
           leftMarginIn: 1.5,
-          rightMarginIn: 1.0,
+          rightMarginIn: 1.0 - rightDeltaIn,
           maxChars: 60,
           italic: true,
         );
@@ -722,7 +743,10 @@ class WgaPaginator {
     return buf.toString().split('').reversed.join();
   }
 
-  static String _computeEighthPages(List<PaginatedPage> pages) {
+  static String _computeEighthPages(
+    List<PaginatedPage> pages, {
+    int linesPerPage = WgaPaginator.linesPerPage,
+  }) {
     if (pages.isEmpty) return '0/8';
     final fullPages = pages.length - 1;
     final lastLines = pages.last.lines.length.clamp(1, linesPerPage);

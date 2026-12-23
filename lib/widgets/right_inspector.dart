@@ -29,6 +29,7 @@ class RightInspector extends StatefulWidget {
     required this.onRevisionDateChanged,
     required this.onClearAllRevisions,
     required this.onToggleIncludeTitlePage,
+    this.onPaperSizeChanged,
     required this.onToggleSceneNumbers,
     required this.onToggleOnlyRevisedPages,
     required this.onToggleTintRevisionPages,
@@ -65,6 +66,7 @@ class RightInspector extends StatefulWidget {
   final ValueChanged<String> onRevisionDateChanged;
   final VoidCallback onClearAllRevisions;
   final ValueChanged<bool> onToggleIncludeTitlePage;
+  final ValueChanged<ScreenplayPaperSize>? onPaperSizeChanged;
   final ValueChanged<bool> onToggleSceneNumbers;
   final ValueChanged<bool> onToggleOnlyRevisedPages;
   final ValueChanged<bool> onToggleTintRevisionPages;
@@ -792,6 +794,65 @@ class _RightInspectorState extends State<RightInspector> {
           ),
         ),
         const SizedBox(height: 8),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Paper Size',
+                style: TextStyle(
+                  color: EighthPageColors.primaryText,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                color: EighthPageColors.deskVoid,
+                border: Border.all(color: EighthPageColors.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final size in ScreenplayPaperSize.values)
+                    InkWell(
+                      onTap: widget.onPaperSizeChanged == null
+                          ? null
+                          : () => widget.onPaperSizeChanged!(size),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: widget.document.paperSize == size
+                              ? EighthPageColors.elevatedSurface
+                              : Colors.transparent,
+                          border: Border(
+                            right: size == ScreenplayPaperSize.usLetter
+                                ? const BorderSide(color: EighthPageColors.border)
+                                : BorderSide.none,
+                          ),
+                        ),
+                        child: Text(
+                          size.label,
+                          style: TextStyle(
+                            color: widget.document.paperSize == size
+                                ? EighthPageColors.primaryText
+                                : EighthPageColors.secondaryText,
+                            fontSize: 11,
+                            fontWeight: widget.document.paperSize == size
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         _ToggleRow(
           label: 'Include WGA Title Page',
           value: widget.includeTitlePageInPdf,
@@ -837,7 +898,7 @@ class _RightInspectorState extends State<RightInspector> {
         const SizedBox(height: 8),
         _ExportActionTile(
           title: 'Hollywood PDF (.pdf)',
-          subtitle: 'US Letter • 12pt Courier Prime',
+          subtitle: widget.document.paperSize.pdfSubtitle,
           badge: 'PDF',
           onTap: widget.onExportPdf,
         ),

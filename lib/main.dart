@@ -80,7 +80,7 @@ class _EighthPageAppState extends State<EighthPageApp> {
 
   Future<void> _handleDocumentSaved(ScreenplayDocument doc) async {
     if (doc.filePath == null) return;
-    final pages = WgaPaginator.paginate(doc.elements).totalPages;
+    final pages = WgaPaginator.paginate(doc.elements, paperSize: doc.paperSize).totalPages;
     await _recentProjectsStore.upsert(
       RecentProject(
         filePath: doc.filePath!,

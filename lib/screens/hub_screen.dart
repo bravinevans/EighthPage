@@ -238,7 +238,7 @@ class _HubScreenState extends State<HubScreen> {
             ).copyWith(titlePage: parsed.titlePage)
           : parsed;
 
-      final pages = WgaPaginator.paginate(doc.elements).totalPages;
+      final pages = WgaPaginator.paginate(doc.elements, paperSize: doc.paperSize).totalPages;
       return (doc: doc, pageCount: pages);
     });
   }

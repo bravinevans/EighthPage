@@ -86,8 +86,12 @@ class FountainSerializer {
         final upper = text.toUpperCase();
         if (upper == 'FADE IN:' ||
             upper == 'FADE OUT.' ||
+            upper == 'FADE OUT:' ||
             upper == 'FADE TO BLACK.' ||
-            upper.endsWith('TO:')) {
+            upper.endsWith('TO:') ||
+            RegExp(
+              r'^(?:[A-Z][A-Z0-9 \-]{0,28}\s+)?TO\s+(?:BLACK|WHITE)[.:]$',
+            ).hasMatch(upper)) {
           return upper;
         }
         return '> $upper';

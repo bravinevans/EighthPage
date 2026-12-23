@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -16,10 +15,12 @@ import '../models/screenplay_document.dart';
 import '../pagination/wga_paginator.dart';
 import '../parser/fountain_parser.dart';
 import '../services/autosave_service.dart';
+import '../services/snapshot_service.dart';
 import '../storage/recent_projects_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cross_platform_file_dialog.dart';
 import '../widgets/eighthpage_logo.dart';
+import '../widgets/new_screenplay_dialog.dart';
 
 class HubScreen extends StatefulWidget {
   const HubScreen({
@@ -27,13 +28,17 @@ class HubScreen extends StatefulWidget {
     required this.recentProjectsStore,
     required this.licenseService,
     required this.autosaveService,
+    this.snapshotService,
     required this.onOpenDocument,
+    this.onDocumentDeleted,
   });
 
   final RecentProjectsStore recentProjectsStore;
   final LicenseService licenseService;
   final AutosaveService autosaveService;
+  final SnapshotService? snapshotService;
   final ValueChanged<ScreenplayDocument> onOpenDocument;
+  final ValueChanged<String>? onDocumentDeleted;
 
   @override
   State<HubScreen> createState() => _HubScreenState();
@@ -59,15 +64,25 @@ class _HubScreenState extends State<HubScreen> {
 
   Future<void> _bootstrap() async {
     final dir = await widget.recentProjectsStore.defaultProjectsDirectory();
-    final recents = await widget.recentProjectsStore.load();
+    final pruned = await widget.recentProjectsStore.pruneMissing();
     final license = await widget.licenseService.evaluate();
     if (!mounted) return;
     setState(() {
       _defaultFolderPath = dir.path;
-      _recentProjects = recents;
+      _recentProjects = pruned.projects;
       _licenseStatus = license;
       _loading = false;
     });
+    if (pruned.removedCount > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Removed ${pruned.removedCount} missing recent '
+            '${pruned.removedCount == 1 ? 'project' : 'projects'}.',
+          ),
+        ),
+      );
+    }
     await _checkCrashRecovery();
     if (!mounted) return;
     if (!license.isPro && license.shouldPromptOnStartup) {
@@ -128,165 +143,15 @@ class _HubScreenState extends State<HubScreen> {
     }
   }
 
-  String _slugify(String title) {
-    final cleaned = title
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
-    return cleaned.isEmpty ? 'untitled_screenplay' : cleaned;
-  }
-
   Future<void> _promptNewScreenplay() async {
-    final titleController = TextEditingController();
-    final result = await showDialog<_NewScriptDialogResult>(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: const Text(
-            'New Screenplay',
-            style: TextStyle(
-              color: EighthPageColors.primaryText,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          content: SizedBox(
-            width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Working Title (optional)',
-                  style: TextStyle(
-                    color: EighthPageColors.secondaryText,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: titleController,
-                  autofocus: true,
-                  style: const TextStyle(
-                    color: EighthPageColors.primaryText,
-                    fontSize: 13,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: 'Untitled Screenplay',
-                  ),
-                  onSubmitted: (_) => Navigator.of(ctx).pop(
-                    _NewScriptDialogResult(
-                      title: titleController.text.trim(),
-                      chooseCustomPath: false,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Default directory: ${_abbreviatePath(_defaultFolderPath)}',
-                  style: const TextStyle(
-                    color: EighthPageColors.mutedText,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(color: EighthPageColors.secondaryText),
-              ),
-            ),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: EighthPageColors.border),
-                foregroundColor: EighthPageColors.primaryText,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-              onPressed: () => Navigator.of(ctx).pop(
-                _NewScriptDialogResult(
-                  title: titleController.text.trim(),
-                  chooseCustomPath: true,
-                ),
-              ),
-              child: const Text('Choose Location...'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: EighthPageColors.primaryText,
-                foregroundColor: EighthPageColors.deskVoid,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-              onPressed: () => Navigator.of(ctx).pop(
-                _NewScriptDialogResult(
-                  title: titleController.text.trim(),
-                  chooseCustomPath: false,
-                ),
-              ),
-              child: const Text('Create Script'),
-            ),
-          ],
-        );
-      },
+    final created = await showAndCreateNewScreenplay(
+      context,
+      recentProjectsStore: widget.recentProjectsStore,
+      defaultDirectory: _defaultFolderPath,
     );
-
-    if (result == null) return;
-
-    final slug = _slugify(result.title);
-    String? targetPath;
-
-    if (result.chooseCustomPath) {
-      final savedUri = await FilePicker.saveFile(
-        dialogTitle: 'Create New Screenplay',
-        fileName: '$slug.fountain',
-        initialDirectory: _defaultFolderPath,
-        bytes: Uint8List.fromList(utf8.encode('FADE IN:\n\n')),
-      );
-      if (savedUri == null) return;
-      targetPath = savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
-      if (!targetPath.toLowerCase().endsWith('.fountain')) {
-        targetPath = '$targetPath.fountain';
-      }
-    } else {
-      final dir = await widget.recentProjectsStore.defaultProjectsDirectory();
-      var candidate = p.join(dir.path, '$slug.fountain');
-      int counter = 2;
-      while (await File(candidate).exists()) {
-        candidate = p.join(dir.path, '${slug}_$counter.fountain');
-        counter++;
-      }
-      targetPath = candidate;
-    }
-
-    final doc = ScreenplayDocument.blank(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      filePath: targetPath,
-      title: result.title,
-    );
-
-    final frontmatter = doc.titlePage.toFountainFrontmatter();
-    final file = File(targetPath);
-    await file.writeAsString('${frontmatter}FADE IN:\n\n', flush: true);
-
-    final updatedRecents = await widget.recentProjectsStore.upsert(
-      RecentProject(
-        filePath: targetPath,
-        title: doc.displayTitle,
-        lastOpenedAt: DateTime.now(),
-        pageCount: 1,
-      ),
-    );
-    if (!mounted) return;
-    setState(() => _recentProjects = updatedRecents);
-    widget.onOpenDocument(doc);
+    if (created == null || !mounted) return;
+    setState(() => _recentProjects = created.recents);
+    widget.onOpenDocument(created.doc);
   }
 
   Future<void> _openExistingFile() async {
@@ -382,7 +247,11 @@ class _HubScreenState extends State<HubScreen> {
     if (_isImporting) return;
     final file = File(path);
     if (!await file.exists()) {
-      _showImportError('File not found: $path');
+      final updated = await widget.recentProjectsStore.remove(path);
+      if (mounted) {
+        setState(() => _recentProjects = updated);
+      }
+      _showImportError('File not found (removed from Recent): $path');
       return;
     }
 
@@ -436,6 +305,88 @@ class _HubScreenState extends State<HubScreen> {
     final updated = await widget.recentProjectsStore.remove(filePath);
     if (!mounted) return;
     setState(() => _recentProjects = updated);
+  }
+
+  Future<void> _confirmAndDeleteRecent(RecentProject item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Delete Screenplay File?',
+          style: TextStyle(
+            color: EighthPageColors.primaryText,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Permanently delete "${item.title}" and its saved snapshots from disk?',
+                style: const TextStyle(
+                  color: EighthPageColors.secondaryText,
+                  fontSize: 12.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SelectableText(
+                item.filePath,
+                style: const TextStyle(
+                  color: EighthPageColors.mutedText,
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: EighthPageColors.secondaryText),
+            ),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete File'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final file = File(item.filePath);
+      if (await file.exists()) {
+        await file.delete();
+      }
+      await (widget.snapshotService ?? SnapshotService())
+          .deleteSnapshotsForPath(item.filePath);
+      final updated = await widget.recentProjectsStore.remove(item.filePath);
+      widget.onDocumentDeleted?.call(item.filePath);
+      if (!mounted) return;
+      setState(() => _recentProjects = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Deleted ${p.basename(item.filePath)}')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete file: $e')),
+      );
+    }
   }
 
   Future<void> _showLicenseDialog({bool autoPrompt = false}) async {
@@ -857,7 +808,10 @@ class _HubScreenState extends State<HubScreen> {
         const SingleActivator(LogicalKeyboardKey.keyO, control: true):
             _openExistingFile,
       }),
-      child: Scaffold(
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        child: Scaffold(
         backgroundColor: EighthPageColors.deskVoid,
         body: Column(
           children: [
@@ -1277,6 +1231,11 @@ class _HubScreenState extends State<HubScreen> {
                                                               _removeRecent(
                                                                 item.filePath,
                                                               );
+                                                            } else if (action ==
+                                                                'delete') {
+                                                              _confirmAndDeleteRecent(
+                                                                item,
+                                                              );
                                                             }
                                                           },
                                                           itemBuilder: (_) =>
@@ -1303,6 +1262,20 @@ class _HubScreenState extends State<HubScreen> {
                                                                     TextStyle(
                                                                   color: EighthPageColors
                                                                       .secondaryText,
+                                                                  fontSize: 12,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            PopupMenuItem(
+                                                              value: 'delete',
+                                                              height: 30,
+                                                              child: Text(
+                                                                'Delete File...',
+                                                                style:
+                                                                    TextStyle(
+                                                                  color: Color(
+                                                                    0xFFF87171,
+                                                                  ),
                                                                   fontSize: 12,
                                                                 ),
                                                               ),
@@ -1343,16 +1316,8 @@ class _HubScreenState extends State<HubScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 }
 
-class _NewScriptDialogResult {
-  const _NewScriptDialogResult({
-    required this.title,
-    required this.chooseCustomPath,
-  });
-
-  final String title;
-  final bool chooseCustomPath;
-}

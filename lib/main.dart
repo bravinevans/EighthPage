@@ -50,6 +50,34 @@ class _EighthPageAppState extends State<EighthPageApp> {
     });
   }
 
+  void _handleDocumentCreated(ScreenplayDocument doc) {
+    final existingIdx = _openDocuments.indexWhere(
+      (d) =>
+          (d.filePath != null && d.filePath == doc.filePath) ||
+          d.id == doc.id,
+    );
+    if (existingIdx >= 0) {
+      _openDocuments[existingIdx] = doc;
+      _activeIndex = existingIdx;
+    } else {
+      _openDocuments.add(doc);
+      _activeIndex = _openDocuments.length - 1;
+    }
+  }
+
+  void _handleDocumentDeleted(String filePath) {
+    final removeIdx = _openDocuments.indexWhere((d) => d.filePath == filePath);
+    if (removeIdx < 0) return;
+    setState(() {
+      _openDocuments.removeAt(removeIdx);
+      if (_openDocuments.isEmpty) {
+        _activeIndex = 0;
+      } else if (_activeIndex >= _openDocuments.length) {
+        _activeIndex = _openDocuments.length - 1;
+      }
+    });
+  }
+
   Future<void> _handleDocumentSaved(ScreenplayDocument doc) async {
     if (doc.filePath == null) return;
     final pages = WgaPaginator.paginate(doc.elements).totalPages;
@@ -74,7 +102,9 @@ class _EighthPageAppState extends State<EighthPageApp> {
               recentProjectsStore: _recentProjectsStore,
               licenseService: _licenseService,
               autosaveService: _autosaveService,
+              snapshotService: _snapshotService,
               onOpenDocument: _handleOpenDocument,
+              onDocumentDeleted: _handleDocumentDeleted,
             )
           : StudioScreen(
               initialDocuments: _openDocuments,
@@ -82,8 +112,10 @@ class _EighthPageAppState extends State<EighthPageApp> {
               licenseService: _licenseService,
               autosaveService: _autosaveService,
               snapshotService: _snapshotService,
+              recentProjectsStore: _recentProjectsStore,
               onReturnToHub: () => setState(() => _showingHub = true),
               onDocumentSaved: _handleDocumentSaved,
+              onDocumentCreated: _handleDocumentCreated,
             ),
     );
   }

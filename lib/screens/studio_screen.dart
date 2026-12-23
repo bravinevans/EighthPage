@@ -19,11 +19,13 @@ import '../parser/fountain_serializer.dart';
 import '../services/autosave_service.dart';
 import '../services/production_tools_service.dart';
 import '../services/snapshot_service.dart';
+import '../storage/recent_projects_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/beat_board_view.dart';
 import '../widgets/cross_platform_file_dialog.dart';
 import '../widgets/eighthpage_logo.dart';
 import '../widgets/find_replace_bar.dart';
+import '../widgets/new_screenplay_dialog.dart';
 import '../widgets/right_inspector.dart';
 import '../widgets/scene_navigator.dart';
 import '../widgets/screenplay_canvas.dart';
@@ -36,8 +38,10 @@ class StudioScreen extends StatefulWidget {
     required this.licenseService,
     required this.autosaveService,
     required this.snapshotService,
+    this.recentProjectsStore,
     required this.onReturnToHub,
     required this.onDocumentSaved,
+    this.onDocumentCreated,
   });
 
   final List<ScreenplayDocument> initialDocuments;
@@ -45,8 +49,10 @@ class StudioScreen extends StatefulWidget {
   final LicenseService licenseService;
   final AutosaveService autosaveService;
   final SnapshotService snapshotService;
+  final RecentProjectsStore? recentProjectsStore;
   final VoidCallback onReturnToHub;
   final ValueChanged<ScreenplayDocument> onDocumentSaved;
+  final ValueChanged<ScreenplayDocument>? onDocumentCreated;
 
   @override
   State<StudioScreen> createState() => _StudioScreenState();
@@ -297,6 +303,46 @@ class _StudioScreenState extends State<StudioScreen> {
     });
     _scheduleAutosave();
     _flashStatus('Page numbers unlocked');
+  }
+
+  Future<void> _createNewScreenplay() async {
+    final store = widget.recentProjectsStore ?? RecentProjectsStore();
+    final created = await showAndCreateNewScreenplay(
+      context,
+      recentProjectsStore: store,
+    );
+    if (created == null || !mounted) return;
+    _openDocuments[_activeIndex] = _activeDoc.copyWith(
+      elements: _editorController.elements,
+    );
+    if (_activeDoc.isDirty) {
+      await _flushAutosaveNow();
+    } else {
+      _autosaveTimer?.cancel();
+    }
+    _paginationTimer?.cancel();
+    if (!mounted) return;
+    _editorController.removeListener(_onEditorMutated);
+    _editorController.dispose();
+    setState(() {
+      _openDocuments.add(created.doc);
+      _activeIndex = _openDocuments.length - 1;
+      _syncActiveMetadataState();
+      _initControllerForActive();
+      _pagination = WgaPaginator.paginate(
+        _editorController.elements,
+        lockedPageAnchors: _activeDoc.lockedPageAnchors,
+      );
+      _lastStructureVersion = _editorController.structureVersion;
+    });
+    widget.onDocumentCreated?.call(created.doc);
+    _refreshSnapshots();
+    _flashStatus('Created ${created.doc.displayTitle}');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _canvasKey.currentState?.focusCurrentElement();
+      }
+    });
   }
 
   Future<void> _switchTab(int index) async {
@@ -720,6 +766,8 @@ class _StudioScreenState extends State<StudioScreen> {
 
     return CallbackShortcuts(
       bindings: _withMacMeta(<ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+            _createNewScreenplay,
         const SingleActivator(LogicalKeyboardKey.keyS, control: true):
             _saveActiveDocument,
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
@@ -797,7 +845,10 @@ class _StudioScreenState extends State<StudioScreen> {
         const SingleActivator(LogicalKeyboardKey.arrowUp, control: true): () =>
             _jumpScene(-1),
       }),
-      child: Scaffold(
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        child: Scaffold(
         backgroundColor: EighthPageColors.deskVoid,
         body: Column(
           children: [
@@ -863,6 +914,7 @@ class _StudioScreenState extends State<StudioScreen> {
                     },
                     label: 'File',
                     items: [
+                      _MenuEntry('New Screenplay (Ctrl+N)', _createNewScreenplay),
                       _MenuEntry('Save (Ctrl+S)', _saveActiveDocument),
                       _MenuEntry('Export Hollywood PDF...', _exportPdf),
                       _MenuEntry(
@@ -1305,6 +1357,7 @@ class _StudioScreenState extends State<StudioScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

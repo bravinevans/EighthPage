@@ -7,7 +7,30 @@ import 'package:path/path.dart' as p;
 
 import '../theme/app_theme.dart';
 
+class InAppDialogSelection {
+  const InAppDialogSelection({
+    this.path,
+    this.useSystemPicker = false,
+  });
+
+  final String? path;
+  final bool useSystemPicker;
+}
+
 class CrossPlatformFileDialog {
+  static const Map<String, String> _zenityEnv = {
+    'GSK_RENDERER': 'cairo',
+    'NO_AT_BRIDGE': '1',
+    'GTK_A11Y': 'none',
+  };
+
+  static const List<String> _defaultOpenExtensions = [
+    '.fountain',
+    '.fdx',
+    '.pdf',
+    '.txt',
+  ];
+
   static Future<String?> pickScreenplayFile(
     BuildContext context, {
     String? initialDirectory,
@@ -15,33 +38,52 @@ class CrossPlatformFileDialog {
     final startDir = _resolveStartDirectory(initialDirectory);
 
     if (Platform.isLinux) {
-      final linuxPick = await _pickNativeLinux(startDir);
-      if (linuxPick.handled) {
-        return linuxPick.path;
-      }
-    } else {
-      try {
-        final picked = await FilePicker.pickFiles(
-          dialogTitle: 'Open Screenplay (.fountain, .fdx, .pdf, .txt)',
+      final selection = await showDialog<InAppDialogSelection>(
+        context: context,
+        builder: (ctx) => InAppOpenFileDialog(
           initialDirectory: startDir,
-          type: FileType.custom,
-          allowedExtensions: const ['fountain', 'fdx', 'pdf', 'txt'],
-        );
-        if (picked.isEmpty) return null;
-        return picked.single.path;
-      } catch (_) {
-        // Fall through to built-in browser if native OS picker fails.
+          allowedExtensions: _defaultOpenExtensions,
+          showSystemPickerButton: true,
+        ),
+      );
+      if (selection == null) return null;
+      if (selection.useSystemPicker) {
+        final linuxPick = await _pickNativeLinux(startDir);
+        if (linuxPick.handled) return linuxPick.path;
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No system file picker (kdialog/zenity) available.'),
+            ),
+          );
+        }
+        return null;
       }
+      return selection.path;
+    }
+
+    try {
+      final picked = await FilePicker.pickFiles(
+        dialogTitle: 'Open Screenplay (.fountain, .fdx, .pdf, .txt)',
+        initialDirectory: startDir,
+        type: FileType.custom,
+        allowedExtensions: const ['fountain', 'fdx', 'pdf', 'txt'],
+      );
+      if (picked.isEmpty) return null;
+      return picked.single.path;
+    } catch (_) {
+      // Fall through to built-in browser if native OS picker fails.
     }
 
     if (!context.mounted) return null;
-    return showDialog<String>(
+    final selection = await showDialog<InAppDialogSelection>(
       context: context,
-      builder: (ctx) => _InAppFileBrowserDialog(
+      builder: (ctx) => InAppOpenFileDialog(
         initialDirectory: startDir,
-        allowedExtensions: const ['.fountain', '.fdx', '.pdf', '.txt'],
+        allowedExtensions: _defaultOpenExtensions,
       ),
     );
+    return selection?.path;
   }
 
   static Future<String?> saveFile(
@@ -55,56 +97,93 @@ class CrossPlatformFileDialog {
     final expectedExt = p.extension(fileName);
 
     if (Platform.isLinux) {
-      final linuxSave = await _saveNativeLinux(
-        dialogTitle: dialogTitle,
-        defaultPath: p.join(startDir, fileName),
-        expectedExt: expectedExt,
-        bytes: bytes,
-      );
-      if (linuxSave.handled) {
-        return linuxSave.path;
-      }
-    } else {
-      try {
-        final savedUri = await FilePicker.saveFile(
+      final selection = await showDialog<InAppDialogSelection>(
+        context: context,
+        builder: (ctx) => InAppSaveFileDialog(
           dialogTitle: dialogTitle,
           initialDirectory: startDir,
-          fileName: fileName,
+          defaultFileName: fileName,
+          expectedExt: expectedExt,
+          showSystemPickerButton: true,
+        ),
+      );
+      if (selection == null) return null;
+      if (selection.useSystemPicker) {
+        final linuxSave = await _saveNativeLinux(
+          dialogTitle: dialogTitle,
+          defaultPath: p.join(startDir, fileName),
+          expectedExt: expectedExt,
           bytes: bytes,
         );
-        if (savedUri == null) return null;
-        var outPath =
-            savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
-        if (outPath.isEmpty) return null;
-        if (expectedExt.isNotEmpty && p.extension(outPath).isEmpty) {
-          outPath = '$outPath$expectedExt';
+        if (linuxSave.handled) return linuxSave.path;
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No system file picker (kdialog/zenity) available.'),
+            ),
+          );
         }
-        await File(outPath).writeAsBytes(bytes, flush: true);
-        return outPath;
-      } catch (_) {
-        // Fall through to built-in save dialog if native OS picker fails.
+        return null;
       }
+      final chosenPath = selection.path;
+      if (chosenPath == null || chosenPath.isEmpty) return null;
+      return _writeSaveBytes(chosenPath, expectedExt, bytes);
+    }
+
+    try {
+      final savedUri = await FilePicker.saveFile(
+        dialogTitle: dialogTitle,
+        initialDirectory: startDir,
+        fileName: fileName,
+        bytes: bytes,
+      );
+      if (savedUri == null) return null;
+      final outPath =
+          savedUri.scheme == 'file' ? savedUri.toFilePath() : savedUri.path;
+      if (outPath.isEmpty) return null;
+      return await _writeSaveBytes(outPath, expectedExt, bytes);
+    } catch (_) {
+      // Fall through to built-in save dialog if native OS picker fails.
     }
 
     if (!context.mounted) return null;
-    final chosenPath = await showDialog<String>(
+    final selection = await showDialog<InAppDialogSelection>(
       context: context,
-      builder: (ctx) => _InAppSaveFileDialog(
+      builder: (ctx) => InAppSaveFileDialog(
         dialogTitle: dialogTitle,
         initialDirectory: startDir,
         defaultFileName: fileName,
+        expectedExt: expectedExt,
       ),
     );
+    final chosenPath = selection?.path;
     if (chosenPath == null || chosenPath.isEmpty) return null;
-    final finalPath = expectedExt.isNotEmpty && p.extension(chosenPath).isEmpty
-        ? '$chosenPath$expectedExt'
-        : chosenPath;
+    return _writeSaveBytes(chosenPath, expectedExt, bytes);
+  }
+
+  static Future<String> _writeSaveBytes(
+    String rawPath,
+    String expectedExt,
+    Uint8List bytes,
+  ) async {
+    final finalPath = _ensureExpectedExtension(rawPath, expectedExt);
+    await Directory(p.dirname(finalPath)).create(recursive: true);
     await File(finalPath).writeAsBytes(bytes, flush: true);
     return finalPath;
   }
 
+  static String _ensureExpectedExtension(String rawPath, String expectedExt) {
+    if (expectedExt.isNotEmpty &&
+        !rawPath.toLowerCase().endsWith(expectedExt.toLowerCase())) {
+      return '$rawPath$expectedExt';
+    }
+    return rawPath;
+  }
+
   static String _resolveStartDirectory(String? initialDirectory) {
-    if (initialDirectory != null && Directory(initialDirectory).existsSync()) {
+    if (initialDirectory != null &&
+        initialDirectory.isNotEmpty &&
+        Directory(initialDirectory).existsSync()) {
       return initialDirectory;
     }
     final home = Platform.environment['HOME'] ??
@@ -118,38 +197,51 @@ class CrossPlatformFileDialog {
   static Future<({bool handled, String? path})> _pickNativeLinux(
     String startDir,
   ) async {
-    if (await _commandExists('kdialog')) {
-      final res = await Process.run('kdialog', [
-        '--title',
-        'Open Screenplay',
-        '--getopenfilename',
-        startDir,
-        'Screenplays (*.fountain *.fdx *.pdf *.txt);;All Files (*)',
-      ]);
-      if (res.exitCode == 0) {
-        final chosen = (res.stdout as String).trim();
-        return (handled: true, path: chosen.isEmpty ? null : chosen);
+    try {
+      if (await _commandExists('kdialog')) {
+        final res = await Process.run('kdialog', [
+          '--title',
+          'Open Screenplay',
+          '--getopenfilename',
+          startDir,
+          'Screenplays (*.fountain *.fdx *.pdf *.txt);;All Files (*)',
+        ]);
+        if (res.exitCode == 0) {
+          final chosen = (res.stdout as String).trim();
+          return (handled: true, path: chosen.isEmpty ? null : chosen);
+        }
+        if (res.exitCode == 1) {
+          return (handled: true, path: null);
+        }
       }
-      if (res.exitCode == 1) {
-        return (handled: true, path: null);
-      }
+    } catch (_) {
+      // Fall through to zenity or unavailable notice.
     }
 
-    if (await _commandExists('zenity')) {
-      final res = await Process.run('zenity', [
-        '--file-selection',
-        '--title=Open Screenplay',
-        '--filename=$startDir/',
-        '--file-filter=Screenplays (*.fountain *.fdx *.pdf *.txt) | *.fountain *.fdx *.pdf *.txt *.FOUNTAIN *.FDX *.PDF *.TXT',
-        '--file-filter=All Files | *',
-      ]);
-      if (res.exitCode == 0) {
-        final chosen = (res.stdout as String).trim();
-        return (handled: true, path: chosen.isEmpty ? null : chosen);
+    try {
+      if (await _commandExists('zenity')) {
+        final dirPrefix = startDir.endsWith('/') ? startDir : '$startDir/';
+        final res = await Process.run(
+          'zenity',
+          [
+            '--file-selection',
+            '--title=Open Screenplay',
+            '--filename=$dirPrefix',
+            '--file-filter=Screenplays (*.fountain *.fdx *.pdf *.txt) | *.fountain *.fdx *.pdf *.txt *.FOUNTAIN *.FDX *.PDF *.TXT',
+            '--file-filter=All Files | *',
+          ],
+          environment: _zenityEnv,
+        );
+        if (res.exitCode == 0) {
+          final chosen = (res.stdout as String).trim();
+          return (handled: true, path: chosen.isEmpty ? null : chosen);
+        }
+        if (res.exitCode == 1) {
+          return (handled: true, path: null);
+        }
       }
-      if (res.exitCode == 1) {
-        return (handled: true, path: null);
-      }
+    } catch (_) {
+      // Fall through to unavailable notice.
     }
 
     return (handled: false, path: null);
@@ -162,40 +254,43 @@ class CrossPlatformFileDialog {
     required Uint8List bytes,
   }) async {
     String? chosen;
-    if (await _commandExists('kdialog')) {
-      final res = await Process.run('kdialog', [
-        '--title',
-        dialogTitle,
-        '--getsavefilename',
-        defaultPath,
-      ]);
-      if (res.exitCode == 1) return (handled: true, path: null);
-      if (res.exitCode == 0) {
+    try {
+      if (await _commandExists('kdialog')) {
+        final res = await Process.run('kdialog', [
+          '--title',
+          dialogTitle,
+          '--getsavefilename',
+          defaultPath,
+        ]);
+        if (res.exitCode == 1) return (handled: true, path: null);
+        if (res.exitCode != 0) return (handled: false, path: null);
         chosen = (res.stdout as String).trim();
-      }
-    } else if (await _commandExists('zenity')) {
-      final res = await Process.run('zenity', [
-        '--file-selection',
-        '--save',
-        '--confirm-overwrite',
-        '--title=$dialogTitle',
-        '--filename=$defaultPath',
-      ]);
-      if (res.exitCode == 1) return (handled: true, path: null);
-      if (res.exitCode == 0) {
+      } else if (await _commandExists('zenity')) {
+        final res = await Process.run(
+          'zenity',
+          [
+            '--file-selection',
+            '--save',
+            '--confirm-overwrite',
+            '--title=$dialogTitle',
+            '--filename=$defaultPath',
+          ],
+          environment: _zenityEnv,
+        );
+        if (res.exitCode == 1) return (handled: true, path: null);
+        if (res.exitCode != 0) return (handled: false, path: null);
         chosen = (res.stdout as String).trim();
+      } else {
+        return (handled: false, path: null);
       }
-    } else {
+    } catch (_) {
       return (handled: false, path: null);
     }
 
-    if (chosen == null || chosen.isEmpty) {
+    if (chosen.isEmpty) {
       return (handled: true, path: null);
     }
-    final outPath = expectedExt.isNotEmpty && p.extension(chosen).isEmpty
-        ? '$chosen$expectedExt'
-        : chosen;
-    await File(outPath).writeAsBytes(bytes, flush: true);
+    final outPath = await _writeSaveBytes(chosen, expectedExt, bytes);
     return (handled: true, path: outPath);
   }
 
@@ -209,42 +304,197 @@ class CrossPlatformFileDialog {
   }
 }
 
-class _InAppSaveFileDialog extends StatefulWidget {
-  const _InAppSaveFileDialog({
+List<FileSystemEntity> _listDirectoryEntries(
+  Directory dir, {
+  required List<String> allowedExtensions,
+}) {
+  final raw = dir.listSync(followLinks: false);
+  final dirs = <Directory>[];
+  final files = <File>[];
+  final lowerExts = allowedExtensions.map((e) => e.toLowerCase()).toSet();
+
+  for (final entity in raw) {
+    final name = p.basename(entity.path);
+    if (name.startsWith('.')) continue;
+    if (entity is Directory) {
+      dirs.add(entity);
+    } else if (entity is File) {
+      final ext = p.extension(name).toLowerCase();
+      if (lowerExts.isEmpty || lowerExts.contains(ext)) {
+        files.add(entity);
+      }
+    }
+  }
+
+  dirs.sort((a, b) => p
+      .basename(a.path)
+      .toLowerCase()
+      .compareTo(p.basename(b.path).toLowerCase()));
+  files.sort((a, b) => p
+      .basename(a.path)
+      .toLowerCase()
+      .compareTo(p.basename(b.path).toLowerCase()));
+
+  return [...dirs, ...files];
+}
+
+Widget _buildQuickFolderBar({
+  required String homeDir,
+  required ValueChanged<Directory> onSelectDirectory,
+}) {
+  final candidates = <(String, String)>[
+    ('Home', homeDir),
+    ('Documents', p.join(homeDir, 'Documents')),
+    ('EighthPage', p.join(homeDir, 'Documents', 'EighthPage')),
+    ('Downloads', p.join(homeDir, 'Downloads')),
+    ('Desktop', p.join(homeDir, 'Desktop')),
+  ];
+
+  return Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      for (final (label, targetPath) in candidates)
+        if (Directory(targetPath).existsSync())
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: EighthPageColors.border),
+              foregroundColor: EighthPageColors.primaryText,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            onPressed: () => onSelectDirectory(Directory(targetPath)),
+            child: Text(label, style: const TextStyle(fontSize: 12)),
+          ),
+    ],
+  );
+}
+
+Widget _buildEntryBadge(FileSystemEntity entity) {
+  final isDir = entity is Directory;
+  final rawExt = p.extension(entity.path).replaceFirst('.', '').toUpperCase();
+  final label = isDir ? 'DIR' : (rawExt.isEmpty ? 'FILE' : rawExt);
+  return Container(
+    width: 46,
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: isDir ? const Color(0xFF27272A) : EighthPageColors.elevatedSurface,
+      border: Border.all(color: const Color(0xFF3F3F46)),
+      borderRadius: BorderRadius.circular(3),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.clip,
+      style: TextStyle(
+        color: isDir
+            ? EighthPageColors.primaryText
+            : EighthPageColors.secondaryText,
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.4,
+      ),
+    ),
+  );
+}
+
+class InAppSaveFileDialog extends StatefulWidget {
+  const InAppSaveFileDialog({
+    super.key,
     required this.dialogTitle,
     required this.initialDirectory,
     required this.defaultFileName,
+    this.expectedExt = '',
+    this.showSystemPickerButton = false,
   });
 
   final String dialogTitle;
   final String initialDirectory;
   final String defaultFileName;
+  final String expectedExt;
+  final bool showSystemPickerButton;
 
   @override
-  State<_InAppSaveFileDialog> createState() => _InAppSaveFileDialogState();
+  State<InAppSaveFileDialog> createState() => _InAppSaveFileDialogState();
 }
 
-class _InAppSaveFileDialogState extends State<_InAppSaveFileDialog> {
-  late TextEditingController _dirController;
+class _InAppSaveFileDialogState extends State<InAppSaveFileDialog> {
+  late Directory _currentDir;
+  late TextEditingController _pathController;
   late TextEditingController _nameController;
+  late String _homeDir;
+  List<FileSystemEntity> _entries = const [];
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _dirController = TextEditingController(text: widget.initialDirectory);
-    _nameController = TextEditingController(text: widget.defaultFileName);
+    _homeDir = Platform.environment['HOME'] ??
+        Platform.environment['USERPROFILE'] ??
+        Directory.current.path;
+    final startPath = Directory(widget.initialDirectory).existsSync()
+        ? widget.initialDirectory
+        : _homeDir;
+    _currentDir = Directory(startPath);
+    _pathController = TextEditingController(text: _currentDir.path);
+
+    final ext = p.extension(widget.defaultFileName);
+    final stemEnd = ext.isNotEmpty
+        ? widget.defaultFileName.length - ext.length
+        : widget.defaultFileName.length;
+    _nameController = TextEditingController.fromValue(
+      TextEditingValue(
+        text: widget.defaultFileName,
+        selection: TextSelection(
+          baseOffset: 0,
+          extentOffset: stemEnd > 0 ? stemEnd : widget.defaultFileName.length,
+        ),
+      ),
+    );
+    _loadDirectory(_currentDir);
   }
 
   @override
   void dispose() {
-    _dirController.dispose();
+    _pathController.dispose();
     _nameController.dispose();
     super.dispose();
   }
 
-  void _confirm() {
-    final dir = _dirController.text.trim();
+  void _loadDirectory(Directory dir) {
+    try {
+      final exts = widget.expectedExt.trim().isEmpty
+          ? const <String>[]
+          : <String>[widget.expectedExt.trim()];
+      final entries = _listDirectoryEntries(dir, allowedExtensions: exts);
+      setState(() {
+        _currentDir = dir;
+        _pathController.text = dir.path;
+        _entries = entries;
+        _error = null;
+      });
+    } catch (e) {
+      setState(() => _error = 'Cannot open folder: $e');
+    }
+  }
+
+  void _navigateToPathBar() {
+    final raw = _pathController.text.trim();
+    if (raw.isEmpty) return;
+    if (Directory(raw).existsSync()) {
+      _loadDirectory(Directory(raw));
+    } else {
+      setState(() => _error = 'Folder does not exist: $raw');
+    }
+  }
+
+  Future<void> _confirm() async {
+    final dir = _pathController.text.trim();
     final name = _nameController.text.trim();
     if (dir.isEmpty || !Directory(dir).existsSync()) {
       setState(() => _error = 'Folder does not exist');
@@ -254,11 +504,67 @@ class _InAppSaveFileDialogState extends State<_InAppSaveFileDialog> {
       setState(() => _error = 'Enter a file name');
       return;
     }
-    Navigator.of(context).pop(p.join(dir, name));
+
+    final joined = p.join(dir, name);
+    final resolvedPath = CrossPlatformFileDialog._ensureExpectedExtension(
+      joined,
+      widget.expectedExt,
+    );
+
+    if (File(resolvedPath).existsSync()) {
+      final overwrite = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text(
+            'Replace Existing File?',
+            style: TextStyle(
+              color: EighthPageColors.primaryText,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: Text(
+            '"${p.basename(resolvedPath)}" already exists in this folder. Replace it?',
+            style: const TextStyle(
+              color: EighthPageColors.secondaryText,
+              fontSize: 12.5,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: EighthPageColors.secondaryText),
+              ),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: EighthPageColors.primaryText,
+                foregroundColor: EighthPageColors.deskVoid,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+      if (overwrite != true || !mounted) return;
+    }
+
+    if (!mounted) return;
+    Navigator.of(context).pop(InAppDialogSelection(path: resolvedPath));
   }
 
   @override
   Widget build(BuildContext context) {
+    final emptyLabel = widget.expectedExt.trim().isEmpty
+        ? 'No files in this folder'
+        : 'No matching ${widget.expectedExt.trim()} files in this folder';
+
     return Dialog(
       backgroundColor: EighthPageColors.elevatedSurface,
       shape: RoundedRectangleBorder(
@@ -266,41 +572,135 @@ class _InAppSaveFileDialogState extends State<_InAppSaveFileDialog> {
         side: const BorderSide(color: Color(0xFF27272A)),
       ),
       child: SizedBox(
-        width: 480,
+        width: 640,
+        height: 520,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                widget.dialogTitle,
-                style: const TextStyle(
-                  color: EighthPageColors.primaryText,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.dialogTitle,
+                      style: const TextStyle(
+                        color: EighthPageColors.primaryText,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: EighthPageColors.border),
+                      foregroundColor: EighthPageColors.primaryText,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    onPressed: () {
+                      final parent = _currentDir.parent;
+                      if (parent.path != _currentDir.path) {
+                        _loadDirectory(parent);
+                      }
+                    },
+                    child: const Text('Up', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Folder',
-                style: TextStyle(
-                  color: EighthPageColors.secondaryText,
-                  fontSize: 12,
-                ),
+              const SizedBox(height: 8),
+              _buildQuickFolderBar(
+                homeDir: _homeDir,
+                onSelectDirectory: _loadDirectory,
               ),
-              const SizedBox(height: 4),
-              TextField(
-                controller: _dirController,
-                style: const TextStyle(
-                  color: EighthPageColors.primaryText,
-                  fontSize: 13,
-                ),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  filled: true,
-                  fillColor: EighthPageColors.deskVoid,
-                  border: OutlineInputBorder(),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _pathController,
+                      style: const TextStyle(
+                        color: EighthPageColors.primaryText,
+                        fontSize: 13,
+                      ),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        filled: true,
+                        fillColor: EighthPageColors.deskVoid,
+                        border: OutlineInputBorder(),
+                      ),
+                      onSubmitted: (_) => _navigateToPathBar(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: EighthPageColors.border),
+                      foregroundColor: EighthPageColors.primaryText,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    onPressed: _navigateToPathBar,
+                    child: const Text('Go'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: Material(
+                  color: EighthPageColors.deskVoid,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                    side: const BorderSide(color: Color(0xFF27272A)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _entries.isEmpty
+                      ? Center(
+                          child: Text(
+                            emptyLabel,
+                            style: const TextStyle(
+                              color: EighthPageColors.secondaryText,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: _entries.length,
+                          itemBuilder: (context, index) {
+                            final entity = _entries[index];
+                            final isDir = entity is Directory;
+                            final name = p.basename(entity.path);
+                            return ListTile(
+                              dense: true,
+                              leading: _buildEntryBadge(entity),
+                              title: Text(
+                                name,
+                                style: const TextStyle(
+                                  color: EighthPageColors.primaryText,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              onTap: () {
+                                if (isDir) {
+                                  _loadDirectory(entity);
+                                } else {
+                                  setState(() {
+                                    _nameController.text = name;
+                                    _error = null;
+                                  });
+                                }
+                              },
+                            );
+                          },
+                        ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -314,6 +714,7 @@ class _InAppSaveFileDialogState extends State<_InAppSaveFileDialog> {
               const SizedBox(height: 4),
               TextField(
                 controller: _nameController,
+                autofocus: true,
                 style: const TextStyle(
                   color: EighthPageColors.primaryText,
                   fontSize: 13,
@@ -327,22 +728,45 @@ class _InAppSaveFileDialogState extends State<_InAppSaveFileDialog> {
                 onSubmitted: (_) => _confirm(),
               ),
               if (_error != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   _error!,
                   style: const TextStyle(color: Colors.redAccent, fontSize: 12),
                 ),
               ],
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  if (widget.showSystemPickerButton)
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(
+                        const InAppDialogSelection(useSystemPicker: true),
+                      ),
+                      child: const Text(
+                        'System Picker...',
+                        style: TextStyle(
+                          color: EighthPageColors.mutedText,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(color: EighthPageColors.secondaryText),
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  OutlinedButton(
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: EighthPageColors.primaryText,
+                      foregroundColor: EighthPageColors.deskVoid,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                     onPressed: _confirm,
                     child: const Text('Save'),
                   ),
@@ -356,21 +780,23 @@ class _InAppSaveFileDialogState extends State<_InAppSaveFileDialog> {
   }
 }
 
-class _InAppFileBrowserDialog extends StatefulWidget {
-  const _InAppFileBrowserDialog({
+class InAppOpenFileDialog extends StatefulWidget {
+  const InAppOpenFileDialog({
+    super.key,
     required this.allowedExtensions,
     this.initialDirectory,
+    this.showSystemPickerButton = false,
   });
 
   final String? initialDirectory;
   final List<String> allowedExtensions;
+  final bool showSystemPickerButton;
 
   @override
-  State<_InAppFileBrowserDialog> createState() =>
-      _InAppFileBrowserDialogState();
+  State<InAppOpenFileDialog> createState() => _InAppOpenFileDialogState();
 }
 
-class _InAppFileBrowserDialogState extends State<_InAppFileBrowserDialog> {
+class _InAppOpenFileDialogState extends State<InAppOpenFileDialog> {
   late Directory _currentDir;
   late TextEditingController _pathController;
   late String _homeDir;
@@ -400,36 +826,14 @@ class _InAppFileBrowserDialogState extends State<_InAppFileBrowserDialog> {
 
   void _loadDirectory(Directory dir) {
     try {
-      final raw = dir.listSync(followLinks: false);
-      final dirs = <Directory>[];
-      final files = <File>[];
-
-      for (final entity in raw) {
-        final name = p.basename(entity.path);
-        if (name.startsWith('.')) continue;
-        if (entity is Directory) {
-          dirs.add(entity);
-        } else if (entity is File) {
-          final ext = p.extension(name).toLowerCase();
-          if (widget.allowedExtensions.contains(ext)) {
-            files.add(entity);
-          }
-        }
-      }
-
-      dirs.sort((a, b) => p
-          .basename(a.path)
-          .toLowerCase()
-          .compareTo(p.basename(b.path).toLowerCase()));
-      files.sort((a, b) => p
-          .basename(a.path)
-          .toLowerCase()
-          .compareTo(p.basename(b.path).toLowerCase()));
-
+      final entries = _listDirectoryEntries(
+        dir,
+        allowedExtensions: widget.allowedExtensions,
+      );
       setState(() {
         _currentDir = dir;
         _pathController.text = dir.path;
-        _entries = [...dirs, ...files];
+        _entries = entries;
         _errorText = null;
       });
     } catch (e) {
@@ -443,56 +847,10 @@ class _InAppFileBrowserDialogState extends State<_InAppFileBrowserDialog> {
     if (FileSystemEntity.isDirectorySync(raw)) {
       _loadDirectory(Directory(raw));
     } else if (FileSystemEntity.isFileSync(raw)) {
-      Navigator.of(context).pop(raw);
+      Navigator.of(context).pop(InAppDialogSelection(path: raw));
     } else {
       setState(() => _errorText = 'Path does not exist: $raw');
     }
-  }
-
-  Widget _quickFolderButton(String label, String targetPath) {
-    if (!Directory(targetPath).existsSync()) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          minimumSize: Size.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        onPressed: () => _loadDirectory(Directory(targetPath)),
-        child: Text(label, style: const TextStyle(fontSize: 12)),
-      ),
-    );
-  }
-
-  Widget _entryBadge(FileSystemEntity entity) {
-    final isDir = entity is Directory;
-    final label = isDir
-        ? 'DIR'
-        : p.extension(entity.path).replaceFirst('.', '').toUpperCase();
-    return Container(
-      width: 42,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: isDir
-            ? const Color(0xFF27272A)
-            : EighthPageColors.elevatedSurface,
-        border: Border.all(color: const Color(0xFF3F3F46)),
-        borderRadius: BorderRadius.circular(3),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isDir
-              ? EighthPageColors.primaryText
-              : EighthPageColors.secondaryText,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
-        ),
-      ),
-    );
   }
 
   @override
@@ -525,12 +883,17 @@ class _InAppFileBrowserDialogState extends State<_InAppFileBrowserDialog> {
                   ),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: EighthPageColors.border),
+                      foregroundColor: EighthPageColors.primaryText,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 6,
                       ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                     onPressed: () {
                       final parent = _currentDir.parent;
@@ -543,13 +906,9 @@ class _InAppFileBrowserDialogState extends State<_InAppFileBrowserDialog> {
                 ],
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  _quickFolderButton('Home', _homeDir),
-                  _quickFolderButton('Documents', p.join(_homeDir, 'Documents')),
-                  _quickFolderButton('Downloads', p.join(_homeDir, 'Downloads')),
-                  _quickFolderButton('Desktop', p.join(_homeDir, 'Desktop')),
-                ],
+              _buildQuickFolderBar(
+                homeDir: _homeDir,
+                onSelectDirectory: _loadDirectory,
               ),
               const SizedBox(height: 8),
               Row(
@@ -572,6 +931,13 @@ class _InAppFileBrowserDialogState extends State<_InAppFileBrowserDialog> {
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: EighthPageColors.border),
+                      foregroundColor: EighthPageColors.primaryText,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                     onPressed: _submitManualPath,
                     child: const Text('Go'),
                   ),
@@ -611,7 +977,7 @@ class _InAppFileBrowserDialogState extends State<_InAppFileBrowserDialog> {
                             final name = p.basename(entity.path);
                             return ListTile(
                               dense: true,
-                              leading: _entryBadge(entity),
+                              leading: _buildEntryBadge(entity),
                               title: Text(
                                 name,
                                 style: const TextStyle(
@@ -623,7 +989,9 @@ class _InAppFileBrowserDialogState extends State<_InAppFileBrowserDialog> {
                                 if (isDir) {
                                   _loadDirectory(entity);
                                 } else {
-                                  Navigator.of(context).pop(entity.path);
+                                  Navigator.of(context).pop(
+                                    InAppDialogSelection(path: entity.path),
+                                  );
                                 }
                               },
                             );
@@ -633,11 +1001,27 @@ class _InAppFileBrowserDialogState extends State<_InAppFileBrowserDialog> {
               ),
               const SizedBox(height: 12),
               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  if (widget.showSystemPickerButton)
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(
+                        const InAppDialogSelection(useSystemPicker: true),
+                      ),
+                      child: const Text(
+                        'System Picker...',
+                        style: TextStyle(
+                          color: EighthPageColors.mutedText,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(color: EighthPageColors.secondaryText),
+                    ),
                   ),
                 ],
               ),

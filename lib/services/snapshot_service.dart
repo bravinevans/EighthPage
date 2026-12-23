@@ -43,27 +43,42 @@ class SnapshotService {
 
   final Directory? overrideDirectory;
 
+  String _bucketKeyForRaw(String rawKey) =>
+      rawKey.replaceAll(RegExp(r'[^A-Za-z0-9_\-]'), '_');
+
   String _scriptBucketKey(ScreenplayDocument doc) {
     final rawKey = (doc.filePath != null && doc.filePath!.trim().isNotEmpty)
         ? doc.filePath!.trim()
         : doc.id;
-    return rawKey.replaceAll(RegExp(r'[^A-Za-z0-9_\-]'), '_');
+    return _bucketKeyForRaw(rawKey);
+  }
+
+  Future<Directory> _baseSnapshotsDir() async {
+    final override = overrideDirectory;
+    if (override != null) {
+      return override;
+    }
+    final support = await getApplicationSupportDirectory();
+    return Directory(p.join(support.path, 'snapshots'));
   }
 
   Future<Directory> _bucketDir(ScreenplayDocument doc) async {
-    final override = overrideDirectory;
-    final Directory baseDir;
-    if (override != null) {
-      baseDir = override;
-    } else {
-      final support = await getApplicationSupportDirectory();
-      baseDir = Directory(p.join(support.path, 'snapshots'));
-    }
+    final baseDir = await _baseSnapshotsDir();
     final bucket = Directory(p.join(baseDir.path, _scriptBucketKey(doc)));
     if (!await bucket.exists()) {
       await bucket.create(recursive: true);
     }
     return bucket;
+  }
+
+  Future<void> deleteSnapshotsForPath(String filePath) async {
+    final trimmed = filePath.trim();
+    if (trimmed.isEmpty) return;
+    final baseDir = await _baseSnapshotsDir();
+    final bucket = Directory(p.join(baseDir.path, _bucketKeyForRaw(trimmed)));
+    if (await bucket.exists()) {
+      await bucket.delete(recursive: true);
+    }
   }
 
   Future<DraftSnapshot> createSnapshot(

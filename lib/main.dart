@@ -78,6 +78,15 @@ class _EighthPageAppState extends State<EighthPageApp> {
     });
   }
 
+  void _handleTabsChanged(List<ScreenplayDocument> docs, int activeIndex) {
+    _openDocuments
+      ..clear()
+      ..addAll(docs);
+    _activeIndex = docs.isEmpty
+        ? 0
+        : activeIndex.clamp(0, docs.length - 1);
+  }
+
   Future<void> _handleDocumentSaved(ScreenplayDocument doc) async {
     if (doc.filePath == null) return;
     final pages = WgaPaginator.paginate(doc.elements, paperSize: doc.paperSize).totalPages;
@@ -103,6 +112,7 @@ class _EighthPageAppState extends State<EighthPageApp> {
               licenseService: _licenseService,
               autosaveService: _autosaveService,
               snapshotService: _snapshotService,
+              openDocumentIds: _openDocuments.map((d) => d.id).toSet(),
               onOpenDocument: _handleOpenDocument,
               onDocumentDeleted: _handleDocumentDeleted,
             )
@@ -116,6 +126,7 @@ class _EighthPageAppState extends State<EighthPageApp> {
               onReturnToHub: () => setState(() => _showingHub = true),
               onDocumentSaved: _handleDocumentSaved,
               onDocumentCreated: _handleDocumentCreated,
+              onTabsChanged: _handleTabsChanged,
             ),
     );
   }

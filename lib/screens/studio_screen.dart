@@ -42,6 +42,7 @@ class StudioScreen extends StatefulWidget {
     required this.onReturnToHub,
     required this.onDocumentSaved,
     this.onDocumentCreated,
+    this.onTabsChanged,
   });
 
   final List<ScreenplayDocument> initialDocuments;
@@ -53,6 +54,8 @@ class StudioScreen extends StatefulWidget {
   final VoidCallback onReturnToHub;
   final ValueChanged<ScreenplayDocument> onDocumentSaved;
   final ValueChanged<ScreenplayDocument>? onDocumentCreated;
+  final void Function(List<ScreenplayDocument> documents, int activeIndex)?
+      onTabsChanged;
 
   @override
   State<StudioScreen> createState() => _StudioScreenState();
@@ -159,7 +162,23 @@ class _StudioScreenState extends State<StudioScreen> {
     final snapshotDoc = _activeDoc.copyWith(
       elements: _editorController.elements,
     );
+    if (!snapshotDoc.isDirty) {
+      await widget.autosaveService.clearSnapshot(snapshotDoc.id);
+      return;
+    }
     await widget.autosaveService.writeSnapshot(snapshotDoc);
+  }
+
+  Future<void> _returnToHub() async {
+    _openDocuments[_activeIndex] = _activeDoc.copyWith(
+      elements: _editorController.elements,
+    );
+    await _flushAutosaveNow();
+    widget.onTabsChanged?.call(
+      List<ScreenplayDocument>.from(_openDocuments),
+      _activeIndex,
+    );
+    if (mounted) widget.onReturnToHub();
   }
 
   void _scheduleAutosave() {
@@ -400,42 +419,110 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Future<void> _closeTab(int index) async {
+    if (index < 0 || index >= _openDocuments.length) return;
     final closing = index == _activeIndex
         ? _activeDoc.copyWith(elements: _editorController.elements)
         : _openDocuments[index];
+
     if (closing.isDirty) {
-      if (index == _activeIndex) {
-        await _flushAutosaveNow();
+      final choice = await showDialog<bool>(
+        context: context,
+        barrierDismissible: true,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: EighthPageColors.panelSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(4),
+            side: const BorderSide(color: EighthPageColors.border, width: 1),
+          ),
+          title: const Text(
+            'Unsaved Changes',
+            style: TextStyle(
+              color: EighthPageColors.primaryText,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: SizedBox(
+            width: 360,
+            child: Text(
+              'Save changes to "${closing.displayTitle}" before closing?',
+              style: const TextStyle(
+                color: EighthPageColors.secondaryText,
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text("Don't Save"),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || !mounted) return;
+      if (choice) {
+        final didSave = await _saveDocumentAtIndex(index);
+        if (!didSave || !mounted) return;
       } else {
-        await widget.autosaveService.writeSnapshot(closing);
+        if (index == _activeIndex) _autosaveTimer?.cancel();
+        await widget.autosaveService.clearSnapshot(closing.id);
       }
     } else {
+      if (index == _activeIndex) _autosaveTimer?.cancel();
       await widget.autosaveService.clearSnapshot(closing.id);
     }
+
     if (!mounted) return;
     if (_openDocuments.length <= 1) {
+      _autosaveTimer?.cancel();
+      _paginationTimer?.cancel();
+      widget.onTabsChanged?.call(const <ScreenplayDocument>[], 0);
       widget.onReturnToHub();
       return;
     }
-    _autosaveTimer?.cancel();
-    _editorController.removeListener(_onEditorMutated);
-    _editorController.dispose();
+
+    final closingActive = index == _activeIndex;
+    if (closingActive) {
+      _autosaveTimer?.cancel();
+      _paginationTimer?.cancel();
+      _editorController.removeListener(_onEditorMutated);
+      _editorController.dispose();
+    }
     setState(() {
       _openDocuments.removeAt(index);
-      if (_activeIndex >= _openDocuments.length) {
+      if (index < _activeIndex) {
+        _activeIndex -= 1;
+      } else if (_activeIndex >= _openDocuments.length) {
         _activeIndex = _openDocuments.length - 1;
       }
-      _syncActiveMetadataState();
-      _initControllerForActive();
-      _pagination = WgaPaginator.paginate(
+      if (closingActive) {
+        _syncActiveMetadataState();
+        _initControllerForActive();
+        _pagination = WgaPaginator.paginate(
           _editorController.elements,
           lockedPageAnchors: _activeDoc.lockedPageAnchors,
           paperSize: _activeDoc.paperSize,
         );
-      _lastStructureVersion = _editorController.structureVersion;
+        _lastStructureVersion = _editorController.structureVersion;
+      }
     });
-    _refreshSnapshots();
-    _canvasKey.currentState?.focusCurrentElement();
+    widget.onTabsChanged?.call(
+      List<ScreenplayDocument>.from(_openDocuments),
+      _activeIndex,
+    );
+    if (closingActive) {
+      _refreshSnapshots();
+      _canvasKey.currentState?.focusCurrentElement();
+    }
   }
 
   void _flashStatus(String msg) {
@@ -512,8 +599,8 @@ class _StudioScreenState extends State<StudioScreen> {
     await _refreshSnapshots();
   }
 
-  String _baseFileStem() {
-    final raw = _activeDoc.displayTitle
+  String _fileStemFor(String title) {
+    final raw = title
         .trim()
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
@@ -521,21 +608,32 @@ class _StudioScreenState extends State<StudioScreen> {
     return raw.isEmpty ? 'screenplay' : raw;
   }
 
+  String _baseFileStem() => _fileStemFor(_activeDoc.displayTitle);
+
   Future<void> _saveActiveDocument() async {
-    _autosaveTimer?.cancel();
-    var doc = _activeDoc.copyWith(elements: _editorController.elements);
+    await _saveDocumentAtIndex(_activeIndex);
+  }
+
+  Future<bool> _saveDocumentAtIndex(int index) async {
+    final isActive = index == _activeIndex;
+    if (isActive) {
+      _autosaveTimer?.cancel();
+    }
+    var doc = isActive
+        ? _activeDoc.copyWith(elements: _editorController.elements)
+        : _openDocuments[index];
     var path = doc.filePath;
 
     if (path == null || path.isEmpty) {
       final pickedPath = await CrossPlatformFileDialog.saveFile(
         context,
         dialogTitle: 'Save Screenplay',
-        fileName: '${_baseFileStem()}.fountain',
+        fileName: '${_fileStemFor(doc.displayTitle)}.fountain',
         bytes: Uint8List.fromList(
           utf8.encode(FountainSerializer.serialize(doc)),
         ),
       );
-      if (pickedPath == null || pickedPath.isEmpty) return;
+      if (pickedPath == null || pickedPath.isEmpty) return false;
       path = pickedPath;
       doc = doc.copyWith(filePath: path);
     } else {
@@ -550,12 +648,17 @@ class _StudioScreenState extends State<StudioScreen> {
       isDirty: false,
       lastModified: DateTime.now(),
     );
-    if (!mounted) return;
+    if (!mounted) return true;
     setState(() {
-      _openDocuments[_activeIndex] = saved;
+      _openDocuments[index] = saved;
     });
     widget.onDocumentSaved(saved);
+    widget.onTabsChanged?.call(
+      List<ScreenplayDocument>.from(_openDocuments),
+      _activeIndex,
+    );
     _flashStatus('Saved ${p.basename(path)}');
+    return true;
   }
 
   Future<void> _exportPdf() async {
@@ -894,10 +997,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   Tooltip(
                     message: 'Project Hub',
                     child: InkWell(
-                      onTap: () async {
-                        await _flushAutosaveNow();
-                        if (mounted) widget.onReturnToHub();
-                      },
+                      onTap: _returnToHub,
                       borderRadius: BorderRadius.circular(4),
                       child: Container(
                         height: 28,
@@ -961,10 +1061,7 @@ class _StudioScreenState extends State<StudioScreen> {
                         'Export Cast & Location Breakdown...',
                         _exportBreakdownReport,
                       ),
-                      _MenuEntry('Return to Hub', () async {
-                        await _flushAutosaveNow();
-                        if (mounted) widget.onReturnToHub();
-                      }),
+                      _MenuEntry('Return to Hub', _returnToHub),
                     ],
                   ),
                   _TopMenuButton(

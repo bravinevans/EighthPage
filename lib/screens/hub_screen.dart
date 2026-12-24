@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../codecs/docx_importer.dart';
 import '../codecs/fdx_codec.dart';
 import '../codecs/pdf_text_importer.dart';
 import '../codecs/smart_text_importer.dart';
@@ -24,6 +25,7 @@ import '../widgets/new_screenplay_dialog.dart';
 
 class HubScreen extends StatefulWidget {
   const HubScreen({
+    this.openDocumentIds = const <String>{},
     super.key,
     required this.recentProjectsStore,
     required this.licenseService,
@@ -36,6 +38,7 @@ class HubScreen extends StatefulWidget {
   final RecentProjectsStore recentProjectsStore;
   final LicenseService licenseService;
   final AutosaveService autosaveService;
+  final Set<String> openDocumentIds;
   final SnapshotService? snapshotService;
   final ValueChanged<ScreenplayDocument> onOpenDocument;
   final ValueChanged<String>? onDocumentDeleted;
@@ -92,8 +95,11 @@ class _HubScreenState extends State<HubScreen> {
 
   Future<void> _checkCrashRecovery() async {
     final snapshots = await widget.autosaveService.listRecoverableSnapshots();
-    if (snapshots.isEmpty || !mounted) return;
-    final latest = snapshots.first;
+    final orphaned = snapshots
+        .where((s) => !widget.openDocumentIds.contains(s.docId))
+        .toList();
+    if (orphaned.isEmpty || !mounted) return;
+    final latest = orphaned.first;
 
     final restore = await showDialog<bool>(
       context: context,
@@ -209,6 +215,13 @@ class _HubScreenState extends State<HubScreen> {
           filePath: path,
           lastModified: modified,
         );
+      } else if (ext == '.docx') {
+        parsed = await DocxImporter.importDocxFile(
+          id: docId,
+          filePath: path,
+          fallbackTitle: fallbackTitle,
+          lastModified: modified,
+        );
       } else if (ext == '.txt') {
         final bytes = await File(path).readAsBytes();
         final content = utf8.decode(bytes, allowMalformed: true);
@@ -233,7 +246,7 @@ class _HubScreenState extends State<HubScreen> {
       final doc = parsed.elements.isEmpty
           ? ScreenplayDocument.blank(
               id: parsed.id,
-              filePath: path,
+              filePath: ext == '.docx' ? null : path,
               title: parsed.titlePage.title,
             ).copyWith(titlePage: parsed.titlePage)
           : parsed;
@@ -1014,7 +1027,7 @@ class _HubScreenState extends State<HubScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     const Text(
-                                      'Fountain (.fountain), Final Draft (.fdx), Plain Text (.txt), WGA PDF',
+                                      'Fountain (.fountain), Final Draft (.fdx), Word (.docx), Plain Text (.txt), WGA PDF',
                                       style: TextStyle(
                                         color: EighthPageColors.mutedText,
                                         fontSize: 11.5,

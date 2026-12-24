@@ -615,7 +615,7 @@ class SmartTextImporter {
           : elements,
       activeRevisionKey: resolvedActiveRevKey,
       revisionDate: detectedRevDate,
-      isDirty: true,
+      isDirty: false,
       lastModified: lastModified,
     );
   }

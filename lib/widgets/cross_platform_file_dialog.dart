@@ -28,6 +28,7 @@ class CrossPlatformFileDialog {
     '.fountain',
     '.fdx',
     '.pdf',
+    '.docx',
     '.txt',
   ];
 
@@ -38,36 +39,17 @@ class CrossPlatformFileDialog {
     final startDir = _resolveStartDirectory(initialDirectory);
 
     if (Platform.isLinux) {
-      final selection = await showDialog<InAppDialogSelection>(
-        context: context,
-        builder: (ctx) => InAppOpenFileDialog(
-          initialDirectory: startDir,
-          allowedExtensions: _defaultOpenExtensions,
-          showSystemPickerButton: true,
-        ),
-      );
-      if (selection == null) return null;
-      if (selection.useSystemPicker) {
-        final linuxPick = await _pickNativeLinux(startDir);
-        if (linuxPick.handled) return linuxPick.path;
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('No system file picker (kdialog/zenity) available.'),
-            ),
-          );
-        }
-        return null;
-      }
-      return selection.path;
+      final linuxPick = await _pickNativeLinux(startDir);
+      if (linuxPick.handled) return linuxPick.path;
+      // Fall through to FilePicker (portal/other backend), then built-in browser.
     }
 
     try {
       final picked = await FilePicker.pickFiles(
-        dialogTitle: 'Open Screenplay (.fountain, .fdx, .pdf, .txt)',
+        dialogTitle: 'Open Screenplay (.fountain, .fdx, .pdf, .docx, .txt)',
         initialDirectory: startDir,
         type: FileType.custom,
-        allowedExtensions: const ['fountain', 'fdx', 'pdf', 'txt'],
+        allowedExtensions: const ['fountain', 'fdx', 'pdf', 'docx', 'txt'],
       );
       if (picked.isEmpty) return null;
       return picked.single.path;
@@ -97,37 +79,14 @@ class CrossPlatformFileDialog {
     final expectedExt = p.extension(fileName);
 
     if (Platform.isLinux) {
-      final selection = await showDialog<InAppDialogSelection>(
-        context: context,
-        builder: (ctx) => InAppSaveFileDialog(
-          dialogTitle: dialogTitle,
-          initialDirectory: startDir,
-          defaultFileName: fileName,
-          expectedExt: expectedExt,
-          showSystemPickerButton: true,
-        ),
+      final linuxSave = await _saveNativeLinux(
+        dialogTitle: dialogTitle,
+        defaultPath: p.join(startDir, fileName),
+        expectedExt: expectedExt,
+        bytes: bytes,
       );
-      if (selection == null) return null;
-      if (selection.useSystemPicker) {
-        final linuxSave = await _saveNativeLinux(
-          dialogTitle: dialogTitle,
-          defaultPath: p.join(startDir, fileName),
-          expectedExt: expectedExt,
-          bytes: bytes,
-        );
-        if (linuxSave.handled) return linuxSave.path;
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('No system file picker (kdialog/zenity) available.'),
-            ),
-          );
-        }
-        return null;
-      }
-      final chosenPath = selection.path;
-      if (chosenPath == null || chosenPath.isEmpty) return null;
-      return _writeSaveBytes(chosenPath, expectedExt, bytes);
+      if (linuxSave.handled) return linuxSave.path;
+      // Fall through to FilePicker (portal/other backend), then built-in browser.
     }
 
     try {
@@ -194,18 +153,47 @@ class CrossPlatformFileDialog {
     return home;
   }
 
+  static final Map<String, String?> _binaryCache = <String, String?>{};
+
+  static bool get _isKdeDesktop {
+    final desktop = (Platform.environment['XDG_CURRENT_DESKTOP'] ?? '').toUpperCase();
+    final session = (Platform.environment['DESKTOP_SESSION'] ?? '').toUpperCase();
+    return desktop.contains('KDE') || session.contains('PLASMA');
+  }
+
+  static List<String> get _linuxPickerOrder =>
+      _isKdeDesktop ? const ['kdialog', 'zenity'] : const ['zenity', 'kdialog'];
+
   static Future<({bool handled, String? path})> _pickNativeLinux(
     String startDir,
   ) async {
-    try {
-      if (await _commandExists('kdialog')) {
-        final res = await Process.run('kdialog', [
-          '--title',
-          'Open Screenplay',
-          '--getopenfilename',
-          startDir,
-          'Screenplays (*.fountain *.fdx *.pdf *.txt);;All Files (*)',
-        ]);
+    for (final binary in _linuxPickerOrder) {
+      final exe = _resolveBinary(binary);
+      if (exe == null) continue;
+      try {
+        final ProcessResult res;
+        if (binary == 'kdialog') {
+          res = await Process.run(exe, [
+            '--title',
+            'Open Screenplay',
+            '--getopenfilename',
+            startDir,
+            'Screenplays (*.fountain *.fdx *.pdf *.docx *.txt);;All Files (*)',
+          ]);
+        } else {
+          final dirPrefix = startDir.endsWith('/') ? startDir : '$startDir/';
+          res = await Process.run(
+            exe,
+            [
+              '--file-selection',
+              '--title=Open Screenplay',
+              '--filename=$dirPrefix',
+              '--file-filter=Screenplays (*.fountain *.fdx *.pdf *.docx *.txt) | *.fountain *.fdx *.pdf *.docx *.txt *.FOUNTAIN *.FDX *.PDF *.DOCX *.TXT',
+              '--file-filter=All Files | *',
+            ],
+            environment: _zenityEnv,
+          );
+        }
         if (res.exitCode == 0) {
           final chosen = (res.stdout as String).trim();
           return (handled: true, path: chosen.isEmpty ? null : chosen);
@@ -213,37 +201,10 @@ class CrossPlatformFileDialog {
         if (res.exitCode == 1) {
           return (handled: true, path: null);
         }
+      } catch (_) {
+        // Try next picker in chain.
       }
-    } catch (_) {
-      // Fall through to zenity or unavailable notice.
     }
-
-    try {
-      if (await _commandExists('zenity')) {
-        final dirPrefix = startDir.endsWith('/') ? startDir : '$startDir/';
-        final res = await Process.run(
-          'zenity',
-          [
-            '--file-selection',
-            '--title=Open Screenplay',
-            '--filename=$dirPrefix',
-            '--file-filter=Screenplays (*.fountain *.fdx *.pdf *.txt) | *.fountain *.fdx *.pdf *.txt *.FOUNTAIN *.FDX *.PDF *.TXT',
-            '--file-filter=All Files | *',
-          ],
-          environment: _zenityEnv,
-        );
-        if (res.exitCode == 0) {
-          final chosen = (res.stdout as String).trim();
-          return (handled: true, path: chosen.isEmpty ? null : chosen);
-        }
-        if (res.exitCode == 1) {
-          return (handled: true, path: null);
-        }
-      }
-    } catch (_) {
-      // Fall through to unavailable notice.
-    }
-
     return (handled: false, path: null);
   }
 
@@ -253,54 +214,58 @@ class CrossPlatformFileDialog {
     required String expectedExt,
     required Uint8List bytes,
   }) async {
-    String? chosen;
-    try {
-      if (await _commandExists('kdialog')) {
-        final res = await Process.run('kdialog', [
-          '--title',
-          dialogTitle,
-          '--getsavefilename',
-          defaultPath,
-        ]);
+    for (final binary in _linuxPickerOrder) {
+      final exe = _resolveBinary(binary);
+      if (exe == null) continue;
+      try {
+        final ProcessResult res;
+        if (binary == 'kdialog') {
+          res = await Process.run(exe, [
+            '--title',
+            dialogTitle,
+            '--getsavefilename',
+            defaultPath,
+          ]);
+        } else {
+          res = await Process.run(
+            exe,
+            [
+              '--file-selection',
+              '--save',
+              '--confirm-overwrite',
+              '--title=$dialogTitle',
+              '--filename=$defaultPath',
+            ],
+            environment: _zenityEnv,
+          );
+        }
         if (res.exitCode == 1) return (handled: true, path: null);
-        if (res.exitCode != 0) return (handled: false, path: null);
-        chosen = (res.stdout as String).trim();
-      } else if (await _commandExists('zenity')) {
-        final res = await Process.run(
-          'zenity',
-          [
-            '--file-selection',
-            '--save',
-            '--confirm-overwrite',
-            '--title=$dialogTitle',
-            '--filename=$defaultPath',
-          ],
-          environment: _zenityEnv,
-        );
-        if (res.exitCode == 1) return (handled: true, path: null);
-        if (res.exitCode != 0) return (handled: false, path: null);
-        chosen = (res.stdout as String).trim();
-      } else {
-        return (handled: false, path: null);
+        if (res.exitCode != 0) continue;
+        final chosen = (res.stdout as String).trim();
+        if (chosen.isEmpty) return (handled: true, path: null);
+        final outPath = await _writeSaveBytes(chosen, expectedExt, bytes);
+        return (handled: true, path: outPath);
+      } catch (_) {
+        // Try next picker in chain.
       }
-    } catch (_) {
-      return (handled: false, path: null);
     }
-
-    if (chosen.isEmpty) {
-      return (handled: true, path: null);
-    }
-    final outPath = await _writeSaveBytes(chosen, expectedExt, bytes);
-    return (handled: true, path: outPath);
+    return (handled: false, path: null);
   }
 
-  static Future<bool> _commandExists(String binary) async {
-    try {
-      final res = await Process.run('which', [binary]);
-      return res.exitCode == 0 && (res.stdout as String).trim().isNotEmpty;
-    } catch (_) {
-      return false;
+  static String? _resolveBinary(String binary) {
+    if (_binaryCache.containsKey(binary)) return _binaryCache[binary];
+    final pathEnv = Platform.environment['PATH'] ?? '';
+    for (final dir in pathEnv.split(':')) {
+      if (dir.isEmpty) continue;
+      final candidate = p.join(dir, binary);
+      final stat = FileStat.statSync(candidate);
+      if (stat.type == FileSystemEntityType.file && (stat.mode & 0x49) != 0) {
+        _binaryCache[binary] = candidate;
+        return candidate;
+      }
     }
+    _binaryCache[binary] = null;
+    return null;
   }
 }
 
@@ -873,7 +838,7 @@ class _InAppOpenFileDialogState extends State<InAppOpenFileDialog> {
                 children: [
                   const Expanded(
                     child: Text(
-                      'Open Screenplay (.fountain, .fdx, .pdf, .txt)',
+                      'Open Screenplay (.fountain, .fdx, .pdf, .docx, .txt)',
                       style: TextStyle(
                         color: EighthPageColors.primaryText,
                         fontSize: 15,

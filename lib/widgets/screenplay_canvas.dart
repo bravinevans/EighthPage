@@ -301,37 +301,23 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     );
   }
 
+  int _scrollGeneration = 0;
+
   Future<void> scrollToElement(
     String elementId, {
     bool stealFocus = true,
     int? selectStart,
     int? selectEnd,
   }) async {
+    final gen = ++_scrollGeneration;
     final els = widget.controller.elements;
     final idx = els.indexWhere((el) => el.id == elementId);
     if (idx < 0) return;
     widget.controller.setFocusedIndex(idx);
     if (mounted) setState(() {});
 
-    final sc = widget.scrollController;
-    if (sc != null && sc.hasClients && _latestEntries.isNotEmpty) {
-      final entryIdx = _latestEntries.indexWhere((entry) {
-        if (entry is _SingleElementEntry) return entry.elementIndex == idx;
-        if (entry is _DualDialogueEntry) {
-          return idx >= entry.leftStart && idx < entry.rightEnd;
-        }
-        return false;
-      });
-      if (entryIdx >= 0 && sc.position.maxScrollExtent > 0) {
-        final approxOffset = ((entryIdx / _latestEntries.length) *
-                sc.position.maxScrollExtent)
-            .clamp(0.0, sc.position.maxScrollExtent);
-        sc.jumpTo(approxOffset);
-      }
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+    void finalize() {
+      if (!mounted || gen != _scrollGeneration) return;
       final ctrl = _textControllers[elementId];
       if (ctrl != null && selectStart != null && selectEnd != null) {
         final s = selectStart.clamp(0, ctrl.text.length);
@@ -345,12 +331,91 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       if (ctx != null) {
         Scrollable.ensureVisible(
           ctx,
-          duration: const Duration(milliseconds: 160),
+          duration: const Duration(milliseconds: 120),
           curve: Curves.easeOut,
-          alignment: 0.2,
+          alignment: 0.12,
         );
       }
-    });
+    }
+
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || gen != _scrollGeneration) return;
+
+    if (_itemKeys[elementId]?.currentContext != null) {
+      finalize();
+      return;
+    }
+
+    final sc = widget.scrollController;
+    if (sc != null && sc.hasClients && _latestEntries.isNotEmpty) {
+      final entryIdx = _latestEntries.indexWhere((entry) {
+        if (entry is _SingleElementEntry) return entry.elementIndex == idx;
+        if (entry is _DualDialogueEntry) {
+          return idx >= entry.leftStart && idx < entry.rightEnd;
+        }
+        return false;
+      });
+
+      if (entryIdx >= 0 && sc.position.maxScrollExtent > sc.position.minScrollExtent) {
+        double lowPx = sc.position.minScrollExtent;
+        double highPx = sc.position.maxScrollExtent;
+        double nextPx = (lowPx + (entryIdx / _latestEntries.length) * (highPx - lowPx))
+            .clamp(lowPx, highPx);
+
+        for (int attempt = 0; attempt < 16; attempt++) {
+          if (!mounted || gen != _scrollGeneration || !sc.hasClients) return;
+          if (_itemKeys[elementId]?.currentContext != null) break;
+
+          highPx = highPx.clamp(sc.position.minScrollExtent, sc.position.maxScrollExtent);
+          final targetOffset =
+              nextPx.clamp(sc.position.minScrollExtent, sc.position.maxScrollExtent);
+          sc.jumpTo(targetOffset);
+
+          await WidgetsBinding.instance.endOfFrame;
+          if (!mounted || gen != _scrollGeneration || !sc.hasClients) return;
+          if (_itemKeys[elementId]?.currentContext != null) break;
+
+          final currentEls = widget.controller.elements;
+          int? minMounted;
+          int? maxMounted;
+          for (int i = 0; i < _latestEntries.length; i++) {
+            final entry = _latestEntries[i];
+            int? elemIdx;
+            if (entry is _SingleElementEntry) {
+              elemIdx = entry.elementIndex;
+            } else if (entry is _DualDialogueEntry) {
+              elemIdx = entry.leftStart;
+            }
+            if (elemIdx == null || elemIdx < 0 || elemIdx >= currentEls.length) continue;
+            if (_itemKeys[currentEls[elemIdx].id]?.currentContext != null) {
+              if (minMounted == null || i < minMounted) minMounted = i;
+              if (maxMounted == null || i > maxMounted) maxMounted = i;
+            }
+          }
+
+          if (minMounted == null || maxMounted == null) {
+            nextPx = (lowPx + highPx) * 0.5;
+          } else if (maxMounted < entryIdx) {
+            lowPx = (targetOffset + 1.0).clamp(sc.position.minScrollExtent, highPx);
+            final span = (maxMounted - minMounted).clamp(1, _latestEntries.length);
+            final est = targetOffset +
+                ((entryIdx - maxMounted) / span) * (sc.position.viewportDimension * 0.85);
+            nextPx = (est > lowPx && est < highPx) ? est : (lowPx + highPx) * 0.5;
+          } else if (minMounted > entryIdx) {
+            highPx = (targetOffset - 1.0).clamp(lowPx, sc.position.maxScrollExtent);
+            final span = (maxMounted - minMounted).clamp(1, _latestEntries.length);
+            final est = targetOffset -
+                ((minMounted - entryIdx) / span) * (sc.position.viewportDimension * 0.85);
+            nextPx = (est > lowPx && est < highPx) ? est : (lowPx + highPx) * 0.5;
+          } else {
+            break;
+          }
+          if ((highPx - lowPx).abs() < 1.0) break;
+        }
+      }
+    }
+
+    finalize();
   }
 
   void _applyOutcome(EditorStepOutcome outcome, {bool keepVisible = false}) {

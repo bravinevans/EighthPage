@@ -30,7 +30,7 @@
     "name": "EighthPage Changelog — Desktop Release History",
     "description": "Release notes and version history for EighthPage across Linux, Windows, and macOS.",
     "url": "https://www.eighthpage.app/changelog",
-    "dateModified": "2026-12-23",
+    "dateModified": "2026-12-24",
     "publisher": {
       "@type": "Organization",
       "name": "Eighth Tech"
@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-32</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-33</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,20 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-33</h3>
+          <span class="kicker" style="margin: 0;">December 24, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">Adds native Word (.docx) screenplay import, fixes tab-close and crash-recovery sync, and refines scene-jump scrolling.</p>
+        <ul class="changelog-list">
+          <li><strong>Word (<code>.docx</code>) Screenplay Import:</strong> Added a pure-Dart <code>DocxImporter</code> (<code>word/document.xml</code> and <code>word/styles.xml</code>) with no new dependencies. Resolves <code>basedOn</code> style inheritance, paragraph indents, tab stops, right-aligned transitions, tables, soft/page breaks, and tracked insertions while skipping deletions and field instructions (50 MB XML cap). Opens with no bound file path so saving prompts <strong>Save As <code>.fountain</code></strong> instead of overwriting the original <code>.docx</code>.</li>
+          <li><strong>Tab Close &amp; Crash-Recovery Sync:</strong> Imported <code>.pdf</code>, <code>.docx</code>, and <code>.txt</code> scripts now start clean without a false unsaved dot or prompt. Closing a dirty tab prompts <code>Save</code> / <code>Don't Save</code> / <code>Cancel</code>, clean closes clear autosave snapshots, <code>activeIndex</code> adjusts correctly when closing background tabs, and the Hub only offers recovery for orphaned snapshots rather than still-open tabs.</li>
+          <li><strong>Scene-Jump Scrolling:</strong> Added a scroll-generation guard to <code>ScreenplayCanvas.scrollToElement</code> to prevent stale async callbacks from racing during rapid jumps and tightened final settling (120 ms, <code>0.12</code> alignment).</li>
+          <li><strong>File Dialogs &amp; Tests:</strong> Added <code>.docx</code> filters across <code>FilePicker</code>, <code>kdialog</code>, <code>zenity</code>, and the in-app fallback browser, updated the Hub supported-formats label, and added <code>test/docx_importer_test.dart</code> covering deflated/stored archives, styles, tables, tabs, and invalid or encrypted files.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-32</h3>

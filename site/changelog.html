@@ -30,7 +30,7 @@
     "name": "EighthPage Changelog — Desktop Release History",
     "description": "Release notes and version history for EighthPage across Linux, Windows, and macOS.",
     "url": "https://www.eighthpage.app/changelog",
-    "dateModified": "2026-12-24",
+    "dateModified": "2026-12-26",
     "publisher": {
       "@type": "Organization",
       "name": "Eighth Tech"
@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-33</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-34</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,19 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-34</h3>
+          <span class="kicker" style="margin: 0;">December 26, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">Fixes long-range scene jumping on feature-length scripts, guards imported non-Fountain files from accidental overwrite, and aligns the Arch package release version.</p>
+        <ul class="changelog-list">
+          <li><strong>Long-Range Scene Navigation:</strong> Added a fallback <code>ScrollController</code> inside <code>ScreenplayCanvas</code> when none is supplied by the parent so Scene Navigator, BeatBoard, Find, and scene-jump shortcuts reliably jump across 120+ page scripts. Updated <code>scrollToElement</code> to track lazy <code>maxScrollExtent</code> growth, check every element inside dual-dialogue blocks, exit cleanly when clamped offsets stop moving, and converge in up to 24 steps.</li>
+          <li><strong>Non-Fountain Save Guard:</strong> Updated <code>_saveDocumentAtIndex</code> so saving any document whose path does not end in <code>.fountain</code> (such as imported <code>.pdf</code>, <code>.fdx</code>, or <code>.txt</code> files) opens <strong>Save Copy as <code>.fountain</code></strong> instead of overwriting the original file in place.</li>
+          <li><strong>Arch Packaging Version Sync:</strong> Bumped <code>packaging/arch/PKGBUILD</code> to <code>pkgrel=34</code> so the published <code>.pkg.tar.zst</code> matches <code>.deb</code> and <code>.rpm</code> release filenames.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-33</h3>
@@ -192,7 +205,7 @@
         <p style="color: var(--muted); margin-bottom: 12px;">This release brings Hollywood production revision workflows, locked A-page pagination, side-by-side dual dialogue, and live canvas search highlighting to the desktop studio.</p>
         <ul class="changelog-list">
           <li><strong>Locked Pages &amp; WGA A-Page Pagination:</strong> Lock page numbers for production drafts so subsequent rewrites automatically generate standard A-pages (<code>1A</code>, <code>1B</code>, <code>2</code>) without shifting downstream page breaks, synced across the Scene Navigator and PDF headers.</li>
-          <li><strong>15-Color Production Revision Tracking &amp; Collated PDFs:</strong> Added the full Hollywood revision color cycle (White, Blue, Pink, Yellow, Green, Goldenrod, Buff, Salmon, Cherry, Tan, Gray, Ivory, etc.) with automatic line-level revision asterisks (<code>*</code>), revision date headers, and collated PDF export for revised pages only.</li>
+          <li><strong>15-Color Production Revision Tracking &amp; Collated PDFs:</strong> Added the full Hollywood revision color cycle (White, Blue, Pink, Yellow, Green, Goldenrod, Buff, Salmon, Cherry, Tan, 2nd Blue, 2nd Pink, 2nd Yellow, 2nd Green, 2nd Gold) with automatic line-level revision asterisks (<code>*</code>), revision date headers, and collated PDF export for revised pages only.</li>
           <li><strong>Side-by-Side Dual Dialogue (Ctrl+D / ^):</strong> Added two-column parallel dialogue layout on the live canvas and US Letter PDF export, with lossless Final Draft (<code>.fdx</code>) <code>&lt;DualDialogue&gt;</code> round-trip import and export.</li>
           <li><strong>Live Find &amp; Replace Highlighting + Document Undo/Redo:</strong> Added instant match highlighting on the screenplay canvas (<code>Ctrl+F</code> / <code>Ctrl+H</code>) and multi-step document undo/redo (<code>Ctrl+Z</code> / <code>Ctrl+Shift+Z</code>).</li>
           <li><strong>Lossless Autosave &amp; Draft Snapshots:</strong> Crash recovery and named draft checkpoints now preserve locked A-page anchors, active revision color/date, and line-level revision marks.</li>

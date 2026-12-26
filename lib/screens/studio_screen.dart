@@ -624,10 +624,14 @@ class _StudioScreenState extends State<StudioScreen> {
         : _openDocuments[index];
     var path = doc.filePath;
 
-    if (path == null || path.isEmpty) {
+    if (path == null ||
+        path.isEmpty ||
+        !path.toLowerCase().endsWith('.fountain')) {
       final pickedPath = await CrossPlatformFileDialog.saveFile(
         context,
-        dialogTitle: 'Save Screenplay',
+        dialogTitle: (path == null || path.isEmpty)
+            ? 'Save Screenplay'
+            : 'Save Copy as .fountain',
         fileName: '${_fileStemFor(doc.displayTitle)}.fountain',
         bytes: Uint8List.fromList(
           utf8.encode(FountainSerializer.serialize(doc)),

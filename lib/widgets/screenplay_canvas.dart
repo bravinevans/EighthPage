@@ -157,6 +157,11 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
   int _lastStructureVersion = -1;
   int _lastFocusedIndex = -1;
   List<_CanvasEntry> _latestEntries = const [];
+  ScrollController? _fallbackScrollController;
+
+  ScrollController get _activeScrollController =>
+      widget.scrollController ??
+      (_fallbackScrollController ??= ScrollController());
 
   @override
   void initState() {
@@ -196,6 +201,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     for (final f in _focusNodes.values) {
       f.dispose();
     }
+    _fallbackScrollController?.dispose();
     super.dispose();
   }
 
@@ -346,8 +352,8 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       return;
     }
 
-    final sc = widget.scrollController;
-    if (sc != null && sc.hasClients && _latestEntries.isNotEmpty) {
+    final sc = _activeScrollController;
+    if (sc.hasClients && _latestEntries.isNotEmpty) {
       final entryIdx = _latestEntries.indexWhere((entry) {
         if (entry is _SingleElementEntry) return entry.elementIndex == idx;
         if (entry is _DualDialogueEntry) {
@@ -359,19 +365,30 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       if (entryIdx >= 0 && sc.position.maxScrollExtent > sc.position.minScrollExtent) {
         double lowPx = sc.position.minScrollExtent;
         double highPx = sc.position.maxScrollExtent;
+        bool seenUpperBound = false;
         double nextPx = (lowPx + (entryIdx / _latestEntries.length) * (highPx - lowPx))
             .clamp(lowPx, highPx);
 
-        for (int attempt = 0; attempt < 16; attempt++) {
+        for (int attempt = 0; attempt < 24; attempt++) {
           if (!mounted || gen != _scrollGeneration || !sc.hasClients) return;
           if (_itemKeys[elementId]?.currentContext != null) break;
 
-          highPx = highPx.clamp(sc.position.minScrollExtent, sc.position.maxScrollExtent);
-          final targetOffset =
-              nextPx.clamp(sc.position.minScrollExtent, sc.position.maxScrollExtent);
-          sc.jumpTo(targetOffset);
+          final minExt = sc.position.minScrollExtent;
+          final maxExt = sc.position.maxScrollExtent;
+          if (lowPx < minExt) lowPx = minExt;
+          if (!seenUpperBound || highPx > maxExt) {
+            highPx = maxExt;
+          }
+          if (highPx < lowPx) highPx = lowPx;
 
-          await WidgetsBinding.instance.endOfFrame;
+          final targetOffset = nextPx.clamp(minExt, maxExt);
+          final moved = (targetOffset - sc.position.pixels).abs() >= 0.5;
+          if (moved) {
+            sc.jumpTo(targetOffset);
+            await WidgetsBinding.instance.endOfFrame;
+          } else if (attempt > 0) {
+            break;
+          }
           if (!mounted || gen != _scrollGeneration || !sc.hasClients) return;
           if (_itemKeys[elementId]?.currentContext != null) break;
 
@@ -380,29 +397,46 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
           int? maxMounted;
           for (int i = 0; i < _latestEntries.length; i++) {
             final entry = _latestEntries[i];
-            int? elemIdx;
+            bool isMounted = false;
             if (entry is _SingleElementEntry) {
-              elemIdx = entry.elementIndex;
+              final elemIdx = entry.elementIndex;
+              if (elemIdx >= 0 && elemIdx < currentEls.length) {
+                isMounted = _itemKeys[currentEls[elemIdx].id]?.currentContext != null;
+              }
             } else if (entry is _DualDialogueEntry) {
-              elemIdx = entry.leftStart;
+              for (int elemIdx = entry.leftStart;
+                  elemIdx < entry.rightEnd && elemIdx < currentEls.length;
+                  elemIdx++) {
+                if (elemIdx >= 0 &&
+                    _itemKeys[currentEls[elemIdx].id]?.currentContext != null) {
+                  isMounted = true;
+                  break;
+                }
+              }
             }
-            if (elemIdx == null || elemIdx < 0 || elemIdx >= currentEls.length) continue;
-            if (_itemKeys[currentEls[elemIdx].id]?.currentContext != null) {
+            if (isMounted) {
               if (minMounted == null || i < minMounted) minMounted = i;
               if (maxMounted == null || i > maxMounted) maxMounted = i;
             }
           }
 
+          final updatedMaxExt = sc.position.maxScrollExtent;
+          if (!seenUpperBound && updatedMaxExt > highPx) {
+            highPx = updatedMaxExt;
+          }
+
           if (minMounted == null || maxMounted == null) {
             nextPx = (lowPx + highPx) * 0.5;
           } else if (maxMounted < entryIdx) {
-            lowPx = (targetOffset + 1.0).clamp(sc.position.minScrollExtent, highPx);
+            lowPx = (targetOffset + 1.0).clamp(minExt, updatedMaxExt);
+            if (!seenUpperBound) highPx = updatedMaxExt;
             final span = (maxMounted - minMounted).clamp(1, _latestEntries.length);
             final est = targetOffset +
                 ((entryIdx - maxMounted) / span) * (sc.position.viewportDimension * 0.85);
             nextPx = (est > lowPx && est < highPx) ? est : (lowPx + highPx) * 0.5;
           } else if (minMounted > entryIdx) {
-            highPx = (targetOffset - 1.0).clamp(lowPx, sc.position.maxScrollExtent);
+            seenUpperBound = true;
+            highPx = (targetOffset - 1.0).clamp(lowPx, updatedMaxExt);
             final span = (maxMounted - minMounted).clamp(1, _latestEntries.length);
             final est = targetOffset -
                 ((minMounted - entryIdx) / span) * (sc.position.viewportDimension * 0.85);
@@ -410,7 +444,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
           } else {
             break;
           }
-          if ((highPx - lowPx).abs() < 1.0) break;
+          if (seenUpperBound && (highPx - lowPx).abs() < 1.0) break;
         }
       }
     }
@@ -723,7 +757,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
             ),
           ),
           child: ListView.builder(
-            controller: widget.scrollController,
+            controller: _activeScrollController,
             padding: EdgeInsets.only(
               top: 72.0 * zoom,
               bottom: 240.0,

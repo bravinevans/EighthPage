@@ -41,7 +41,7 @@
 <body>
   <div class="topbar">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-34</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-35</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,21 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-35</h3>
+          <span class="kicker" style="margin: 0;">December 28, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">Fixes mid-line Enter splitting, first-click caret placement and drag selection, soft-wrapped arrow navigation, inline markup/IME preservation, and unsaved recovery titles.</p>
+        <ul class="changelog-list">
+          <li><strong>Smart Enter Splitting:</strong> Passed selection start/end into <code>ScreenplayEditorController.handleEnter</code> so mid-line Enter splits blocks cleanly, keeps <code>dialogue</code> blocks as dialogue when split mid-line, inserts a blank <code>action</code> line above at offset 0, and skips auto-CAPS promotion on mid-line splits.</li>
+          <li><strong>First-Click Caret &amp; Drag Selection:</strong> Rendered every visible <code>ScreenplayBlockRow</code> as a live <code>TextField</code>, added focus-listener syncing with <code>_suppressAutoFocusSync</code> and a <code>_focusGeneration</code> guard to eliminate caret-to-end hijacks, and preserved selection and IME composing ranges inside <code>_syncControllers</code>.</li>
+          <li><strong>Soft-Wrap Navigation &amp; Shortcuts:</strong> Added <code>TextPainter</code> visual-line measurement for soft-wrapped <code>ArrowUp</code>/<code>ArrowDown</code> movement, edge-line column landing via <code>offsetForVisualLine</code>, horizontal <code>ArrowLeft</code>/<code>ArrowRight</code> block crossing, <code>Shift+Tab</code> reverse transitions, modifier guards, and off-screen scroll fallback.</li>
+          <li><strong>Inline Markup, Prefix Offsets &amp; Undo Focus:</strong> Upgraded <code>_HighlightTextController</code> to length-preserving Fountain, search, and IME composing highlights, moved the dual-dialogue <code>^</code> marker to a margin badge, aligned cursor offsets after <code>.</code>/<code>&gt;</code>/<code>@</code>/<code>^</code> triggers, and restored focus across undo/redo via focus history stacks.</li>
+          <li><strong>Recovery Title Fallback &amp; Arch Sync:</strong> Updated <code>RecoverySnapshot.displayTitle</code> to fall back to the <code>Title:</code> header when <code>filePath</code> is unset, bumped <code>packaging/arch/PKGBUILD</code> to <code>pkgrel=35</code>, and added regression tests (66 passing).</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-34</h3>

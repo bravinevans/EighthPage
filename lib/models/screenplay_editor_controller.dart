@@ -10,11 +10,13 @@ class EditorStepOutcome {
     required this.focusedIndex,
     this.cursorOffset,
     this.openAutocomplete = false,
+    this.verticalDelta,
   });
 
   final int focusedIndex;
   final int? cursorOffset;
   final bool openAutocomplete;
+  final int? verticalDelta;
 }
 
 class ScreenplayEditorController extends ChangeNotifier {
@@ -44,6 +46,8 @@ class ScreenplayEditorController extends ChangeNotifier {
   List<ScreenplayElement> _elements;
   final List<List<ScreenplayElement>> _undoStack = [];
   final List<List<ScreenplayElement>> _redoStack = [];
+  final List<int> _undoFocusStack = [];
+  final List<int> _redoFocusStack = [];
   int _focusedIndex = 0;
   int _idCounter = 1000;
   int _structureVersion = 0;
@@ -65,10 +69,13 @@ class ScreenplayEditorController extends ChangeNotifier {
   void _pushUndoSnapshot({bool resetTypingBurst = true}) {
     _structureVersion++;
     _undoStack.add(List<ScreenplayElement>.from(_elements));
+    _undoFocusStack.add(focusedIndex);
     if (_undoStack.length > 100) {
       _undoStack.removeAt(0);
+      _undoFocusStack.removeAt(0);
     }
     _redoStack.clear();
+    _redoFocusStack.clear();
     if (resetTypingBurst) {
       _lastTypingUndoIndex = -1;
     }
@@ -175,9 +182,14 @@ class ScreenplayEditorController extends ChangeNotifier {
   bool undo() {
     if (_undoStack.isEmpty) return false;
     _structureVersion++;
+    _lastTypingUndoIndex = -1;
     _redoStack.add(List<ScreenplayElement>.from(_elements));
+    _redoFocusStack.add(focusedIndex);
     _elements = _undoStack.removeLast();
-    _focusedIndex = _focusedIndex.clamp(0, _elements.length - 1);
+    final restoredFocus = _undoFocusStack.isNotEmpty
+        ? _undoFocusStack.removeLast()
+        : _focusedIndex;
+    _focusedIndex = restoredFocus.clamp(0, _elements.length - 1);
     notifyListeners();
     return true;
   }
@@ -185,9 +197,14 @@ class ScreenplayEditorController extends ChangeNotifier {
   bool redo() {
     if (_redoStack.isEmpty) return false;
     _structureVersion++;
+    _lastTypingUndoIndex = -1;
     _undoStack.add(List<ScreenplayElement>.from(_elements));
+    _undoFocusStack.add(focusedIndex);
     _elements = _redoStack.removeLast();
-    _focusedIndex = _focusedIndex.clamp(0, _elements.length - 1);
+    final restoredFocus = _redoFocusStack.isNotEmpty
+        ? _redoFocusStack.removeLast()
+        : _focusedIndex;
+    _focusedIndex = restoredFocus.clamp(0, _elements.length - 1);
     notifyListeners();
     return true;
   }
@@ -243,7 +260,11 @@ class ScreenplayEditorController extends ChangeNotifier {
   }
 
   /// Live Fountain auto-detection while typing in block [index].
-  EditorStepOutcome onTextChanged(int index, String rawText) {
+  EditorStepOutcome onTextChanged(
+    int index,
+    String rawText, {
+    int? cursorOffset,
+  }) {
     if (index < 0 || index >= _elements.length) {
       return EditorStepOutcome(focusedIndex: focusedIndex);
     }
@@ -262,11 +283,20 @@ class ScreenplayEditorController extends ChangeNotifier {
       } else if (trimmedLeft.startsWith('.') &&
           !trimmedLeft.startsWith('..') &&
           trimmedLeft.length > 1) {
+        final leadingSpaces = rawText.length - trimmedLeft.length;
         nextType = ScreenplayElementType.sceneHeading;
         nextText = trimmedLeft.substring(1).toUpperCase();
+        if (cursorOffset != null) {
+          cursor = (cursorOffset - (leadingSpaces + 1)).clamp(0, nextText.length);
+        }
       } else if (trimmedLeft.startsWith('>') && !trimmedLeft.endsWith('<')) {
+        final afterMarker = trimmedLeft.substring(1).trimLeft();
+        final removed = rawText.length - afterMarker.length;
         nextType = ScreenplayElementType.transition;
-        nextText = trimmedLeft.substring(1).trimLeft().toUpperCase();
+        nextText = afterMarker.toUpperCase();
+        if (cursorOffset != null) {
+          cursor = (cursorOffset - removed).clamp(0, nextText.length);
+        }
       } else if (upper == 'FADE IN:' ||
           upper == 'FADE OUT.' ||
           upper == 'FADE TO BLACK.' ||
@@ -276,8 +306,12 @@ class ScreenplayEditorController extends ChangeNotifier {
         nextType = ScreenplayElementType.transition;
         nextText = rawText.toUpperCase();
       } else if (trimmedLeft.startsWith('@') && trimmedLeft.length > 1) {
+        final leadingSpaces = rawText.length - trimmedLeft.length;
         nextType = ScreenplayElementType.character;
         nextText = trimmedLeft.substring(1).toUpperCase();
+        if (cursorOffset != null) {
+          cursor = (cursorOffset - (leadingSpaces + 1)).clamp(0, nextText.length);
+        }
       }
     } else if (current.type == ScreenplayElementType.character &&
         rawText.trimRight().endsWith('^')) {
@@ -292,7 +326,7 @@ class ScreenplayEditorController extends ChangeNotifier {
       notifyListeners();
       return EditorStepOutcome(
         focusedIndex: index,
-        cursorOffset: cleaned.length,
+        cursorOffset: (cursorOffset ?? cleaned.length).clamp(0, cleaned.length),
       );
     } else if (current.type == ScreenplayElementType.sceneHeading ||
         current.type == ScreenplayElementType.character ||
@@ -373,6 +407,7 @@ class ScreenplayEditorController extends ChangeNotifier {
     _pushUndoSnapshot();
     final current = _elements[index];
     final isEmpty = current.text.trim().isEmpty;
+    final safeCursor = cursorOffset.clamp(0, current.text.length);
 
     switch (current.type) {
       case ScreenplayElementType.action:
@@ -411,7 +446,7 @@ class ScreenplayEditorController extends ChangeNotifier {
         return EditorStepOutcome(focusedIndex: index);
 
       case ScreenplayElementType.dialogue:
-        if (isEmpty || cursorOffset == 0) {
+        if (isEmpty || safeCursor == 0) {
           final inner = current.text.trim();
           final nextText = inner.isEmpty ? '()' : '($inner)';
           _elements[index] = _markWholeElementRevised(
@@ -446,13 +481,134 @@ class ScreenplayEditorController extends ChangeNotifier {
     }
   }
 
-  /// Smart Enter state transitions + ALL-CAPS character promotion + auto-(CONT'D).
-  EditorStepOutcome handleEnter(int index) {
+  /// Reverse Tab transition keeping keyboard focus inside the editor.
+  EditorStepOutcome handleShiftTab(int index, {int cursorOffset = 0}) {
+    if (index < 0 || index >= _elements.length) {
+      return EditorStepOutcome(focusedIndex: focusedIndex);
+    }
+    final current = _elements[index];
+    final safeCursor = cursorOffset.clamp(0, current.text.length);
+    switch (current.type) {
+      case ScreenplayElementType.transition:
+        _pushUndoSnapshot();
+        _elements[index] = _markWholeElementRevised(
+          current.copyWith(
+            type: ScreenplayElementType.character,
+            text: current.text.toUpperCase(),
+          ),
+        );
+        _focusedIndex = index;
+        notifyListeners();
+        return EditorStepOutcome(
+          focusedIndex: index,
+          cursorOffset: safeCursor.clamp(0, _elements[index].text.length),
+        );
+
+      case ScreenplayElementType.character:
+        _pushUndoSnapshot();
+        _elements[index] = _markWholeElementRevised(
+          current.copyWith(type: ScreenplayElementType.action),
+        );
+        _focusedIndex = index;
+        notifyListeners();
+        return EditorStepOutcome(focusedIndex: index, cursorOffset: safeCursor);
+
+      case ScreenplayElementType.parenthetical:
+        _pushUndoSnapshot();
+        final inner = current.text.trim().replaceAll(RegExp(r'^\(|\)$'), '');
+        _elements[index] = _markWholeElementRevised(
+          current.copyWith(
+            type: ScreenplayElementType.dialogue,
+            text: inner,
+          ),
+        );
+        _focusedIndex = index;
+        notifyListeners();
+        return EditorStepOutcome(
+          focusedIndex: index,
+          cursorOffset: safeCursor.clamp(0, inner.length),
+        );
+
+      default:
+        return EditorStepOutcome(focusedIndex: index);
+    }
+  }
+
+  /// Smart Enter: splits text at [cursorOffset]..[selectionEnd], replaces
+  /// selections, and applies screenplay transitions at end-of-block.
+  EditorStepOutcome handleEnter(
+    int index, {
+    int? cursorOffset,
+    int? selectionEnd,
+  }) {
     if (index < 0 || index >= _elements.length) {
       return EditorStepOutcome(focusedIndex: focusedIndex);
     }
     _pushUndoSnapshot();
     var current = _elements[index];
+    final len = current.text.length;
+    final rawStart = (cursorOffset ?? len).clamp(0, len);
+    final rawEnd = (selectionEnd ?? rawStart).clamp(rawStart, len);
+    final hasSelection = rawEnd > rawStart;
+
+    if (rawStart < len) {
+      final beforeRaw = current.text.substring(0, rawStart);
+      final afterRaw = current.text.substring(rawEnd);
+      final beforeTrimmed =
+          afterRaw.trim().isNotEmpty ? beforeRaw.trimRight() : beforeRaw;
+      final afterTrimmed = afterRaw.trimLeft();
+
+      if (afterTrimmed.isNotEmpty) {
+        if (beforeTrimmed.isEmpty) {
+          final blankAbove = _markWholeElementRevised(
+            ScreenplayElement(
+              id: _nextId(),
+              type: ScreenplayElementType.action,
+              text: '',
+            ),
+          );
+          final moved = _applyRevisionDiff(
+            current,
+            current.copyWith(text: afterTrimmed),
+          );
+          _elements[index] = moved;
+          _elements.insert(index, blankAbove);
+          final movedIdx = index + 1;
+          _focusedIndex = movedIdx;
+          notifyListeners();
+          return EditorStepOutcome(focusedIndex: movedIdx, cursorOffset: 0);
+        }
+
+        var headText = beforeTrimmed;
+        if (current.type == ScreenplayElementType.parenthetical) {
+          final rawHead = headText.trim();
+          if (!rawHead.startsWith('(') || !rawHead.endsWith(')')) {
+            headText = '(${rawHead.replaceAll(RegExp(r'^\(|\)$'), '')})';
+          }
+        }
+        _elements[index] = _applyRevisionDiff(
+          current,
+          current.copyWith(text: headText),
+        );
+        final nextType = switch (current.type) {
+          ScreenplayElementType.dialogue ||
+          ScreenplayElementType.character ||
+          ScreenplayElementType.parenthetical =>
+            ScreenplayElementType.dialogue,
+          _ => ScreenplayElementType.action,
+        };
+        return _insertAfter(index, nextType, initialText: afterTrimmed);
+      }
+
+      if (hasSelection) {
+        current = _applyRevisionDiff(
+          current,
+          current.copyWith(text: beforeRaw),
+        );
+        _elements[index] = current;
+      }
+    }
+
     final trimmed = current.text.trim();
 
     if (current.type == ScreenplayElementType.action &&
@@ -499,7 +655,7 @@ class ScreenplayEditorController extends ChangeNotifier {
           _elements[index] = current.copyWith(type: ScreenplayElementType.action);
           _focusedIndex = index;
           notifyListeners();
-          return EditorStepOutcome(focusedIndex: index);
+          return EditorStepOutcome(focusedIndex: index, cursorOffset: 0);
         }
         return _insertAfter(index, ScreenplayElementType.action);
 
@@ -551,7 +707,10 @@ class ScreenplayEditorController extends ChangeNotifier {
         curr.text.isNotEmpty &&
         !prev.text.endsWith(' ') &&
         !curr.text.startsWith(' ');
-    final mergedText = '${prev.text}${needsSpace ? ' ' : ''}${curr.text}';
+    final rawMerged = '${prev.text}${needsSpace ? ' ' : ''}${curr.text}';
+    final mergedText = _isUpperCaseType(prev.type)
+        ? rawMerged.toUpperCase()
+        : rawMerged;
     _elements[index - 1] = _applyRevisionDiff(
       prev,
       prev.copyWith(text: mergedText),
@@ -584,7 +743,10 @@ class ScreenplayEditorController extends ChangeNotifier {
         next.text.isNotEmpty &&
         !curr.text.endsWith(' ') &&
         !next.text.startsWith(' ');
-    final mergedText = '${curr.text}${needsSpace ? ' ' : ''}${next.text}';
+    final rawMerged = '${curr.text}${needsSpace ? ' ' : ''}${next.text}';
+    final mergedText = _isUpperCaseType(curr.type)
+        ? rawMerged.toUpperCase()
+        : rawMerged;
     _elements[index] = _applyRevisionDiff(
       curr,
       curr.copyWith(text: mergedText),
@@ -612,16 +774,43 @@ class ScreenplayEditorController extends ChangeNotifier {
     return EditorStepOutcome(
       focusedIndex: target,
       cursorOffset: columnOffset.clamp(0, _elements[target].text.length),
+      verticalDelta: delta,
     );
   }
 
-  EditorStepOutcome _insertAfter(int index, ScreenplayElementType nextType) {
-    final newEl = ScreenplayElement(
-      id: _nextId(),
-      type: nextType,
-      text: '',
-      revisionColorKey: isRevisionTrackingActive ? activeRevisionKey : null,
-      revisedLines: isRevisionTrackingActive ? const <int>{0} : const <int>{},
+  /// Move cursor horizontally across adjacent block boundaries.
+  EditorStepOutcome moveFocusHorizontal(int index, int delta) {
+    final target = (index + delta).clamp(0, _elements.length - 1);
+    if (target == index) {
+      return EditorStepOutcome(
+        focusedIndex: index,
+        cursorOffset: delta < 0 ? 0 : _elements[index].text.length,
+      );
+    }
+    _focusedIndex = target;
+    notifyListeners();
+    return EditorStepOutcome(
+      focusedIndex: target,
+      cursorOffset: delta < 0 ? _elements[target].text.length : 0,
+    );
+  }
+
+  bool _isUpperCaseType(ScreenplayElementType type) =>
+      type == ScreenplayElementType.sceneHeading ||
+      type == ScreenplayElementType.character ||
+      type == ScreenplayElementType.transition;
+
+  EditorStepOutcome _insertAfter(
+    int index,
+    ScreenplayElementType nextType, {
+    String initialText = '',
+  }) {
+    final newEl = _markWholeElementRevised(
+      ScreenplayElement(
+        id: _nextId(),
+        type: nextType,
+        text: initialText,
+      ),
     );
     final insertIdx = index + 1;
     _elements.insert(insertIdx, newEl);

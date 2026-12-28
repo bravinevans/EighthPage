@@ -37,6 +37,15 @@ class RecoverySnapshot {
     if (filePath != null && filePath!.trim().isNotEmpty) {
       return p.basenameWithoutExtension(filePath!);
     }
+    final titleMatch = RegExp(
+      r'^title\s*:\s*(.+)$',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(fountainContent);
+    final parsedTitle = titleMatch?.group(1)?.trim() ?? '';
+    if (parsedTitle.isNotEmpty) {
+      return parsedTitle;
+    }
     return 'Recovered Draft';
   }
 }

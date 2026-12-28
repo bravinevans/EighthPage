@@ -13,6 +13,10 @@ import 'screenplay_block_row.dart';
 class _HighlightTextController extends TextEditingController {
   _HighlightTextController({super.text});
 
+  static final RegExp _fountainTokenRegex = RegExp(
+    r'(\\\*|\\_|\\\||\[\[.*?\]\]|\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\*(.+?)\*|_(.+?)_)',
+  );
+
   String searchQuery = '';
   bool searchMatchCase = false;
   int? activeStartOffset;
@@ -23,43 +27,119 @@ class _HighlightTextController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
-    final baseStyle = style ?? const TextStyle();
-    if (searchQuery.isEmpty || text.isEmpty) {
+    if (text.isEmpty) {
       return super.buildTextSpan(
         context: context,
         style: style,
         withComposing: withComposing,
       );
     }
-    final haystack = searchMatchCase ? text : text.toLowerCase();
-    final needle = searchMatchCase ? searchQuery : searchQuery.toLowerCase();
-    final spans = <InlineSpan>[];
-    int cursor = 0;
-    while (cursor < text.length) {
-      final idx = haystack.indexOf(needle, cursor);
-      if (idx < 0) {
-        spans.add(TextSpan(text: text.substring(cursor), style: baseStyle));
-        break;
+
+    final tags = <({int start, int end, int flags})>[];
+    // Bit flags: 1=bold, 2=italic, 4=underline, 8=muted, 16=match, 32=active, 64=composing
+    for (final m in _fountainTokenRegex.allMatches(text)) {
+      final full = m.group(0)!;
+      if (full == r'\*' || full == r'\_' || full == r'\|') {
+        tags.add((start: m.start, end: m.start + 1, flags: 8));
+      } else if (full.startsWith('[[') && full.endsWith(']]')) {
+        tags.add((start: m.start, end: m.end, flags: 2 | 8));
+      } else if (m.group(2) != null) {
+        tags.add((start: m.start, end: m.start + 3, flags: 8));
+        tags.add((start: m.start + 3, end: m.end - 3, flags: 1 | 2));
+        tags.add((start: m.end - 3, end: m.end, flags: 8));
+      } else if (m.group(3) != null) {
+        tags.add((start: m.start, end: m.start + 2, flags: 8));
+        tags.add((start: m.start + 2, end: m.end - 2, flags: 1));
+        tags.add((start: m.end - 2, end: m.end, flags: 8));
+      } else if (m.group(4) != null) {
+        tags.add((start: m.start, end: m.start + 1, flags: 8));
+        tags.add((start: m.start + 1, end: m.end - 1, flags: 2));
+        tags.add((start: m.end - 1, end: m.end, flags: 8));
+      } else if (m.group(5) != null) {
+        tags.add((start: m.start, end: m.start + 1, flags: 8));
+        tags.add((start: m.start + 1, end: m.end - 1, flags: 4));
+        tags.add((start: m.end - 1, end: m.end, flags: 8));
       }
-      if (idx > cursor) {
-        spans.add(TextSpan(text: text.substring(cursor, idx), style: baseStyle));
-      }
-      final end = idx + searchQuery.length;
-      final isCurrent = activeStartOffset == idx;
-      spans.add(
-        TextSpan(
-          text: text.substring(idx, end),
-          style: baseStyle.copyWith(
-            color: const Color(0xFF09090B),
-            backgroundColor: isCurrent
-                ? const Color(0xFFFB923C)
-                : const Color(0xFFFDE047),
-            fontWeight: isCurrent ? FontWeight.bold : baseStyle.fontWeight,
-          ),
-        ),
-      );
-      cursor = end;
     }
+
+    if (searchQuery.isNotEmpty) {
+      final haystack = searchMatchCase ? text : text.toLowerCase();
+      final needle = searchMatchCase ? searchQuery : searchQuery.toLowerCase();
+      int cursor = 0;
+      while (cursor < text.length) {
+        final idx = haystack.indexOf(needle, cursor);
+        if (idx < 0) break;
+        final end = idx + searchQuery.length;
+        final isCurrent = activeStartOffset == idx;
+        tags.add((start: idx, end: end, flags: isCurrent ? 32 : 16));
+        cursor = end;
+      }
+    }
+
+    if (tags.isEmpty) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
+    }
+
+    final composing = value.composing;
+    if (withComposing && composing.isValid && !composing.isCollapsed) {
+      final cs = composing.start.clamp(0, text.length);
+      final ce = composing.end.clamp(cs, text.length);
+      if (ce > cs) {
+        tags.add((start: cs, end: ce, flags: 64));
+      }
+    }
+
+    final boundsSet = <int>{0, text.length};
+    for (final t in tags) {
+      if (t.start >= 0 && t.start <= text.length) boundsSet.add(t.start);
+      if (t.end >= 0 && t.end <= text.length) boundsSet.add(t.end);
+    }
+    final bounds = boundsSet.toList()..sort();
+    final baseStyle = style ?? const TextStyle();
+    final spans = <InlineSpan>[];
+
+    for (int i = 0; i < bounds.length - 1; i++) {
+      final a = bounds[i];
+      final b = bounds[i + 1];
+      if (b <= a) continue;
+      int mask = 0;
+      for (final t in tags) {
+        if (t.start <= a && t.end >= b) {
+          mask |= t.flags;
+        }
+      }
+      if (mask == 0) {
+        spans.add(TextSpan(text: text.substring(a, b), style: baseStyle));
+        continue;
+      }
+      var s = baseStyle;
+      if ((mask & 1) != 0) s = s.copyWith(fontWeight: FontWeight.w700);
+      if ((mask & 2) != 0) s = s.copyWith(fontStyle: FontStyle.italic);
+      if ((mask & 4) != 0 || (mask & 64) != 0) {
+        s = s.copyWith(decoration: TextDecoration.underline);
+      }
+      if ((mask & 8) != 0) {
+        s = s.copyWith(color: baseStyle.color?.withValues(alpha: 0.35));
+      }
+      if ((mask & 32) != 0) {
+        s = s.copyWith(
+          color: const Color(0xFF09090B),
+          backgroundColor: const Color(0xFFFB923C),
+          fontWeight: FontWeight.bold,
+        );
+      } else if ((mask & 16) != 0) {
+        s = s.copyWith(
+          color: const Color(0xFF09090B),
+          backgroundColor: const Color(0xFFFDE047),
+        );
+      }
+      spans.add(TextSpan(text: text.substring(a, b), style: s));
+    }
+
     return TextSpan(children: spans, style: baseStyle);
   }
 }
@@ -158,6 +238,10 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
   int _lastFocusedIndex = -1;
   List<_CanvasEntry> _latestEntries = const [];
   ScrollController? _fallbackScrollController;
+  final Map<String, VoidCallback> _focusListeners = {};
+  final Map<String, double> _rowMaxWidths = {};
+  bool _suppressAutoFocusSync = false;
+  int _focusGeneration = 0;
 
   ScrollController get _activeScrollController =>
       widget.scrollController ??
@@ -198,9 +282,14 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     for (final c in _textControllers.values) {
       c.dispose();
     }
-    for (final f in _focusNodes.values) {
-      f.dispose();
+    for (final entry in _focusNodes.entries) {
+      final listener = _focusListeners[entry.key];
+      if (listener != null) {
+        entry.value.removeListener(listener);
+      }
+      entry.value.dispose();
     }
+    _focusListeners.clear();
     _fallbackScrollController?.dispose();
     super.dispose();
   }
@@ -219,7 +308,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       if (mounted) {
         setState(() {});
       }
-      if (focusChanged && !widget.suppressAutofocus) {
+      if (focusChanged && !widget.suppressAutofocus && !_suppressAutoFocusSync) {
         final primary = FocusManager.instance.primaryFocus;
         final hasCanvasFocus = _focusNodes.values.any((n) => n.hasFocus);
         final hasOtherEditableFocus =
@@ -237,6 +326,34 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     }
   }
 
+  void _handleNodeFocusChanged(String elementId) {
+    final node = _focusNodes[elementId];
+    if (!mounted || node == null || !node.hasFocus) return;
+    final idx = widget.controller.elements.indexWhere((e) => e.id == elementId);
+    if (idx < 0) return;
+    if (_autocompleteElementId != null && _autocompleteElementId != elementId) {
+      _clearAutocomplete();
+    }
+    if (widget.controller.focusedIndex != idx) {
+      _suppressAutoFocusSync = true;
+      try {
+        widget.controller.setFocusedIndex(idx);
+      } finally {
+        _suppressAutoFocusSync = false;
+      }
+      if (mounted) setState(() {});
+    }
+  }
+
+  EditorStepOutcome _runCanvasAction(EditorStepOutcome Function() action) {
+    _suppressAutoFocusSync = true;
+    try {
+      return action();
+    } finally {
+      _suppressAutoFocusSync = false;
+    }
+  }
+
   void _syncControllers() {
     final activeIds = <String>{};
     for (final el in widget.controller.elements) {
@@ -245,13 +362,42 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       if (existing == null) {
         _textControllers[el.id] = _HighlightTextController(text: el.text);
       } else if (existing.text != el.text) {
-        final offset = existing.selection.baseOffset.clamp(0, el.text.length);
+        final prevSel = existing.selection;
+        final prevLen = existing.text.length;
+        final safeBase = prevSel.isValid
+            ? prevSel.baseOffset.clamp(0, el.text.length)
+            : el.text.length;
+        final safeExtent = prevSel.isValid
+            ? prevSel.extentOffset.clamp(0, el.text.length)
+            : safeBase;
+        final nextSel = (prevLen == el.text.length && prevSel.isValid)
+            ? TextSelection(
+                baseOffset: safeBase,
+                extentOffset: safeExtent,
+                affinity: prevSel.affinity,
+                isDirectional: prevSel.isDirectional,
+              )
+            : TextSelection.collapsed(offset: safeBase);
+        final composing = existing.value.composing;
+        final validComposing = composing.isValid &&
+                composing.start >= 0 &&
+                composing.end <= el.text.length
+            ? composing
+            : TextRange.empty;
         existing.value = TextEditingValue(
           text: el.text,
-          selection: TextSelection.collapsed(offset: offset),
+          selection: nextSel,
+          composing: validComposing,
         );
       }
-      _focusNodes.putIfAbsent(el.id, () => FocusNode());
+      if (!_focusNodes.containsKey(el.id)) {
+        final node = FocusNode();
+        final id = el.id;
+        void listener() => _handleNodeFocusChanged(id);
+        node.addListener(listener);
+        _focusNodes[id] = node;
+        _focusListeners[id] = listener;
+      }
       _itemKeys.putIfAbsent(el.id, () => GlobalKey());
     }
 
@@ -259,8 +405,14 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         _textControllers.keys.where((id) => !activeIds.contains(id)).toList();
     for (final id in staleIds) {
       _textControllers.remove(id)?.dispose();
-      _focusNodes.remove(id)?.dispose();
+      final listener = _focusListeners.remove(id);
+      final node = _focusNodes.remove(id);
+      if (node != null && listener != null) {
+        node.removeListener(listener);
+      }
+      node?.dispose();
       _itemKeys.remove(id);
+      _rowMaxWidths.remove(id);
     }
   }
 
@@ -269,8 +421,9 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     int? cursorOffset,
     bool keepVisible = false,
   }) {
+    final fgen = ++_focusGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || fgen != _focusGeneration) return;
       final ctrl = _textControllers[elementId];
       final node = _focusNodes[elementId];
       if (ctrl != null && cursorOffset != null) {
@@ -303,7 +456,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     if (mounted) setState(() {});
     _scheduleFocusAndSelection(
       el.id,
-      cursorOffset: cursorOffset,
+      cursorOffset: cursorOffset ?? el.text.length,
     );
   }
 
@@ -312,14 +465,23 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
   Future<void> scrollToElement(
     String elementId, {
     bool stealFocus = true,
+    int? cursorOffset,
     int? selectStart,
     int? selectEnd,
+    bool updateFocusedIndex = true,
   }) async {
     final gen = ++_scrollGeneration;
     final els = widget.controller.elements;
     final idx = els.indexWhere((el) => el.id == elementId);
     if (idx < 0) return;
-    widget.controller.setFocusedIndex(idx);
+    if (updateFocusedIndex) {
+      _suppressAutoFocusSync = true;
+      try {
+        widget.controller.setFocusedIndex(idx);
+      } finally {
+        _suppressAutoFocusSync = false;
+      }
+    }
     if (mounted) setState(() {});
 
     void finalize() {
@@ -329,6 +491,10 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         final s = selectStart.clamp(0, ctrl.text.length);
         final e = selectEnd.clamp(s, ctrl.text.length);
         ctrl.selection = TextSelection(baseOffset: s, extentOffset: e);
+      } else if (ctrl != null && cursorOffset != null) {
+        ctrl.selection = TextSelection.collapsed(
+          offset: cursorOffset.clamp(0, ctrl.text.length),
+        );
       }
       if (stealFocus) {
         _focusNodes[elementId]?.requestFocus();
@@ -459,11 +625,47 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     }
     final target = elements[outcome.focusedIndex];
     if (mounted) setState(() {});
-    _scheduleFocusAndSelection(
-      target.id,
-      cursorOffset: outcome.cursorOffset,
-      keepVisible: keepVisible,
-    );
+
+    int? resolvedCursor = outcome.cursorOffset;
+    if (outcome.verticalDelta != null && resolvedCursor != null) {
+      final geom = BlockGeometry.forElement(
+        target,
+        compact: target.isDualDialogue,
+        rightDeltaPt: widget.paperSize.rightMarginDeltaPt,
+      );
+      final maxWidth = _rowMaxWidths[target.id] ??
+          ((widget.paperSize.pageWidthPt * widget.zoom - 2.0) -
+              (geom.leftPt + geom.rightPt) * widget.zoom);
+      final style = EighthPageTheme.screenplayTextStyle(
+        nightMode: widget.nightPaperMode,
+        zoom: widget.zoom,
+        bold: geom.bold,
+        italic: geom.italic,
+      );
+      resolvedCursor = ScreenplayBlockRow.offsetForVisualLine(
+        text: target.text,
+        style: style,
+        textAlign: geom.textAlign,
+        maxWidth: maxWidth,
+        targetColumn: resolvedCursor,
+        lastLine: outcome.verticalDelta! < 0,
+      );
+    }
+
+    if (keepVisible && _itemKeys[target.id]?.currentContext == null) {
+      scrollToElement(
+        target.id,
+        stealFocus: true,
+        cursorOffset: resolvedCursor,
+        updateFocusedIndex: false,
+      );
+    } else {
+      _scheduleFocusAndSelection(
+        target.id,
+        cursorOffset: resolvedCursor,
+        keepVisible: keepVisible,
+      );
+    }
 
     if (outcome.openAutocomplete) {
       _refreshAutocomplete(target);
@@ -577,21 +779,25 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         searchQuery: widget.searchQuery,
         searchMatchCase: widget.searchMatchCase,
         activeMatch: widget.activeMatch,
-        onFocused: () {
-          if (_autocompleteElementId != el.id) _clearAutocomplete();
-          if (widget.controller.focusedIndex != i) {
-            widget.controller.setFocusedIndex(i);
-            setState(() {});
-            _scheduleFocusAndSelection(el.id);
-          } else if (_focusNodes[el.id]?.hasFocus != true) {
-            _scheduleFocusAndSelection(el.id);
-          }
-        },
         onChanged: (val) {
-          final outcome = widget.controller.onTextChanged(i, val);
-          if (outcome.cursorOffset != null || outcome.openAutocomplete) {
+          final curSel = _textControllers[el.id]?.selection;
+          final curOff =
+              (curSel != null && curSel.isValid) ? curSel.baseOffset : null;
+          final outcome = _runCanvasAction(
+            () => widget.controller.onTextChanged(
+              i,
+              val,
+              cursorOffset: curOff,
+            ),
+          );
+          if (outcome.cursorOffset != null) {
             _applyOutcome(outcome);
-          } else if (widget.typewriterMode) {
+          } else if (outcome.openAutocomplete) {
+            _refreshAutocomplete(widget.controller.elements[i]);
+          } else {
+            _clearAutocomplete();
+          }
+          if (widget.typewriterMode) {
             final ctx = _itemKeys[el.id]?.currentContext;
             if (ctx != null) {
               Scrollable.ensureVisible(
@@ -604,31 +810,63 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
             }
           }
         },
-        onEnterPressed: () {
-          final outcome = widget.controller.handleEnter(i);
+        onEnterPressed: (start, end) {
+          final outcome = _runCanvasAction(
+            () => widget.controller.handleEnter(
+              i,
+              cursorOffset: start,
+              selectionEnd: end,
+            ),
+          );
           _applyOutcome(outcome, keepVisible: true);
         },
         onTabPressed: (cursorOffset) {
-          final outcome =
-              widget.controller.handleTab(i, cursorOffset: cursorOffset);
+          final outcome = _runCanvasAction(
+            () => widget.controller.handleTab(i, cursorOffset: cursorOffset),
+          );
+          _applyOutcome(outcome);
+        },
+        onShiftTabPressed: (cursorOffset) {
+          final outcome = _runCanvasAction(
+            () => widget.controller.handleShiftTab(
+              i,
+              cursorOffset: cursorOffset,
+            ),
+          );
           _applyOutcome(outcome);
         },
         onBackspaceEmpty: () {
-          final outcome = widget.controller.deleteEmptyElement(i);
-          _applyOutcome(outcome);
+          final outcome = _runCanvasAction(
+            () => widget.controller.deleteEmptyElement(i),
+          );
+          _applyOutcome(outcome, keepVisible: true);
         },
         onBackspaceAtStart: () {
-          final outcome = widget.controller.mergeWithPrevious(i);
-          _applyOutcome(outcome);
+          final outcome = _runCanvasAction(
+            () => widget.controller.mergeWithPrevious(i),
+          );
+          _applyOutcome(outcome, keepVisible: true);
         },
         onDeleteAtEnd: () {
-          final outcome = widget.controller.deleteForwardAtEnd(i);
-          _applyOutcome(outcome);
+          final outcome = _runCanvasAction(
+            () => widget.controller.deleteForwardAtEnd(i),
+          );
+          _applyOutcome(outcome, keepVisible: true);
         },
         onMoveVertical: (delta, columnOffset) {
-          final outcome =
-              widget.controller.moveFocusVertical(i, delta, columnOffset);
+          final outcome = _runCanvasAction(
+            () => widget.controller.moveFocusVertical(i, delta, columnOffset),
+          );
           _applyOutcome(outcome, keepVisible: true);
+        },
+        onMoveHorizontal: (delta) {
+          final outcome = _runCanvasAction(
+            () => widget.controller.moveFocusHorizontal(i, delta),
+          );
+          _applyOutcome(outcome, keepVisible: true);
+        },
+        onLayoutWidth: (elementId, width) {
+          _rowMaxWidths[elementId] = width;
         },
         onMoveSuggestion: (delta) {
           if (_suggestions.isEmpty) return;

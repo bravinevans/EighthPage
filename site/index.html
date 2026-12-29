@@ -50,7 +50,7 @@
   </script>
 </head>
 <body>
-  <div class="topbar">
+  <div class="topbar" role="region" aria-label="Release status">
     <div class="wrap topbar-inner">
       <span>EighthPage <span data-release-version>0.2.0-35</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
@@ -134,9 +134,9 @@
       <div id="live-preview" class="studio-preview">
         <div class="studio-bar">
           <div class="studio-tabs" role="tablist" aria-label="Sample Script Presets">
-            <button type="button" class="tab-btn is-active" data-preset="raw">Plain Text Auto-Format</button>
-            <button type="button" class="tab-btn" data-preset="fountain">Fountain Markup</button>
-            <button type="button" class="tab-btn" data-preset="shooting">Shooting Script PDF</button>
+            <button type="button" role="tab" aria-selected="true" class="tab-btn is-active" data-preset="raw">Plain Text Auto-Format</button>
+            <button type="button" role="tab" aria-selected="false" class="tab-btn" data-preset="fountain">Fountain Markup</button>
+            <button type="button" role="tab" aria-selected="false" class="tab-btn" data-preset="shooting">Shooting Script PDF</button>
           </div>
           <span class="studio-meta" id="preview-stats">12pt Courier Prime • US Letter</span>
         </div>
@@ -165,11 +165,11 @@
         <tbody>
           <tr>
             <td><strong>Typography &amp; Page</strong></td>
-            <td>12pt Courier Prime, 8.5 × 11 in US Letter, 1.5 in left margin, 1.0 in top/bottom/right margins, automatic <code>(MORE)</code> / <code>(CONT'D)</code> splits, and eighth-of-a-page breakdown tracking.</td>
+            <td>12pt Courier Prime, 8.5 × 11 in US Letter or A4 (per document), 1.5 in left margin, 1.0 in top/bottom/right margins, automatic <code>(MORE)</code> / <code>(CONT'D)</code> splits, and eighth-of-a-page breakdown tracking.</td>
           </tr>
           <tr>
             <td><strong>Supported Formats</strong></td>
-            <td>Native UTF-8 Fountain (<code>.fountain</code>), Final Draft XML (<code>.fdx</code>) round-trip import/export, heuristic plain-text (<code>.txt</code>) auto-formatting, studio shooting-script <code>.pdf</code> import, and unwatermarked US Letter <code>.pdf</code> export.</td>
+            <td>Native UTF-8 Fountain (<code>.fountain</code>), Final Draft XML (<code>.fdx</code>) round-trip import/export, Word (<code>.docx</code>) import, heuristic plain-text (<code>.txt</code>) auto-formatting, studio shooting-script <code>.pdf</code> import, and unwatermarked US Letter / A4 <code>.pdf</code> export.</td>
           </tr>
           <tr>
             <td><strong>Production Tools</strong></td>
@@ -188,7 +188,7 @@
       <details style="margin-top: 14px; background: var(--surface); border: 1px solid var(--border); padding: 12px 16px;">
         <summary style="cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--text);">Under-the-hood engine &amp; licensing notes</summary>
         <p style="margin-top: 10px; color: var(--muted); font-size: 13px;">
-          Native desktop binary with a virtualized 60 FPS screenplay canvas, local file I/O (<code>.fountain</code>, <code>.fdx</code>, <code>.txt</code>, <code>.pdf</code>), and offline Ed25519 signature verification (<code>&lt;payload&gt;.&lt;signature&gt;</code>) with zero network requests during normal editing.
+          Native desktop binary with a virtualized 60 FPS screenplay canvas, local file I/O (<code>.fountain</code>, <code>.fdx</code>, <code>.docx</code>, <code>.txt</code>, <code>.pdf</code>), and offline Ed25519 signature verification (<code>&lt;payload&gt;.&lt;signature&gt;</code>) with zero network requests during normal editing.
         </p>
       </details>
     </section>
@@ -229,11 +229,11 @@
       <h2>Inside EighthPage 0.2.0</h2>
       <p style="color: var(--muted); margin-bottom: 14px;">Captured directly on Linux: 12pt Courier Prime US Letter canvas, scene navigator, production locking, export deliverables, and night-reading paper.</p>
       <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;" role="tablist" aria-label="EighthPage Interface Screenshots">
-        <button type="button" class="btn btn-primary btn-sm shot-tab" data-shot="/screenshots/editor-main.png" data-caption="Editor &amp; Title Page Inspector — 386 scenes indexed on the left, WGA US Letter pagination in the center, and revision draft colors + title metadata on the right.">Editor &amp; Title Page</button>
-        <button type="button" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/editor-format.png" data-caption="Format Menu &amp; Production Inspector — Quick block shortcuts (Ctrl+1–6, Ctrl+D), shooting-script scene locking, draft snapshots, and cast/location breakdown export.">Production &amp; Locking</button>
-        <button type="button" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/editor-export.png" data-caption="Script Metrics &amp; Export Deliverables — Live page/scene/word/runtime counts with one-click WGA PDF, Fountain (.fountain), Final Draft (.fdx), and plain text (.txt) export.">Metrics &amp; Export</button>
-        <button type="button" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/editor-night.png" data-caption="Paper: Night Reading Mode — Low-glare dark charcoal page surface for late-night drafting and table reads.">Night Reading Paper</button>
-        <button type="button" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/hub.png" data-caption="Project Hub — Instant offline startup, workspace directory overview, and recent screenplay tracking.">Project Hub</button>
+        <button type="button" role="tab" aria-selected="true" class="btn btn-primary btn-sm shot-tab" data-shot="/screenshots/editor-main.png" data-caption="Editor &amp; Title Page Inspector — 386 scenes indexed on the left, WGA US Letter pagination in the center, and revision draft colors + title metadata on the right.">Editor &amp; Title Page</button>
+        <button type="button" role="tab" aria-selected="false" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/editor-format.png" data-caption="Format Menu &amp; Production Inspector — Quick block shortcuts (Ctrl+1–6, Ctrl+D), shooting-script scene locking, draft snapshots, and cast/location breakdown export.">Production &amp; Locking</button>
+        <button type="button" role="tab" aria-selected="false" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/editor-export.png" data-caption="Script Metrics &amp; Export Deliverables — Live page/scene/word/runtime counts with one-click WGA PDF, Fountain (.fountain), Final Draft (.fdx), and plain text (.txt) export.">Metrics &amp; Export</button>
+        <button type="button" role="tab" aria-selected="false" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/editor-night.png" data-caption="Paper: Night Reading Mode — Low-glare dark charcoal page surface for late-night drafting and table reads.">Night Reading Paper</button>
+        <button type="button" role="tab" aria-selected="false" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/hub.png" data-caption="Project Hub — Instant offline startup, workspace directory overview, and recent screenplay tracking.">Project Hub</button>
       </div>
       <div style="background: var(--surface); border: 1px solid var(--border); padding: 10px;">
         <img id="shot-preview" src="/screenshots/editor-main.png" alt="EighthPage 0.2.0 desktop screenplay editor interface" style="width: 100%; height: auto; display: block; border: 1px solid var(--border);" />
@@ -246,14 +246,14 @@
     <div class="wrap">
       <div class="footer-grid">
         <div class="footer-col">
-          <h4>EighthPage</h4>
+          <h3>EighthPage</h3>
           <p>Native desktop screenwriting studio built by Eighth Tech for working writers on Linux, Windows, and macOS.</p>
           <p style="margin-top: 10px;">
             <a href="https://www.instagram.com/eighthpage/" target="_blank" rel="noopener">Instagram</a>
           </p>
         </div>
         <div class="footer-col">
-          <h4>Software</h4>
+          <h3>Software</h3>
           <ul>
             <li><a href="/">Overview</a></li>
             <li><a href="/download">Download Installers</a></li>
@@ -263,7 +263,7 @@
           </ul>
         </div>
         <div class="footer-col">
-          <h4>Documentation</h4>
+          <h3>Documentation</h3>
           <ul>
             <li><a href="/guide/fountain">Fountain Syntax</a></li>
             <li><a href="/guide/shortcuts">Keyboard Shortcuts</a></li>
@@ -272,7 +272,7 @@
           </ul>
         </div>
         <div class="footer-col">
-          <h4>Contact &amp; Support</h4>
+          <h3>Contact &amp; Support</h3>
           <ul>
             <li><a href="/feedback">Report a Bug</a></li>
             <li><a href="mailto:support@eighthpage.app">support@eighthpage.app</a></li>

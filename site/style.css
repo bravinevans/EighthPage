@@ -745,6 +745,7 @@ footer {
   }
 }
 
+.footer-col h3,
 .footer-col h4 {
   font-size: 12px;
   text-transform: uppercase;
@@ -776,4 +777,38 @@ footer {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+/* Mobile overflow & /thanks footer polish */
+.doc-layout > *,
+.doc-content,
+.wrap,
+section {
+  min-width: 0;
+}
+
+footer.wrap a {
+  color: var(--muted);
+}
+
+footer.wrap a:hover {
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .doc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .studio-bar,
+  .studio-tabs {
+    flex-wrap: wrap;
+  }
 }

@@ -1,0 +1,208 @@
+import 'package:eighthpage/models/screenplay_element.dart';
+import 'package:eighthpage/pagination/wga_paginator.dart';
+import 'package:eighthpage/parser/fountain_parser.dart';
+import 'package:eighthpage/services/production_tools_service.dart';
+import 'package:eighthpage/services/snapshot_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('SnapshotService.diffSnapshot', () {
+    final service = SnapshotService();
+
+    test('reports unchanged when snapshot matches current document', () {
+      const raw = 'INT. LAB - NIGHT\n\nRain hits the glass.\n';
+      final current = FountainParser.parseDocument(
+        id: 'd1',
+        rawText: raw,
+        filePath: null,
+        lastModified: DateTime(2026, 12, 28),
+      );
+      final snap = DraftSnapshot(
+        id: 'snap_1',
+        label: 'Draft 1',
+        createdAt: DateTime(2026, 12, 28),
+        pageCount: 1,
+        sceneCount: 1,
+        fountainContent: raw,
+      );
+
+      final diff = service.diffSnapshot(snap, current, currentPageCount: 1);
+      expect(diff.hasChanges, isFalse);
+      expect(diff.addedCount, 0);
+      expect(diff.removedCount, 0);
+      expect(diff.modifiedCount, 0);
+      expect(diff.pageDelta, 0);
+      expect(diff.sceneDelta, 0);
+    });
+
+    test('detects modified, added, and removed blocks with deltas', () {
+      const baseRaw =
+          'INT. LAB - NIGHT\n\nOld line.\n\nKAI\nHello there.\n';
+      const curRaw =
+          'INT. LAB - NIGHT\n\nNew line.\n\nKAI\nHello there.\n\nEXT. STREET - DAWN\n\nQuiet fog.\n';
+      final current = FountainParser.parseDocument(
+        id: 'd1',
+        rawText: curRaw,
+        filePath: null,
+        lastModified: DateTime(2026, 12, 28),
+      );
+      final snap = DraftSnapshot(
+        id: 'snap_2',
+        label: 'Before Act 1 Pass',
+        createdAt: DateTime(2026, 12, 27),
+        pageCount: 1,
+        sceneCount: 1,
+        fountainContent: baseRaw,
+      );
+
+      final diff = service.diffSnapshot(snap, current, currentPageCount: 2);
+      expect(diff.hasChanges, isTrue);
+      expect(diff.pageDelta, 1);
+      expect(diff.sceneDelta, 1);
+      expect(diff.modifiedCount, 1);
+      expect(diff.addedCount, 2);
+      expect(diff.removedCount, 0);
+
+      final mod = diff.entries
+          .firstWhere((e) => e.kind == SnapshotDiffKind.modified);
+      expect(mod.beforeText, 'Old line.');
+      expect(mod.afterText, 'New line.');
+      expect(mod.typeLabel, 'ACTION');
+    });
+
+    test('handles large feature-length scripts quickly with Patience anchors', () {
+      final baseBuf = StringBuffer();
+      final curBuf = StringBuffer();
+      for (var i = 1; i <= 1000; i++) {
+        baseBuf.writeln('INT. ROOM $i - DAY');
+        baseBuf.writeln();
+        baseBuf.writeln('Beat action number $i.');
+        baseBuf.writeln();
+        baseBuf.writeln('MAYA');
+        baseBuf.writeln('Line $i.');
+        baseBuf.writeln();
+
+        curBuf.writeln('INT. ROOM $i - DAY');
+        curBuf.writeln();
+        curBuf.writeln(
+          i == 500 ? 'Rewritten beat action 500.' : 'Beat action number $i.',
+        );
+        curBuf.writeln();
+        curBuf.writeln('MAYA');
+        curBuf.writeln('Line $i.');
+        curBuf.writeln();
+      }
+      final current = FountainParser.parseDocument(
+        id: 'd_big',
+        rawText: curBuf.toString(),
+        filePath: null,
+        lastModified: DateTime(2026, 12, 28),
+      );
+      final snap = DraftSnapshot(
+        id: 'snap_big',
+        label: 'Feature Lock',
+        createdAt: DateTime(2026, 12, 28),
+        pageCount: 100,
+        sceneCount: 1000,
+        fountainContent: baseBuf.toString(),
+      );
+
+      final diff = service.diffSnapshot(snap, current, currentPageCount: 100);
+      expect(diff.modifiedCount, 1);
+      expect(diff.addedCount, 0);
+      expect(diff.removedCount, 0);
+    });
+  });
+
+  group('ProductionToolsService CSV scene breakdown', () {
+    test('formatEighths formats fractions and whole pages cleanly', () {
+      expect(ProductionToolsService.formatEighths(0), '0/8');
+      expect(ProductionToolsService.formatEighths(1), '1/8');
+      expect(ProductionToolsService.formatEighths(3), '3/8');
+      expect(ProductionToolsService.formatEighths(8), '1');
+      expect(ProductionToolsService.formatEighths(10), '1 2/8');
+    });
+
+    test('parses scenes, cast, locked numbers, and escapes CSV cells', () {
+      final raw = [
+        'INT. "CLOCKWORK", BAY - NIGHT',
+        '',
+        'Kai drops the wrench.',
+        '',
+        'KAI (V.O.)',
+        'Wait for it.',
+        '',
+        "MAYA (CONT'D)",
+        'Now!',
+        '',
+        'EXT./INT. CAR - SUB-BASEMENT - DAY',
+        '',
+        'Silence.',
+        '',
+      ].join('\n');
+      final doc = FountainParser.parseDocument(
+        id: 'd_csv',
+        rawText: raw,
+        filePath: null,
+        lastModified: DateTime(2026, 12, 28),
+      );
+      final numbered = doc.copyWith(
+        elements: [
+          for (var i = 0; i < doc.elements.length; i++)
+            if (doc.elements[i].type == ScreenplayElementType.sceneHeading &&
+                i == 0)
+              doc.elements[i].copyWith(sceneNumber: '2A')
+            else
+              doc.elements[i],
+        ],
+      );
+      final pagination = WgaPaginator.paginate(
+        numbered.elements,
+        lockedPageAnchors: numbered.lockedPageAnchors,
+        paperSize: numbered.paperSize,
+      );
+
+      final scenes = ProductionToolsService.generateSceneBreakdowns(
+        numbered.elements,
+        pagination,
+      );
+      expect(scenes.length, 2);
+      expect(scenes[0].sceneNumber, '2A');
+      expect(scenes[0].intExt, 'INT.');
+      expect(scenes[0].location, '"CLOCKWORK", BAY');
+      expect(scenes[0].timeOfDay, 'NIGHT');
+      expect(scenes[0].cast, ['KAI', 'MAYA']);
+      expect(scenes[0].dialogueCues, 2);
+      expect(scenes[0].dialogueWords, 4);
+      expect(scenes[0].lengthEighths, greaterThanOrEqualTo(1));
+
+      expect(scenes[1].sceneNumber, '2');
+      expect(scenes[1].intExt, 'EXT./INT.');
+      expect(scenes[1].location, 'CAR - SUB-BASEMENT');
+      expect(scenes[1].timeOfDay, 'DAY');
+      expect(scenes[1].cast, isEmpty);
+
+      final csv = ProductionToolsService.formatBreakdownCsv(numbered, pagination);
+      expect(csv, contains('\r\n'));
+      final lines = csv.trimRight().split('\r\n');
+      expect(lines.length, 3);
+      expect(lines[0], startsWith('Scene,INT/EXT,Location,Time of Day,Start Page'));
+      expect(lines[1], contains('"""CLOCKWORK"", BAY"'));
+      expect(lines[1], contains('KAI; MAYA'));
+    });
+
+    test('empty script outputs only CSV header row', () {
+      final doc = FountainParser.parseDocument(
+        id: 'd_empty',
+        rawText: 'Just a stray line.\n',
+        filePath: null,
+        lastModified: DateTime(2026, 12, 28),
+      );
+      final pagination = WgaPaginator.paginate(doc.elements);
+      final csv = ProductionToolsService.formatBreakdownCsv(doc, pagination);
+      final lines = csv.trimRight().split('\r\n');
+      expect(lines.length, 1);
+      expect(lines[0], startsWith('Scene,INT/EXT,'));
+    });
+  });
+}

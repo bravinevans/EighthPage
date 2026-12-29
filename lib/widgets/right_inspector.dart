@@ -41,7 +41,9 @@ class RightInspector extends StatefulWidget {
     required this.onCreateSnapshot,
     required this.onRestoreSnapshot,
     required this.onDeleteSnapshot,
+    this.onDiffSnapshot,
     required this.onExportBreakdownReport,
+    this.onExportBreakdownCsv,
     required this.onExportPdf,
     required this.onExportFountain,
     required this.onExportFdx,
@@ -78,7 +80,9 @@ class RightInspector extends StatefulWidget {
   final ValueChanged<String> onCreateSnapshot;
   final ValueChanged<DraftSnapshot> onRestoreSnapshot;
   final ValueChanged<DraftSnapshot> onDeleteSnapshot;
+  final ValueChanged<DraftSnapshot>? onDiffSnapshot;
   final VoidCallback onExportBreakdownReport;
+  final VoidCallback? onExportBreakdownCsv;
   final VoidCallback onExportPdf;
   final VoidCallback onExportFountain;
   final VoidCallback onExportFdx;
@@ -638,6 +642,24 @@ class _RightInspectorState extends State<RightInspector> {
                       ],
                     ),
                   ),
+                  if (widget.onDiffSnapshot != null)
+                    InkWell(
+                      onTap: () => widget.onDiffSnapshot!(snap),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          'Diff',
+                          style: TextStyle(
+                            color: EighthPageColors.secondaryText,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
                   InkWell(
                     onTap: () => widget.onRestoreSnapshot(snap),
                     child: const Padding(
@@ -743,6 +765,13 @@ class _RightInspectorState extends State<RightInspector> {
           label: 'Export Breakdown Report (.txt)',
           onTap: widget.onExportBreakdownReport,
         ),
+        if (widget.onExportBreakdownCsv != null) ...[
+          const SizedBox(height: 6),
+          _ActionButton(
+            label: 'Export Scene Breakdown (.csv)',
+            onTap: widget.onExportBreakdownCsv!,
+          ),
+        ],
       ],
     );
   }
@@ -926,6 +955,15 @@ class _RightInspectorState extends State<RightInspector> {
           badge: 'TXT',
           onTap: widget.onExportTxt,
         ),
+        if (widget.onExportBreakdownCsv != null) ...[
+          const SizedBox(height: 8),
+          _ExportActionTile(
+            title: 'Scene Breakdown (.csv)',
+            subtitle: 'Spreadsheet report with eighths & cast',
+            badge: 'CSV',
+            onTap: widget.onExportBreakdownCsv!,
+          ),
+        ],
       ],
     );
   }

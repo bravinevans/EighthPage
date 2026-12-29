@@ -115,6 +115,36 @@ class ScriptBreakdownReport {
   final List<LocationBreakdownEntry> locations;
 }
 
+class SceneBreakdownEntry {
+  const SceneBreakdownEntry({
+    required this.sceneNumber,
+    required this.heading,
+    required this.intExt,
+    required this.location,
+    required this.timeOfDay,
+    required this.startPage,
+    required this.endPage,
+    required this.lineCount,
+    required this.lengthEighths,
+    required this.cast,
+    required this.dialogueCues,
+    required this.dialogueWords,
+  });
+
+  final String sceneNumber;
+  final String heading;
+  final String intExt;
+  final String location;
+  final String timeOfDay;
+  final String startPage;
+  final String endPage;
+  final int lineCount;
+  final int lengthEighths;
+  final List<String> cast;
+  final int dialogueCues;
+  final int dialogueWords;
+}
+
 class ProductionToolsService {
   static List<FindMatch> findMatches(
     List<ScreenplayElement> elements,
@@ -444,6 +474,246 @@ class ProductionToolsService {
     }
 
     return '${buf.toString().trimRight()}\n';
+  }
+
+  static String formatEighths(int totalEighths) {
+    final safe = totalEighths < 0 ? 0 : totalEighths;
+    final full = safe ~/ 8;
+    final rem = safe % 8;
+    if (full == 0) return '$rem/8';
+    if (rem == 0) return '$full';
+    return '$full $rem/8';
+  }
+
+  static List<SceneBreakdownEntry> generateSceneBreakdowns(
+    List<ScreenplayElement> elements,
+    PaginationResult pagination,
+  ) {
+    final elementToScene = <String, int>{};
+    final headings = <ScreenplayElement>[];
+    final casts = <List<String>>[];
+    final castSets = <Set<String>>[];
+    final cues = <int>[];
+    final words = <int>[];
+    final startPages = <String>[];
+    final endPages = <String>[];
+    final lineCounts = <int>[];
+
+    int currentScene = -1;
+    String? activeCharacter;
+
+    for (final el in elements) {
+      if (el.type == ScreenplayElementType.sceneHeading) {
+        currentScene = headings.length;
+        activeCharacter = null;
+        headings.add(el);
+        casts.add(<String>[]);
+        castSets.add(<String>{});
+        cues.add(0);
+        words.add(0);
+        final pageLabel =
+            pagination.labelForPageNumber(pagination.elementStartPage[el.id] ?? 1);
+        startPages.add(pageLabel);
+        endPages.add(pageLabel);
+        lineCounts.add(0);
+        elementToScene[el.id] = currentScene;
+        continue;
+      }
+
+      if (currentScene < 0) continue;
+      elementToScene[el.id] = currentScene;
+
+      if (el.type == ScreenplayElementType.character) {
+        final cleaned = el.text
+            .replaceAll(RegExp(r'\s*\([^)]*\)\s*'), ' ')
+            .trim()
+            .toUpperCase();
+        if (cleaned.isNotEmpty) {
+          activeCharacter = cleaned;
+          cues[currentScene]++;
+          if (castSets[currentScene].add(cleaned)) {
+            casts[currentScene].add(cleaned);
+          }
+        }
+        continue;
+      }
+
+      if (el.type == ScreenplayElementType.dialogue &&
+          activeCharacter != null) {
+        final trimmed = el.text.trim();
+        if (trimmed.isNotEmpty) {
+          words[currentScene] += trimmed.split(RegExp(r'\s+')).length;
+        }
+        continue;
+      }
+
+      if (el.type != ScreenplayElementType.parenthetical) {
+        activeCharacter = null;
+      }
+    }
+
+    if (headings.isEmpty) return const [];
+
+    for (final page in pagination.pages) {
+      final owners = List<int?>.filled(page.lines.length, null);
+      for (var k = 0; k < page.lines.length; k++) {
+        final line = page.lines[k];
+        if (line.isContinuationMarker || line.elementId == null) continue;
+        owners[k] = elementToScene[line.elementId!];
+      }
+      for (var k = 0; k < page.lines.length; k++) {
+        if (owners[k] != null) continue;
+        final line = page.lines[k];
+        if (line.isContinuationMarker || line.elementId != null) continue;
+        int? prev;
+        for (var p = k - 1; p >= 0; p--) {
+          if (owners[p] != null) {
+            prev = owners[p];
+            break;
+          }
+        }
+        if (prev == null) continue;
+        int? next;
+        for (var n = k + 1; n < owners.length; n++) {
+          if (owners[n] != null) {
+            next = owners[n];
+            break;
+          }
+        }
+        if (next == prev) {
+          owners[k] = prev;
+        }
+      }
+      for (final owner in owners) {
+        if (owner == null) continue;
+        lineCounts[owner]++;
+        endPages[owner] = page.pageLabel;
+      }
+    }
+
+    final result = <SceneBreakdownEntry>[];
+    for (var s = 0; s < headings.length; s++) {
+      final el = headings[s];
+      final rawHeading = el.text.trim().toUpperCase();
+      final parsed = _parseSceneHeading(rawHeading);
+      final lockedNum = el.sceneNumber?.trim();
+      final numLabel = (lockedNum != null && lockedNum.isNotEmpty)
+          ? lockedNum
+          : '${s + 1}';
+      final lines = lineCounts[s];
+      final roundedEighths =
+          ((lines * 8) / WgaPaginator.linesPerPage).round();
+      final eighths = roundedEighths < 1 ? 1 : roundedEighths;
+
+      result.add(
+        SceneBreakdownEntry(
+          sceneNumber: numLabel,
+          heading: rawHeading,
+          intExt: parsed.intExt,
+          location: parsed.location,
+          timeOfDay: parsed.timeOfDay,
+          startPage: startPages[s],
+          endPage: endPages[s],
+          lineCount: lines,
+          lengthEighths: eighths,
+          cast: casts[s],
+          dialogueCues: cues[s],
+          dialogueWords: words[s],
+        ),
+      );
+    }
+    return result;
+  }
+
+  static String formatBreakdownCsv(
+    ScreenplayDocument doc,
+    PaginationResult pagination,
+  ) {
+    final scenes = generateSceneBreakdowns(doc.elements, pagination);
+    final rows = <List<String>>[
+      const [
+        'Scene',
+        'INT/EXT',
+        'Location',
+        'Time of Day',
+        'Start Page',
+        'End Page',
+        'Length (Eighths)',
+        'Eighths (Numeric)',
+        'Line Count',
+        'Cast Count',
+        'Cast',
+        'Dialogue Cues',
+        'Dialogue Words',
+        'Heading',
+      ],
+      for (final s in scenes)
+        [
+          s.sceneNumber,
+          s.intExt,
+          s.location,
+          s.timeOfDay,
+          s.startPage,
+          s.endPage,
+          formatEighths(s.lengthEighths),
+          '${s.lengthEighths}',
+          '${s.lineCount}',
+          '${s.cast.length}',
+          s.cast.join('; '),
+          '${s.dialogueCues}',
+          '${s.dialogueWords}',
+          s.heading,
+        ],
+    ];
+    return '${rows.map((r) => r.map(_escapeCsvCell).join(',')).join('\r\n')}\r\n';
+  }
+
+  static ({String intExt, String location, String timeOfDay}) _parseSceneHeading(
+    String rawHeading,
+  ) {
+    var body = rawHeading.trim().toUpperCase();
+    body = body.replaceAll(RegExp(r'\s*#[^#]+#\s*$'), '').trim();
+
+    var intExt = '';
+    final prefixMatch = RegExp(
+      r'^(INT\.?\s*/\s*EXT\.?|EXT\.?\s*/\s*INT\.?|I\s*/\s*E\.?|INT\.?|EXT\.?)\s+',
+    ).firstMatch(body);
+    if (prefixMatch != null) {
+      final rawPrefix = prefixMatch.group(1)!.replaceAll(RegExp(r'\s+'), '');
+      intExt = switch (rawPrefix) {
+        'INT' || 'INT.' => 'INT.',
+        'EXT' || 'EXT.' => 'EXT.',
+        'INT/EXT' ||
+        'INT./EXT' ||
+        'INT/EXT.' ||
+        'INT./EXT.' ||
+        'I/E' ||
+        'I/E.' =>
+          'INT./EXT.',
+        'EXT/INT' || 'EXT./INT' || 'EXT/INT.' || 'EXT./INT.' => 'EXT./INT.',
+        _ => rawPrefix,
+      };
+      body = body.substring(prefixMatch.end).trim();
+    }
+
+    var timeOfDay = '';
+    var location = body;
+    final dashMatch = RegExp(r'\s+[-–—]\s+([^–—\-]+)$').firstMatch(body);
+    if (dashMatch != null) {
+      timeOfDay = dashMatch.group(1)!.trim();
+      location = body.substring(0, dashMatch.start).trim();
+    }
+    return (intExt: intExt, location: location, timeOfDay: timeOfDay);
+  }
+
+  static String _escapeCsvCell(String raw) {
+    if (raw.contains(',') ||
+        raw.contains('"') ||
+        raw.contains('\n') ||
+        raw.contains('\r')) {
+      return '"${raw.replaceAll('"', '""')}"';
+    }
+    return raw;
   }
 
   static String formatTodayShortDate([DateTime? now]) {

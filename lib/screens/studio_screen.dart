@@ -599,6 +599,289 @@ class _StudioScreenState extends State<StudioScreen> {
     await _refreshSnapshots();
   }
 
+  Future<void> _openSnapshotDiffDialog(DraftSnapshot snapshot) async {
+    final current = _activeDoc.copyWith(elements: _editorController.elements);
+    final diff = widget.snapshotService.diffSnapshot(
+      snapshot,
+      current,
+      currentPageCount: _pagination.totalPages,
+    );
+    var changesOnly = true;
+
+    String signedDelta(int n, String unit) {
+      if (n == 0) return '0 $unit';
+      return '${n > 0 ? '+' : ''}$n $unit';
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final visibleRows = <({SnapshotDiffEntry? entry, int skippedCount})>[];
+          if (!changesOnly) {
+            for (final e in diff.entries) {
+              visibleRows.add((entry: e, skippedCount: 0));
+            }
+          } else {
+            final keep = List<bool>.filled(diff.entries.length, false);
+            for (var i = 0; i < diff.entries.length; i++) {
+              if (diff.entries[i].kind != SnapshotDiffKind.unchanged) {
+                for (var k = i - 2; k <= i + 2; k++) {
+                  if (k >= 0 && k < diff.entries.length) keep[k] = true;
+                }
+              }
+            }
+            var skipped = 0;
+            for (var i = 0; i < diff.entries.length; i++) {
+              if (keep[i]) {
+                if (skipped > 0) {
+                  visibleRows.add((entry: null, skippedCount: skipped));
+                  skipped = 0;
+                }
+                visibleRows.add((entry: diff.entries[i], skippedCount: 0));
+              } else {
+                skipped++;
+              }
+            }
+            if (skipped > 0) {
+              visibleRows.add((entry: null, skippedCount: skipped));
+            }
+          }
+
+          return Dialog(
+            backgroundColor: EighthPageColors.panelSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(6),
+              side: const BorderSide(color: EighthPageColors.border, width: 1),
+            ),
+            child: SizedBox(
+              width: 780,
+              height: 560,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: EighthPageColors.border,
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'DIFF: "${snapshot.label}" -> Current Draft',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: EighthPageColors.primaryText,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${signedDelta(diff.pageDelta, 'pg')} • '
+                                '${signedDelta(diff.sceneDelta, 'sc')} • '
+                                '+${diff.addedCount} added • '
+                                '-${diff.removedCount} removed • '
+                                '~${diff.modifiedCount} modified',
+                                style: const TextStyle(
+                                  color: EighthPageColors.mutedText,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              setDialogState(() => changesOnly = !changesOnly),
+                          child: Text(
+                            changesOnly ? 'Show All Blocks' : 'Changes Only',
+                            style: const TextStyle(
+                              color: EighthPageColors.primaryText,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          icon: const Text(
+                            '×',
+                            style: TextStyle(
+                              color: EighthPageColors.secondaryText,
+                              fontSize: 18,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: !diff.hasChanges && changesOnly
+                        ? const Center(
+                            child: Text(
+                              'No differences from this checkpoint.',
+                              style: TextStyle(
+                                color: EighthPageColors.mutedText,
+                                fontSize: 12,
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: visibleRows.length,
+                            itemBuilder: (context, idx) {
+                              final row = visibleRows[idx];
+                              final entry = row.entry;
+                              if (entry == null) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                  ),
+                                  child: Text(
+                                    '··· ${row.skippedCount} unchanged block${row.skippedCount == 1 ? '' : 's'} ···',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: EighthPageColors.mutedText,
+                                      fontSize: 10.5,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final (accent, badge) = switch (entry.kind) {
+                                SnapshotDiffKind.added => (
+                                    const Color(0xFF4ADE80),
+                                    'ADD',
+                                  ),
+                                SnapshotDiffKind.removed => (
+                                    const Color(0xFFFB7185),
+                                    'DEL',
+                                  ),
+                                SnapshotDiffKind.modified => (
+                                    const Color(0xFFD97706),
+                                    'MOD',
+                                  ),
+                                SnapshotDiffKind.unchanged => (
+                                    EighthPageColors.border,
+                                    '=',
+                                  ),
+                              };
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: entry.kind == SnapshotDiffKind.unchanged
+                                      ? EighthPageColors.panelSurface
+                                      : EighthPageColors.elevatedSurface,
+                                  borderRadius: BorderRadius.circular(3),
+                                  border: Border(
+                                    left: BorderSide(color: accent, width: 3),
+                                    top: const BorderSide(
+                                      color: EighthPageColors.border,
+                                      width: 0.5,
+                                    ),
+                                    right: const BorderSide(
+                                      color: EighthPageColors.border,
+                                      width: 0.5,
+                                    ),
+                                    bottom: const BorderSide(
+                                      color: EighthPageColors.border,
+                                      width: 0.5,
+                                    ),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(
+                                          badge,
+                                          style: TextStyle(
+                                            color: entry.kind ==
+                                                    SnapshotDiffKind.unchanged
+                                                ? EighthPageColors.mutedText
+                                                : accent,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.6,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          entry.typeLabel,
+                                          style: const TextStyle(
+                                            color: EighthPageColors.mutedText,
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (entry.kind == SnapshotDiffKind.modified) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '- ${entry.beforeText ?? ''}',
+                                        style: const TextStyle(
+                                          color: Color(0xFFFB7185),
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '+ ${entry.afterText ?? ''}',
+                                        style: const TextStyle(
+                                          color: Color(0xFF4ADE80),
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ] else ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        entry.kind == SnapshotDiffKind.removed
+                                            ? entry.beforeText ?? ''
+                                            : entry.afterText ?? '',
+                                        style: TextStyle(
+                                          color: entry.kind ==
+                                                  SnapshotDiffKind.unchanged
+                                              ? EighthPageColors.secondaryText
+                                              : EighthPageColors.primaryText,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   String _fileStemFor(String title) {
     final raw = title
         .trim()
@@ -748,6 +1031,25 @@ class _StudioScreenState extends State<StudioScreen> {
     );
     if (outPath == null || outPath.isEmpty) return;
     _flashStatus('Exported Breakdown');
+  }
+
+  Future<void> _exportBreakdownCsv() async {
+    final doc = _activeDoc.copyWith(elements: _editorController.elements);
+    final pagination = WgaPaginator.paginate(
+      doc.elements,
+      lockedPageAnchors: doc.lockedPageAnchors,
+      paperSize: doc.paperSize,
+    );
+    final csv = ProductionToolsService.formatBreakdownCsv(doc, pagination);
+    final bytes = Uint8List.fromList(utf8.encode(csv));
+    final outPath = await CrossPlatformFileDialog.saveFile(
+      context,
+      dialogTitle: 'Export Scene Breakdown (.csv)',
+      fileName: '${_baseFileStem()}_scene_breakdown.csv',
+      bytes: bytes,
+    );
+    if (outPath == null || outPath.isEmpty) return;
+    _flashStatus('Exported CSV Breakdown');
   }
 
   Future<void> _openLicenseDialog() async {
@@ -1064,6 +1366,10 @@ class _StudioScreenState extends State<StudioScreen> {
                       _MenuEntry(
                         'Export Cast & Location Breakdown...',
                         _exportBreakdownReport,
+                      ),
+                      _MenuEntry(
+                        'Export Scene Breakdown (.csv)...',
+                        _exportBreakdownCsv,
                       ),
                       _MenuEntry('Return to Hub', _returnToHub),
                     ],
@@ -1476,7 +1782,9 @@ class _StudioScreenState extends State<StudioScreen> {
                       onCreateSnapshot: _createSnapshot,
                       onRestoreSnapshot: _restoreSnapshot,
                       onDeleteSnapshot: _deleteSnapshot,
+                      onDiffSnapshot: _openSnapshotDiffDialog,
                       onExportBreakdownReport: _exportBreakdownReport,
+                      onExportBreakdownCsv: _exportBreakdownCsv,
                       onExportPdf: _exportPdf,
                       onExportFountain: _exportFountain,
                       onExportFdx: _exportFdx,

@@ -1832,6 +1832,8 @@ class _StudioScreenState extends State<StudioScreen> {
                       onDiffSnapshot: _openSnapshotDiffDialog,
                       onExportBreakdownReport: _exportBreakdownReport,
                       onExportBreakdownCsv: _exportBreakdownCsv,
+                      onExportCastSummaryCsv: _exportCastSummaryCsv,
+                      onExportLocationSummaryCsv: _exportLocationSummaryCsv,
                       onExportPdf: _exportPdf,
                       onExportFountain: _exportFountain,
                       onExportFdx: _exportFdx,

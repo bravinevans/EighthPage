@@ -44,6 +44,8 @@ class RightInspector extends StatefulWidget {
     this.onDiffSnapshot,
     required this.onExportBreakdownReport,
     this.onExportBreakdownCsv,
+    this.onExportCastSummaryCsv,
+    this.onExportLocationSummaryCsv,
     required this.onExportPdf,
     required this.onExportFountain,
     required this.onExportFdx,
@@ -83,6 +85,8 @@ class RightInspector extends StatefulWidget {
   final ValueChanged<DraftSnapshot>? onDiffSnapshot;
   final VoidCallback onExportBreakdownReport;
   final VoidCallback? onExportBreakdownCsv;
+  final VoidCallback? onExportCastSummaryCsv;
+  final VoidCallback? onExportLocationSummaryCsv;
   final VoidCallback onExportPdf;
   final VoidCallback onExportFountain;
   final VoidCallback onExportFdx;
@@ -772,6 +776,20 @@ class _RightInspectorState extends State<RightInspector> {
             onTap: widget.onExportBreakdownCsv!,
           ),
         ],
+        if (widget.onExportCastSummaryCsv != null) ...[
+          const SizedBox(height: 6),
+          _ActionButton(
+            label: 'Export Cast Summary (.csv)',
+            onTap: widget.onExportCastSummaryCsv!,
+          ),
+        ],
+        if (widget.onExportLocationSummaryCsv != null) ...[
+          const SizedBox(height: 6),
+          _ActionButton(
+            label: 'Export Location Summary (.csv)',
+            onTap: widget.onExportLocationSummaryCsv!,
+          ),
+        ],
         const SizedBox(height: 16),
         ..._buildScriptHealthSection(breakdown),
       ],
@@ -1077,6 +1095,24 @@ class _RightInspectorState extends State<RightInspector> {
             subtitle: 'Spreadsheet report with eighths & cast',
             badge: 'CSV',
             onTap: widget.onExportBreakdownCsv!,
+          ),
+        ],
+        if (widget.onExportCastSummaryCsv != null) ...[
+          const SizedBox(height: 8),
+          _ExportActionTile(
+            title: 'Cast Summary (.csv)',
+            subtitle: 'Distinct scenes, cues & words per role',
+            badge: 'CSV',
+            onTap: widget.onExportCastSummaryCsv!,
+          ),
+        ],
+        if (widget.onExportLocationSummaryCsv != null) ...[
+          const SizedBox(height: 8),
+          _ExportActionTile(
+            title: 'Location Summary (.csv)',
+            subtitle: 'INT/EXT, locations & scene counts',
+            badge: 'CSV',
+            onTap: widget.onExportLocationSummaryCsv!,
           ),
         ],
       ],

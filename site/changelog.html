@@ -41,7 +41,7 @@
 <body>
   <div class="topbar" role="region" aria-label="Release status">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-38</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>0.2.0-39</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -75,6 +75,19 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 0.2.0-39</h3>
+          <span class="kicker" style="margin: 0;">December 30, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">Adds Cast Summary and Location Summary CSV exports and strips stray leading dashes after INT./EXT./EST. scene heading prefixes.</p>
+        <ul class="changelog-list">
+          <li><strong>Cast &amp; Location Summary CSV Exports:</strong> Added distinct <code>sceneCount</code> tracking to <code>CharacterBreakdownEntry</code> plus <code>formatCastSummaryCsv</code> and <code>formatLocationSummaryCsv</code> in <code>ProductionToolsService</code>, wired into the File menu right below Scene Breakdown (.csv).</li>
+          <li><strong>Leading-Dash Scene Heading Cleanup:</strong> Updated <code>ProductionToolsService._parseSceneHeading</code> and <code>SmartTextImporter._isSceneHeadingLine</code> to strip leading dashes (<code>-</code>, <code>–</code>, <code>—</code>) after <code>INT.</code>/<code>EXT.</code>/<code>EST.</code> prefixes so locations stay clean in CSV reports and imports.</li>
+          <li><strong>Tests &amp; Arch Sync:</strong> Added regression coverage in <code>test/snapshot_diff_and_csv_test.dart</code> (76 passing) and bumped <code>packaging/arch/PKGBUILD</code> to <code>pkgrel=39</code>.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 0.2.0-38</h3>

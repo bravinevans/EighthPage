@@ -601,8 +601,10 @@ class ProductionToolsService {
           ? lockedNum
           : '${s + 1}';
       final lines = lineCounts[s];
-      final roundedEighths =
-          ((lines * 8) / WgaPaginator.linesPerPage).round();
+      final pageLines = pagination.linesPerPage > 0
+          ? pagination.linesPerPage
+          : WgaPaginator.linesPerPage;
+      final roundedEighths = ((lines * 8) / pageLines).round();
       final eighths = roundedEighths < 1 ? 1 : roundedEighths;
 
       result.add(

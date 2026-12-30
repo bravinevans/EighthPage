@@ -1,3 +1,4 @@
+import 'package:eighthpage/models/screenplay_document.dart';
 import 'package:eighthpage/models/screenplay_element.dart';
 import 'package:eighthpage/pagination/wga_paginator.dart';
 import 'package:eighthpage/parser/fountain_parser.dart';
@@ -314,6 +315,54 @@ void main() {
       expect(scenes[7].intExt, isEmpty);
       expect(scenes[7].location, 'THE HALLWAY');
       expect(scenes[7].timeOfDay, isEmpty);
+    });
+
+    test('computes eighths-of-a-page using active paperSize linesPerPage (A4 vs US Letter)', () {
+      final raw = [
+        'INT. ARCHIVE - DAY',
+        for (var i = 1; i <= 26; i++) ...['', 'Beat $i.'],
+        '',
+      ].join('\n');
+      final doc = FountainParser.parseDocument(
+        id: 'd_a4_eighths',
+        rawText: raw,
+        filePath: null,
+        lastModified: DateTime(2026, 12, 30),
+      );
+
+      final a4Pag = WgaPaginator.paginate(
+        doc.elements,
+        paperSize: ScreenplayPaperSize.a4,
+      );
+      final letterPag = WgaPaginator.paginate(
+        doc.elements,
+        paperSize: ScreenplayPaperSize.usLetter,
+      );
+      expect(a4Pag.linesPerPage, 58);
+      expect(letterPag.linesPerPage, 55);
+
+      final a4Scenes = ProductionToolsService.generateSceneBreakdowns(
+        doc.elements,
+        a4Pag,
+      );
+      final letterScenes = ProductionToolsService.generateSceneBreakdowns(
+        doc.elements,
+        letterPag,
+      );
+
+      // 52-54 lines rounds to 7/8 on A4 (58 lpp) vs 1 page (8/8) on US Letter (55 lpp)
+      expect(
+        a4Scenes[0].lengthEighths,
+        ((a4Scenes[0].lineCount * 8) / 58).round(),
+        reason: 'a4 lineCount=${a4Scenes[0].lineCount}',
+      );
+      expect(
+        letterScenes[0].lengthEighths,
+        ((letterScenes[0].lineCount * 8) / 55).round(),
+        reason: 'letter lineCount=${letterScenes[0].lineCount}',
+      );
+      expect(a4Scenes[0].lengthEighths, 7, reason: 'a4 lineCount=${a4Scenes[0].lineCount}');
+      expect(letterScenes[0].lengthEighths, 8, reason: 'letter lineCount=${letterScenes[0].lineCount}');
     });
   });
 }

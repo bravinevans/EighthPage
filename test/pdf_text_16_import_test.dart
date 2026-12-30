@@ -201,6 +201,43 @@ void main() {
     expect(p1, contains('literal endstream marker'));
   });
 
+  test('ignores all-caps colon labels while keeping punctuated inline shouts', () {
+    const raw = '''INT. CONTROL ROOM - NIGHT
+
+CASE STATUS: INACTIVE
+A red indicator blinks dead.
+
+KAI: RUN!
+''';
+    final doc = SmartTextImporter.importPlainText(
+      id: 'imp_caps_colon_label',
+      rawText: raw,
+    );
+    expect(
+      doc.elements.any(
+        (e) =>
+            e.type == ScreenplayElementType.character &&
+            e.text.contains('CASE STATUS'),
+      ),
+      isFalse,
+    );
+    expect(
+      doc.elements.any(
+        (e) =>
+            e.type == ScreenplayElementType.action &&
+            e.text.contains('CASE STATUS: INACTIVE'),
+      ),
+      isTrue,
+    );
+    expect(
+      doc.elements
+          .where((e) => e.type == ScreenplayElementType.character)
+          .map((e) => e.text)
+          .toList(),
+      ['KAI'],
+    );
+  });
+
   test('ignores lowercase colon prefixes while keeping capitalized inline speakers', () {
     const raw = '''INT. ALLEY - NIGHT
 

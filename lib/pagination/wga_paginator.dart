@@ -77,11 +77,13 @@ class PaginationResult {
     required this.pages,
     required this.elementStartPage,
     required this.eighthPagesLabel,
+    this.linesPerPage = WgaPaginator.linesPerPage,
   });
 
   final List<PaginatedPage> pages;
   final Map<String, int> elementStartPage;
   final String eighthPagesLabel;
+  final int linesPerPage;
 
   int get totalPages => pages.isEmpty ? 1 : pages.length;
 
@@ -340,6 +342,7 @@ class WgaPaginator {
       pages: pages,
       elementStartPage: elementStartPage,
       eighthPagesLabel: _computeEighthPages(pages, linesPerPage: maxLines),
+      linesPerPage: maxLines,
     );
   }
 

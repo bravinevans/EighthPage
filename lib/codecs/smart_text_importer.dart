@@ -337,8 +337,8 @@ class SmartTextImporter {
       }
 
       // Inline "CHARACTER: (parenthetical) Dialogue" lines
-      final colonMatch = _colonDialogueRegex.firstMatch(line);
-      if (colonMatch != null && !_isShotOrDirectiveLine(line)) {
+      final colonMatch = _matchInlineColonDialogue(line);
+      if (colonMatch != null) {
         final speaker = _normalizeCharacterCue(colonMatch.group(1)!);
         final speech = colonMatch.group(2)!.trim();
         addSingleElement(
@@ -402,7 +402,7 @@ class SmartTextImporter {
           if (_transitionRegex.hasMatch(nextLine)) break;
           if (_isSceneHeadingLine(nextLine) != null) break;
           if (_isShotOrDirectiveLine(nextLine)) break;
-          if (_colonDialogueRegex.hasMatch(nextLine)) break;
+          if (_matchInlineColonDialogue(nextLine) != null) break;
           if (_isLikelyCharacterCue(
             nextLine,
             indent: nextIndent,
@@ -567,7 +567,7 @@ class SmartTextImporter {
         }
         if (_isSceneHeadingLine(nextLine) != null) break;
         if (_isShotOrDirectiveLine(nextLine)) break;
-        if (_colonDialogueRegex.hasMatch(nextLine)) break;
+        if (_matchInlineColonDialogue(nextLine) != null) break;
         if (_isLikelyCharacterCue(
           nextLine,
           indent: nextIndent,
@@ -1098,6 +1098,22 @@ class SmartTextImporter {
   static bool _isShotOrDirectiveLine(String line) =>
       _shotOrDirectivePrefixRegex.hasMatch(line.trimLeft());
 
+  static RegExpMatch? _matchInlineColonDialogue(String line) {
+    if (_isShotOrDirectiveLine(line)) return null;
+    final match = _colonDialogueRegex.firstMatch(line);
+    if (match == null) return null;
+    final speaker = match.group(1)!.trim();
+    final speech = match.group(2)!.trim();
+    final hasLower = RegExp(r'[a-z]');
+    if (!hasLower.hasMatch(speaker) &&
+        !hasLower.hasMatch(speech) &&
+        !speech.startsWith('(') &&
+        !RegExp(r'[.!?]$').hasMatch(speech)) {
+      return null;
+    }
+    return match;
+  }
+
   static ({
     int baseIndent,
     bool hasIndentedLayout,
@@ -1208,6 +1224,7 @@ class SmartTextImporter {
 
   static bool _looksLikeAllCapsCue(String line) {
     if (line.length > 48) return false;
+    if (line.contains(':')) return false;
     if (!RegExp(r'[A-Z]').hasMatch(line)) return false;
     if (RegExp(r'[a-z]').hasMatch(line)) return false;
     if (line.endsWith('.') || line.endsWith('!') || line.endsWith('?')) {

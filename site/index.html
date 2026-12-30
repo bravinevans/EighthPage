@@ -32,7 +32,7 @@
     "name": "EighthPage",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Linux, Windows, macOS",
-    "softwareVersion": "0.2.0-40",
+    "softwareVersion": "1.0.0-1",
     "url": "https://www.eighthpage.app/",
     "downloadUrl": "https://github.com/bravinevans/EighthPage/releases/latest",
     "image": "https://www.eighthpage.app/eighthpage-logo.png",
@@ -53,7 +53,7 @@
 <body>
   <div class="topbar" role="region" aria-label="Release status">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>0.2.0-40</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>1.0.0-1</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -99,7 +99,7 @@
         <div class="release-box" aria-label="Direct Desktop Downloads">
           <div class="release-box-head">
             <span>LATEST RELEASE</span>
-            <span data-release-version>0.2.0-40</span>
+            <span data-release-version>1.0.0-1</span>
           </div>
           <div class="release-row">
             <div>
@@ -227,7 +227,7 @@
       </div>
     </section>
       <section id="interface-tour">
-      <h2>Inside EighthPage 0.2.0</h2>
+      <h2>Inside EighthPage 1.0.0</h2>
       <p style="color: var(--muted); margin-bottom: 14px;">Captured directly on Linux: 12pt Courier Prime US Letter canvas, scene navigator, production locking, export deliverables, and night-reading paper.</p>
       <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;" role="tablist" aria-label="EighthPage Interface Screenshots">
         <button type="button" role="tab" aria-selected="true" class="btn btn-primary btn-sm shot-tab" data-shot="/screenshots/editor-main.png" data-caption="Editor &amp; Title Page Inspector — 386 scenes indexed on the left, WGA US Letter pagination in the center, and revision draft colors + title metadata on the right.">Editor &amp; Title Page</button>
@@ -237,7 +237,7 @@
         <button type="button" role="tab" aria-selected="false" class="btn btn-secondary btn-sm shot-tab" data-shot="/screenshots/hub.png" data-caption="Project Hub — Instant offline startup, workspace directory overview, and recent screenplay tracking.">Project Hub</button>
       </div>
       <div style="background: var(--surface); border: 1px solid var(--border); padding: 10px;">
-        <img id="shot-preview" src="/screenshots/editor-main.png" alt="EighthPage 0.2.0 desktop screenplay editor interface" style="width: 100%; height: auto; display: block; border: 1px solid var(--border);" />
+        <img id="shot-preview" src="/screenshots/editor-main.png" alt="EighthPage 1.0.0 desktop screenplay editor interface" style="width: 100%; height: auto; display: block; border: 1px solid var(--border);" />
         <p id="shot-caption" style="margin: 10px 4px 2px; font-size: 13px; color: var(--muted);">Editor &amp; Title Page Inspector — 386 scenes indexed on the left, WGA US Letter pagination in the center, and revision draft colors + title metadata on the right.</p>
       </div>
     </section>
@@ -314,7 +314,7 @@
 
   <script id="eighthpage-ui">
     (function () {
-      // 1. Inside EighthPage 0.2.0 screenshot tabs
+      // 1. Inside EighthPage 1.0.0 screenshot tabs
       var shotTabs = document.querySelectorAll(".shot-tab");
       var shotPreview = document.getElementById("shot-preview");
       var shotCaption = document.getElementById("shot-caption");
@@ -334,7 +334,7 @@
           var caption = tab.getAttribute("data-caption") || "";
           if (shotPreview && src) {
             shotPreview.src = src;
-            shotPreview.alt = tab.textContent.trim() + " — EighthPage 0.2.0";
+            shotPreview.alt = tab.textContent.trim() + " — EighthPage 1.0.0";
           }
           if (shotCaption) {
             shotCaption.textContent = caption;

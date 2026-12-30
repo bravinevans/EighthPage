@@ -42,7 +42,7 @@
 <body>
   <div class="topbar" role="region" aria-label="Release status">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>1.0.0-1</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>1.0.0-2</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -76,6 +76,19 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 1.0.0-2</h3>
+          <span class="kicker" style="margin: 0;">December 30, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">Build, packaging, and test-harness housekeeping following the initial 1.0.0-1 release.</p>
+        <ul class="changelog-list">
+          <li><strong>Single-Source Version Define:</strong> Replaced the hardcoded Hub version badge in <code>hub_screen.dart</code> with <code>String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0')</code> and wired <code>--dart-define=APP_VERSION=...</code> into Linux, Windows, and macOS release jobs plus Arch <code>PKGBUILD</code>.</li>
+          <li><strong>PDF Font Binding Fixes in Tests:</strong> Initialized <code>TestWidgetsFlutterBinding</code> in <code>test/phase3_test.dart</code> and <code>test/phase4_test.dart</code> so <code>CourierPrime-*.ttf</code> loads cleanly during PDF tests with zero base-14 Courier fallback warnings (77 passing).</li>
+          <li><strong>URL &amp; README Alignment:</strong> Standardized <code>PKGBUILD</code> and <code>nfpm.yaml</code> URLs to <code>https://www.eighthpage.app</code>, fixed the <code>eighthpage.com</code> link typo in <code>README.md</code>, and refreshed documentation to match the 1.0 cross-platform release.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 1.0.0-1</h3>

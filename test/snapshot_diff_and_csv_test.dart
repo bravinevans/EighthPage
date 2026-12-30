@@ -1,4 +1,5 @@
 import 'package:eighthpage/models/screenplay_document.dart';
+import 'package:eighthpage/codecs/smart_text_importer.dart';
 import 'package:eighthpage/models/screenplay_element.dart';
 import 'package:eighthpage/pagination/wga_paginator.dart';
 import 'package:eighthpage/parser/fountain_parser.dart';
@@ -363,6 +364,88 @@ void main() {
       );
       expect(a4Scenes[0].lengthEighths, 7, reason: 'a4 lineCount=${a4Scenes[0].lineCount}');
       expect(letterScenes[0].lengthEighths, 8, reason: 'letter lineCount=${letterScenes[0].lineCount}');
+    });
+
+    test('strips leading dashes after scene prefix and exports cast/location summary CSVs', () {
+      final raw = [
+        'INT. - 1970 DODGE CHARGER',
+        '',
+        'THOMAS',
+        'Engine turns over.',
+        '',
+        'INT. STORE, BACK - NIGHT',
+        '',
+        'THOMAS',
+        'Nobody here.',
+        '',
+        'THOMAS',
+        'Check the door.',
+        '',
+        'KAI',
+        'Clear.',
+        '',
+        'INT. STORE, BACK - NIGHT',
+        '',
+        'Quiet aisles.',
+        '',
+      ].join('\n');
+
+      final doc = FountainParser.parseDocument(
+        id: 'd_summary_csv',
+        rawText: raw,
+        filePath: null,
+        lastModified: DateTime(2026, 12, 30),
+      );
+      final pagination = WgaPaginator.paginate(doc.elements);
+
+      final scenes = ProductionToolsService.generateSceneBreakdowns(
+        doc.elements,
+        pagination,
+      );
+      expect(scenes[0].intExt, 'INT.');
+      expect(scenes[0].location, '1970 DODGE CHARGER');
+      expect(scenes[0].timeOfDay, isEmpty);
+
+      final imported = SmartTextImporter.importPlainText(
+        id: 'imp_dash_prefix',
+        rawText: 'INT. - 1970 DODGE CHARGER\n\nSilence.\n',
+      );
+      expect(
+        imported.elements
+            .firstWhere((e) => e.type == ScreenplayElementType.sceneHeading)
+            .text,
+        'INT. 1970 DODGE CHARGER',
+      );
+
+      final castCsv = ProductionToolsService.formatCastSummaryCsv(
+        doc,
+        pagination,
+      );
+      final castLines = castCsv.trimRight().split('\r\n');
+      expect(
+        castLines[0],
+        'Character,Scenes,Dialogue Cues,Dialogue Words,First Page',
+      );
+      expect(castLines[1], 'THOMAS,2,3,8,1');
+      expect(castLines[2], 'KAI,1,1,1,1');
+
+      final locCsv = ProductionToolsService.formatLocationSummaryCsv(
+        doc,
+        pagination,
+      );
+      final locLines = locCsv.trimRight().split('\r\n');
+      expect(
+        locLines[0],
+        'Heading,INT/EXT,Location,Time of Day,Scene Count,First Page',
+      );
+      expect(
+        locLines,
+        contains('"INT. STORE, BACK - NIGHT",INT.,"STORE, BACK",NIGHT,2,1'),
+      );
+      expect(
+        locLines,
+        contains('INT. - 1970 DODGE CHARGER,INT.,1970 DODGE CHARGER,,1,1'),
+      );
     });
   });
 }

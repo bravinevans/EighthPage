@@ -1052,6 +1052,45 @@ class _StudioScreenState extends State<StudioScreen> {
     _flashStatus('Exported CSV Breakdown');
   }
 
+  Future<void> _exportCastSummaryCsv() async {
+    final doc = _activeDoc.copyWith(elements: _editorController.elements);
+    final pagination = WgaPaginator.paginate(
+      doc.elements,
+      lockedPageAnchors: doc.lockedPageAnchors,
+      paperSize: doc.paperSize,
+    );
+    final csv = ProductionToolsService.formatCastSummaryCsv(doc, pagination);
+    final bytes = Uint8List.fromList(utf8.encode(csv));
+    final outPath = await CrossPlatformFileDialog.saveFile(
+      context,
+      dialogTitle: 'Export Cast Summary (.csv)',
+      fileName: '${_baseFileStem()}_cast_summary.csv',
+      bytes: bytes,
+    );
+    if (outPath == null || outPath.isEmpty) return;
+    _flashStatus('Exported Cast Summary CSV');
+  }
+
+  Future<void> _exportLocationSummaryCsv() async {
+    final doc = _activeDoc.copyWith(elements: _editorController.elements);
+    final pagination = WgaPaginator.paginate(
+      doc.elements,
+      lockedPageAnchors: doc.lockedPageAnchors,
+      paperSize: doc.paperSize,
+    );
+    final csv =
+        ProductionToolsService.formatLocationSummaryCsv(doc, pagination);
+    final bytes = Uint8List.fromList(utf8.encode(csv));
+    final outPath = await CrossPlatformFileDialog.saveFile(
+      context,
+      dialogTitle: 'Export Location Summary (.csv)',
+      fileName: '${_baseFileStem()}_location_summary.csv',
+      bytes: bytes,
+    );
+    if (outPath == null || outPath.isEmpty) return;
+    _flashStatus('Exported Location Summary CSV');
+  }
+
   Future<void> _openLicenseDialog() async {
     final keyCtrl = TextEditingController();
     String? errorMsg;
@@ -1370,6 +1409,14 @@ class _StudioScreenState extends State<StudioScreen> {
                       _MenuEntry(
                         'Export Scene Breakdown (.csv)...',
                         _exportBreakdownCsv,
+                      ),
+                      _MenuEntry(
+                        'Export Cast Summary (.csv)...',
+                        _exportCastSummaryCsv,
+                      ),
+                      _MenuEntry(
+                        'Export Location Summary (.csv)...',
+                        _exportLocationSummaryCsv,
                       ),
                       _MenuEntry('Return to Hub', _returnToHub),
                     ],

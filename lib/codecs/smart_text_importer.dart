@@ -1041,7 +1041,12 @@ class SmartTextImporter {
 
     final rawPrefix = sceneMatch.group(1)!.toUpperCase();
     final prefix = rawPrefix.endsWith('.') ? rawPrefix : '$rawPrefix.';
-    var rest = sceneMatch.group(2)!.trim().toUpperCase();
+    var rest = sceneMatch
+        .group(2)!
+        .trim()
+        .replaceFirst(RegExp(r'^[-–—]+\s*'), '')
+        .trim()
+        .toUpperCase();
     if (rest.isEmpty) return null;
 
     if (!rest.contains(' - ')) {

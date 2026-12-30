@@ -85,12 +85,14 @@ class CharacterBreakdownEntry {
     required this.cueCount,
     required this.wordCount,
     required this.firstPage,
+    this.sceneCount = 0,
   });
 
   final String name;
   final int cueCount;
   final int wordCount;
   final int firstPage;
+  final int sceneCount;
 }
 
 class LocationBreakdownEntry {
@@ -355,15 +357,18 @@ class ProductionToolsService {
     final charWords = <String, int>{};
     final charFirstPage = <String, int>{};
 
+    final charScenes = <String, Set<int>>{};
     final locCounts = <String, int>{};
     final locFirstPage = <String, int>{};
 
+    int currentSceneIndex = -1;
     String? activeCharacter;
 
     for (final el in elements) {
       final page = pagination.elementStartPage[el.id] ?? 1;
 
       if (el.type == ScreenplayElementType.sceneHeading) {
+        currentSceneIndex++;
         activeCharacter = null;
         final heading = el.text.trim().toUpperCase();
         if (heading.isNotEmpty) {
@@ -383,6 +388,9 @@ class ProductionToolsService {
           charCues[cleaned] = (charCues[cleaned] ?? 0) + 1;
           charWords.putIfAbsent(cleaned, () => 0);
           charFirstPage.putIfAbsent(cleaned, () => page);
+          if (currentSceneIndex >= 0) {
+            charScenes.putIfAbsent(cleaned, () => <int>{}).add(currentSceneIndex);
+          }
         }
         continue;
       }
@@ -409,6 +417,7 @@ class ProductionToolsService {
           cueCount: entry.value,
           wordCount: charWords[entry.key] ?? 0,
           firstPage: charFirstPage[entry.key] ?? 1,
+          sceneCount: charScenes[entry.key]?.length ?? 0,
         ),
     ]..sort((a, b) {
         final byCues = b.cueCount.compareTo(a.cueCount);
@@ -670,6 +679,61 @@ class ProductionToolsService {
     return '${rows.map((r) => r.map(_escapeCsvCell).join(',')).join('\r\n')}\r\n';
   }
 
+  static String formatCastSummaryCsv(
+    ScreenplayDocument doc,
+    PaginationResult pagination,
+  ) {
+    final report = generateBreakdown(doc.elements, pagination);
+    final rows = <List<String>>[
+      const [
+        'Character',
+        'Scenes',
+        'Dialogue Cues',
+        'Dialogue Words',
+        'First Page',
+      ],
+      for (final c in report.characters)
+        [
+          c.name,
+          '${c.sceneCount}',
+          '${c.cueCount}',
+          '${c.wordCount}',
+          pagination.labelForPageNumber(c.firstPage),
+        ],
+    ];
+    return '${rows.map((r) => r.map(_escapeCsvCell).join(',')).join('\r\n')}\r\n';
+  }
+
+  static String formatLocationSummaryCsv(
+    ScreenplayDocument doc,
+    PaginationResult pagination,
+  ) {
+    final report = generateBreakdown(doc.elements, pagination);
+    final rows = <List<String>>[
+      const [
+        'Heading',
+        'INT/EXT',
+        'Location',
+        'Time of Day',
+        'Scene Count',
+        'First Page',
+      ],
+      for (final l in report.locations)
+        () {
+          final parsed = _parseSceneHeading(l.location);
+          return <String>[
+            l.location,
+            parsed.intExt,
+            parsed.location,
+            parsed.timeOfDay,
+            '${l.sceneCount}',
+            pagination.labelForPageNumber(l.firstPage),
+          ];
+        }(),
+    ];
+    return '${rows.map((r) => r.map(_escapeCsvCell).join(',')).join('\r\n')}\r\n';
+  }
+
   static final RegExp _timeOfDayRegex = RegExp(
     r"^(?:(?:EARLY|LATE|NEXT|FOLLOWING|THE\s+NEXT|THAT\s+SAME|SAME|LATER\s+THAT|MOMENTS?|SECONDS?|MINUTES?|HOURS?|HALF\s+AN\s+HOUR|AN\s+HOUR|A\s+(?:MOMENT|FEW\s+(?:SECONDS?|MINUTES?|HOURS?|DAYS?|WEEKS?|MONTHS?|YEARS?))|(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|\d+)\s+(?:SECONDS?|MINUTES?|HOURS?|DAYS?|WEEKS?|MONTHS?|YEARS?))\s+){0,2}"
     r"(?:DAY|NIGHT|DAYTIME|NIGHTTIME|MORNING|AFTERNOON|EVENING|DAWN|DUSK|MIDNIGHT|NOON|HIGH\s+NOON|SUNRISE|SUNSET|TWILIGHT|MAGIC\s+HOUR|PRE[\s\-]?DAWN|CONTINUOUS|CONT(?:'|\u2019)?D|LATER|EARLIER|SAME(?:\s+TIME)?|SIMULTANEOUS(?:LY)?|FLASHBACK|FLASH[\s\-]?FORWARD|PRESENT|NOW|THEN|DREAM(?:\s+SEQUENCE)?|UNSPECIFIED|UNKNOWN)"
@@ -707,7 +771,10 @@ class ProductionToolsService {
         'EXT/INT' || 'EXT./INT' || 'EXT/INT.' || 'EXT./INT.' => 'EXT./INT.',
         _ => rawPrefix,
       };
-      body = body.substring(prefixMatch.end).trim();
+      body = body
+          .substring(prefixMatch.end)
+          .replaceFirst(RegExp(r'^[-–—]+\s*'), '')
+          .trim();
     }
 
     var timeOfDay = '';

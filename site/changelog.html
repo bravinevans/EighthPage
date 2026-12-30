@@ -42,7 +42,7 @@
 <body>
   <div class="topbar" role="region" aria-label="Release status">
     <div class="wrap topbar-inner">
-      <span>EighthPage <span data-release-version>1.0.0-2</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
+      <span>EighthPage <span data-release-version>1.0.0-3</span> • Native Desktop Studio (Linux, Windows, macOS)</span>
       <span><a href="/compare">Vs Final Draft</a>
         <a href="/changelog">Release Notes</a> · <a href="/guide/fountain">Fountain Spec</a> · <a href="https://github.com/bravinevans/EighthPage/releases/latest" target="_blank" rel="noopener">Direct Release Assets</a></span>
     </div>
@@ -76,6 +76,20 @@
     </div>
 
     <section>
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <h3>Version 1.0.0-3</h3>
+          <span class="kicker" style="margin: 0;">December 30, 2026 • Linux (AppImage, DEB, RPM, Arch), Windows x64, macOS</span>
+        </div>
+        <p style="color: var(--muted); margin-bottom: 12px;">Crash-recovery serialization, OS window-close exit guard, and refreshed 1.0 website screenshots.</p>
+        <ul class="changelog-list">
+          <li><strong>Serialized Autosave &amp; Path Cleanup:</strong> Queued <code>AutosaveService</code> writes/clears with per-document and per-path generation guards, added <code>clearSnapshotsForPath()</code> (plus <code>.tmp</code> cleanup), and cleared matching snapshots on Save and tab close.</li>
+          <li><strong>Smart Recovery Prompt:</strong> Auto-prunes clean snapshots matching the saved file on disk (ignoring CRLF/trailing blank lines), prioritizes <code>Title:</code> metadata in <code>displayTitle</code>, and adds a <strong>Later</strong> button alongside Discard and Restore Draft.</li>
+          <li><strong>Window-Close Unsaved Guard:</strong> Implemented <code>WidgetsBindingObserver.didRequestAppExit()</code> in <code>lib/main.dart</code> to prompt before closing the OS window with dirty tabs and clear recovery snapshots on clean exit (80 passing tests).</li>
+          <li><strong>Refreshed Site Screenshots:</strong> Replaced all five <code>site/screenshots/*.png</code> captures with updated 1.0.0 UI shots and synced tab captions.</li>
+        </ul>
+      </div>
+
       <div class="changelog-entry">
         <div class="changelog-head">
           <h3>Version 1.0.0-2</h3>

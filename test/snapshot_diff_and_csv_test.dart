@@ -204,5 +204,116 @@ void main() {
       expect(lines.length, 1);
       expect(lines[0], startsWith('Scene,INT/EXT,'));
     });
+
+    test('handles camera/time transitions and ignores colon action labels as cast', () {
+      final raw = [
+        'INT. CONTROL ROOM - NIGHT',
+        '',
+        'CASE STATUS: INACTIVE',
+        'A red indicator blinks dead.',
+        '',
+        'DR. SMITH',
+        'Nothing left.',
+        '',
+        '@RADIO: ONE',
+        'Copy that.',
+        '',
+        '.NEW ANGLE - A CAR',
+        '',
+        'Snow blankets the hood.',
+        '',
+        '.A NEW ANGLE.',
+        '',
+        'The tires crunch.',
+        '',
+        '.HALF AN HOUR LATER',
+        '',
+        'Dawn breaks quietly.',
+        '',
+        '.NEW ANGLE - NIGHT',
+        '',
+        'Headlights flicker.',
+        '',
+        'INT. OFFICE - SUB-BASEMENT',
+        '',
+        'Empty desks.',
+        '',
+        'EST. SKYLINE - DUSK',
+        '',
+        'City lights hum.',
+        '',
+        '.THE HALLWAY',
+        '',
+        'Footsteps echo.',
+        '',
+      ].join('\n');
+
+      final doc = FountainParser.parseDocument(
+        id: 'd_santa_edges',
+        rawText: raw,
+        filePath: null,
+        lastModified: DateTime(2026, 12, 30),
+      );
+
+      final caseStatus = doc.elements
+          .firstWhere((e) => e.text.contains('CASE STATUS: INACTIVE'));
+      expect(caseStatus.type, ScreenplayElementType.action);
+      expect(
+        doc.elements.where(
+          (e) =>
+              e.type == ScreenplayElementType.character &&
+              e.text.contains('CASE STATUS'),
+        ),
+        isEmpty,
+      );
+
+      final pagination = WgaPaginator.paginate(doc.elements);
+      final scenes = ProductionToolsService.generateSceneBreakdowns(
+        doc.elements,
+        pagination,
+      );
+      expect(scenes.length, 8);
+
+      // Scene 1: colon action label excluded, real & @-forced cues kept
+      expect(scenes[0].cast, ['DR. SMITH', 'RADIO: ONE']);
+      expect(scenes[0].dialogueCues, 2);
+      expect(scenes[0].dialogueWords, 4);
+
+      // Non-standard shot headings keep Location/Time clean
+      expect(scenes[1].intExt, isEmpty);
+      expect(scenes[1].location, isEmpty);
+      expect(scenes[1].timeOfDay, isEmpty);
+      expect(scenes[1].heading, 'NEW ANGLE - A CAR');
+
+      expect(scenes[2].intExt, isEmpty);
+      expect(scenes[2].location, isEmpty);
+      expect(scenes[2].timeOfDay, isEmpty);
+      expect(scenes[2].heading, 'A NEW ANGLE.');
+
+      // Time transition fills Time of Day, leaves Location empty
+      expect(scenes[3].intExt, isEmpty);
+      expect(scenes[3].location, isEmpty);
+      expect(scenes[3].timeOfDay, 'HALF AN HOUR LATER');
+
+      // Shot heading with valid time suffix populates Time of Day only
+      expect(scenes[4].intExt, isEmpty);
+      expect(scenes[4].location, isEmpty);
+      expect(scenes[4].timeOfDay, 'NIGHT');
+
+      // Dash followed by non-time sub-location stays in Location
+      expect(scenes[5].intExt, 'INT.');
+      expect(scenes[5].location, 'OFFICE - SUB-BASEMENT');
+      expect(scenes[5].timeOfDay, isEmpty);
+
+      // EST. prefix supported
+      expect(scenes[6].intExt, 'EST.');
+      expect(scenes[6].location, 'SKYLINE');
+      expect(scenes[6].timeOfDay, 'DUSK');
+
+      // Forced non-standard real location stays in Location
+      expect(scenes[7].intExt, isEmpty);
+      expect(scenes[7].location, 'THE HALLWAY');
+      expect(scenes[7].timeOfDay, isEmpty);
+    });
   });
 }

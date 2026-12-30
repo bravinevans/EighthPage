@@ -668,6 +668,17 @@ class ProductionToolsService {
     return '${rows.map((r) => r.map(_escapeCsvCell).join(',')).join('\r\n')}\r\n';
   }
 
+  static final RegExp _timeOfDayRegex = RegExp(
+    r"^(?:(?:EARLY|LATE|NEXT|FOLLOWING|THE\s+NEXT|THAT\s+SAME|SAME|LATER\s+THAT|MOMENTS?|SECONDS?|MINUTES?|HOURS?|HALF\s+AN\s+HOUR|AN\s+HOUR|A\s+(?:MOMENT|FEW\s+(?:SECONDS?|MINUTES?|HOURS?|DAYS?|WEEKS?|MONTHS?|YEARS?))|(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|\d+)\s+(?:SECONDS?|MINUTES?|HOURS?|DAYS?|WEEKS?|MONTHS?|YEARS?))\s+){0,2}"
+    r"(?:DAY|NIGHT|DAYTIME|NIGHTTIME|MORNING|AFTERNOON|EVENING|DAWN|DUSK|MIDNIGHT|NOON|HIGH\s+NOON|SUNRISE|SUNSET|TWILIGHT|MAGIC\s+HOUR|PRE[\s\-]?DAWN|CONTINUOUS|CONT(?:'|\u2019)?D|LATER|EARLIER|SAME(?:\s+TIME)?|SIMULTANEOUS(?:LY)?|FLASHBACK|FLASH[\s\-]?FORWARD|PRESENT|NOW|THEN|DREAM(?:\s+SEQUENCE)?|UNSPECIFIED|UNKNOWN)"
+    r"(?:\s*/\s*(?:DAY|NIGHT|DAWN|DUSK|MORNING|AFTERNOON|EVENING|CONTINUOUS|LATER|SAME(?:\s+TIME)?))*"
+    r"(?:\s*\([^)]*\))?$",
+  );
+
+  static final RegExp _shotHeadingRegex = RegExp(
+    r'^(?:(?:A\s+)?(?:NEW|ANOTHER|WIDE|TIGHT|HIGH|LOW|REVERSE|ALT(?:ERNATE)?|DIFFERENT|SAME)\s+ANGLE|ANGLE(?:\s+ON)?|CLOSE(?:\s*[-–—]?\s*UP|\s+ON)?|EXTREME\s+CLOSE(?:\s*[-–—]?\s*UP)?|E\.?C\.?U\.?|C\.?U\.?|M\.?S\.?|L\.?S\.?|W\.?S\.?|O\.?T\.?S\.?|OVER\s+THE\s+SHOULDER|P\.?O\.?V\.?|INSERT(?:\s+CUT)?|CUTAWAY|FAVORING|TRACKING(?:\s+SHOT)?|PULL\s+BACK|PUSH\s+IN|PAN\s+(?:TO|ACROSS|UP|DOWN)|TILT\s+(?:UP|DOWN)|CRANE\s+(?:UP|DOWN)|ZOOM\s+(?:IN|OUT)|REVEAL|ESTABLISHING|BACK\s+TO(?:\s+SCENE)?|RESUME|END\s+MONTAGE|END\s+FLASHBACK|END\s+DREAM|INTERCUT(?:\s+WITH)?|SERIES\s+OF\s+SHOTS|MONTAGE)(?:\s|[-–—:]|$)',
+  );
+
   static ({String intExt, String location, String timeOfDay}) _parseSceneHeading(
     String rawHeading,
   ) {
@@ -676,13 +687,14 @@ class ProductionToolsService {
 
     var intExt = '';
     final prefixMatch = RegExp(
-      r'^(INT\.?\s*/\s*EXT\.?|EXT\.?\s*/\s*INT\.?|I\s*/\s*E\.?|INT\.?|EXT\.?)\s+',
+      r'^(INT\.?\s*/\s*EXT\.?|EXT\.?\s*/\s*INT\.?|I\s*/\s*E\.?|INT\.?|EXT\.?|EST\.?)\s+',
     ).firstMatch(body);
     if (prefixMatch != null) {
       final rawPrefix = prefixMatch.group(1)!.replaceAll(RegExp(r'\s+'), '');
       intExt = switch (rawPrefix) {
         'INT' || 'INT.' => 'INT.',
         'EXT' || 'EXT.' => 'EXT.',
+        'EST' || 'EST.' => 'EST.',
         'INT/EXT' ||
         'INT./EXT' ||
         'INT/EXT.' ||
@@ -700,9 +712,28 @@ class ProductionToolsService {
     var location = body;
     final dashMatch = RegExp(r'\s+[-–—]\s+([^–—\-]+)$').firstMatch(body);
     if (dashMatch != null) {
-      timeOfDay = dashMatch.group(1)!.trim();
-      location = body.substring(0, dashMatch.start).trim();
+      final candidate = dashMatch
+          .group(1)!
+          .replaceFirst(RegExp(r'[.:]+$'), '')
+          .trim();
+      if (_timeOfDayRegex.hasMatch(candidate)) {
+        timeOfDay = candidate;
+        location = body.substring(0, dashMatch.start).trim();
+      }
     }
+
+    if (intExt.isEmpty) {
+      final normalizedLoc =
+          location.replaceFirst(RegExp(r'[.:]+$'), '').trim();
+      if (_shotHeadingRegex.hasMatch(normalizedLoc)) {
+        location = '';
+      } else if (timeOfDay.isEmpty &&
+          _timeOfDayRegex.hasMatch(normalizedLoc)) {
+        timeOfDay = normalizedLoc;
+        location = '';
+      }
+    }
+
     return (intExt: intExt, location: location, timeOfDay: timeOfDay);
   }
 

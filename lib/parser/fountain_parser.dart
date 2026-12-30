@@ -375,7 +375,8 @@ class FountainParser {
     }
     final withoutDual =
         line.endsWith('^') ? line.substring(0, line.length - 1).trim() : line;
-    if (withoutDual.isEmpty) return false;
+    if (withoutDual.isEmpty || withoutDual.length > 48) return false;
+    if (withoutDual.contains(':')) return false;
     final hasUpper = RegExp(r'[A-Z]').hasMatch(withoutDual);
     final hasLower = RegExp(r'[a-z]').hasMatch(withoutDual);
     return hasUpper && !hasLower;

@@ -447,5 +447,120 @@ void main() {
         contains('INT. - 1970 DODGE CHARGER,INT.,1970 DODGE CHARGER,,1,1'),
       );
     });
+
+    test('audits heading typos, stray dashes, empty scenes, and cast similarity without false alarms', () {
+      final raw = [
+        'INT. - 1970 CAR',
+        '',
+        'OFFICER 1',
+        'Hold position.',
+        '',
+        'OFFICER 2',
+        'Copy.',
+        '',
+        '.NEW ANDLE - INT. CAR',
+        '',
+        'SANTA MANIA',
+        'Turn left.',
+        '',
+        'INT. STORE - EVENING',
+        '',
+        'SANTA',
+        'Ho.',
+        '',
+        'TALIA',
+        'Dad?',
+        '',
+        "TALIA'S DAD",
+        'Right here.',
+        '',
+        'THOMAS',
+        'Wait.',
+        '',
+        'THOAMS',
+        'Okay.',
+        '',
+        'INT. OFFICE - DAY',
+        '',
+      ].join('\n');
+
+      final doc = FountainParser.parseDocument(
+        id: 'd_health_audit',
+        rawText: raw,
+        filePath: null,
+        lastModified: DateTime(2026, 12, 30),
+      );
+      final pagination = WgaPaginator.paginate(doc.elements);
+      final issues = ProductionToolsService.auditScriptHealth(
+        doc.elements,
+        pagination,
+      );
+
+      expect(
+        issues.any(
+          (i) =>
+              i.kind == ScriptHealthKind.headingDash &&
+              i.detail == 'INT. - 1970 CAR',
+        ),
+        isTrue,
+      );
+      expect(
+        issues.any(
+          (i) =>
+              i.kind == ScriptHealthKind.headingTypo &&
+              i.message.contains('ANDLE'),
+        ),
+        isTrue,
+      );
+      expect(
+        issues.any(
+          (i) =>
+              i.kind == ScriptHealthKind.emptyScene &&
+              i.detail == 'INT. OFFICE - DAY',
+        ),
+        isTrue,
+      );
+      expect(
+        issues.any(
+          (i) =>
+              i.kind == ScriptHealthKind.castSimilarity &&
+              i.message.contains('SANTA') &&
+              i.message.contains('SANTA MANIA'),
+        ),
+        isTrue,
+      );
+      expect(
+        issues.any(
+          (i) =>
+              i.kind == ScriptHealthKind.castSimilarity &&
+              i.message.contains('THOMAS') &&
+              i.message.contains('THOAMS'),
+        ),
+        isTrue,
+      );
+      // False-positive guards: numbered extras & possessives stay quiet
+      expect(
+        issues.any((i) => i.message.contains('OFFICER 1')),
+        isFalse,
+      );
+      expect(
+        issues.any((i) => i.message.contains("TALIA'S DAD")),
+        isFalse,
+      );
+
+      final cleanDoc = FountainParser.parseDocument(
+        id: 'd_health_clean',
+        rawText: 'EXT. ANGEL ALLEY - NIGHT\n\nRain falls.\n',
+        filePath: null,
+        lastModified: DateTime(2026, 12, 30),
+      );
+      expect(
+        ProductionToolsService.auditScriptHealth(
+          cleanDoc.elements,
+          WgaPaginator.paginate(cleanDoc.elements),
+        ),
+        isEmpty,
+      );
+    });
   });
 }

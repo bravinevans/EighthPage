@@ -734,6 +734,230 @@ class ProductionToolsService {
     return '${rows.map((r) => r.map(_escapeCsvCell).join(',')).join('\r\n')}\r\n';
   }
 
+  static final RegExp _leadingDashHeadingRegex = RegExp(
+    r'^(?:INT\.?\s*/\s*EXT\.?|EXT\.?\s*/\s*INT\.?|I\s*/\s*E\.?|INT\.?|EXT\.?|EST\.?)\s+[-–—]+',
+  );
+  static final RegExp _embeddedIntExtRegex = RegExp(r'\s(?:INT|EXT|EST)\.');
+  static final RegExp _alphaWordRegex = RegExp(r'[A-Z]+');
+  static final RegExp _trailingNumberRegex = RegExp(r'\s+#?\d+$');
+  static final RegExp _nameSuffixRegex = RegExp(
+    r'\s+(?:JR\.?|SR\.?|II|III|IV)$',
+  );
+  static const List<String> _shotKeywords = [
+    'ANGLE',
+    'INSERT',
+    'INTERCUT',
+    'MONTAGE',
+    'FLASHBACK',
+    'CONTINUOUS',
+  ];
+  static const Set<String> _typoSkipWords = {'ANGEL', 'ANGELS'};
+  static const Set<String> _genericCastPrefixes = {
+    'YOUNG',
+    'OLD',
+    'OLDER',
+    'LITTLE',
+    'BIG',
+    'ELDER',
+    'DR',
+    'MR',
+    'MRS',
+    'MS',
+    'OFFICER',
+    'DETECTIVE',
+    'INSPECTOR',
+    'CAPTAIN',
+    'SERGEANT',
+    'GUARD',
+    'COP',
+    'MAN',
+    'WOMAN',
+    'BOY',
+    'GIRL',
+    'KID',
+    'VOICE',
+    'NEWS',
+    'RADIO',
+    'SECURITY',
+    'AGENT',
+  };
+
+  static int _damerauLevenshtein(String a, String b) {
+    final m = a.length;
+    final n = b.length;
+    if (m == 0) return n;
+    if (n == 0) return m;
+    final dp = List<List<int>>.generate(
+      m + 1,
+      (_) => List<int>.filled(n + 1, 0),
+    );
+    for (var i = 0; i <= m; i++) {
+      dp[i][0] = i;
+    }
+    for (var j = 0; j <= n; j++) {
+      dp[0][j] = j;
+    }
+    for (var i = 1; i <= m; i++) {
+      for (var j = 1; j <= n; j++) {
+        final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+        var best = dp[i - 1][j] + 1;
+        final ins = dp[i][j - 1] + 1;
+        if (ins < best) best = ins;
+        final sub = dp[i - 1][j - 1] + cost;
+        if (sub < best) best = sub;
+        if (i > 1 &&
+            j > 1 &&
+            a.codeUnitAt(i - 1) == b.codeUnitAt(j - 2) &&
+            a.codeUnitAt(i - 2) == b.codeUnitAt(j - 1)) {
+          final trans = dp[i - 2][j - 2] + 1;
+          if (trans < best) best = trans;
+        }
+        dp[i][j] = best;
+      }
+    }
+    return dp[m][n];
+  }
+
+  static List<ScriptHealthIssue> auditScriptHealth(
+    List<ScreenplayElement> elements,
+    PaginationResult pagination, {
+    ScriptBreakdownReport? breakdown,
+  }) {
+    final issues = <ScriptHealthIssue>[];
+
+    for (var i = 0; i < elements.length; i++) {
+      final el = elements[i];
+      if (el.type != ScreenplayElementType.sceneHeading) continue;
+
+      final heading = el.text.trim().toUpperCase();
+      if (heading.isEmpty) continue;
+      final page = pagination.elementStartPage[el.id] ?? 1;
+
+      if (_leadingDashHeadingRegex.hasMatch(heading)) {
+        issues.add(
+          ScriptHealthIssue(
+            kind: ScriptHealthKind.headingDash,
+            page: page,
+            message: 'Stray dash after INT./EXT. prefix',
+            detail: heading,
+          ),
+        );
+      }
+
+      final parsed = _parseSceneHeading(heading);
+      if (parsed.intExt.isEmpty) {
+        String? typoWord;
+        String? typoTarget;
+        for (final match in _alphaWordRegex.allMatches(heading)) {
+          final word = match.group(0)!;
+          if (word.length < 4 || _typoSkipWords.contains(word)) continue;
+          for (final kw in _shotKeywords) {
+            if (word == kw || word == '${kw}S') continue;
+            if (_damerauLevenshtein(word, kw) == 1) {
+              typoWord = word;
+              typoTarget = kw;
+              break;
+            }
+          }
+          if (typoWord != null) break;
+        }
+
+        if (typoWord != null && typoTarget != null) {
+          issues.add(
+            ScriptHealthIssue(
+              kind: ScriptHealthKind.headingTypo,
+              page: page,
+              message: 'Possible heading typo: "$typoWord" -> "$typoTarget"',
+              detail: heading,
+            ),
+          );
+        } else if (_embeddedIntExtRegex.hasMatch(heading)) {
+          issues.add(
+            ScriptHealthIssue(
+              kind: ScriptHealthKind.headingTypo,
+              page: page,
+              message: 'Misplaced INT./EXT. inside heading',
+              detail: heading,
+            ),
+          );
+        }
+      }
+
+      var hasBody = false;
+      for (var j = i + 1; j < elements.length; j++) {
+        final next = elements[j];
+        if (next.type == ScreenplayElementType.sceneHeading) break;
+        if (next.text.trim().isNotEmpty) {
+          hasBody = true;
+          break;
+        }
+      }
+      if (!hasBody) {
+        issues.add(
+          ScriptHealthIssue(
+            kind: ScriptHealthKind.emptyScene,
+            page: page,
+            message: 'Empty scene (heading only)',
+            detail: heading,
+          ),
+        );
+      }
+    }
+
+    final report = breakdown ?? generateBreakdown(elements, pagination);
+    final cast = report.characters;
+    for (var i = 0; i < cast.length; i++) {
+      final a = cast[i].name.trim().toUpperCase();
+      if (a.isEmpty) continue;
+      for (var j = i + 1; j < cast.length; j++) {
+        final b = cast[j].name.trim().toUpperCase();
+        if (b.isEmpty || a == b) continue;
+
+        final baseA = a.replaceFirst(_trailingNumberRegex, '').trim();
+        final baseB = b.replaceFirst(_trailingNumberRegex, '').trim();
+        if (baseA == baseB) continue;
+
+        final shorter = a.length <= b.length ? a : b;
+        final longer = a.length <= b.length ? b : a;
+        if (longer.startsWith("$shorter'S ") ||
+            longer.startsWith('$shorter\u2019S ')) {
+          continue;
+        }
+        if (_nameSuffixRegex.hasMatch(longer) &&
+            longer.replaceFirst(_nameSuffixRegex, '').trim() == shorter) {
+          continue;
+        }
+
+        final hasNum = _trailingNumberRegex.hasMatch(shorter) ||
+            _trailingNumberRegex.hasMatch(longer);
+        final dist = _damerauLevenshtein(shorter, longer);
+        final isTypo = !hasNum &&
+            shorter.length >= 5 &&
+            (dist == 1 || (longer.length >= 7 && dist == 2));
+        final isPrefixSplit = !hasNum &&
+            !shorter.contains(' ') &&
+            shorter.length >= 4 &&
+            !_genericCastPrefixes.contains(shorter) &&
+            longer.startsWith('$shorter ');
+
+        if (isTypo || isPrefixSplit) {
+          final firstPg = cast[i].firstPage <= cast[j].firstPage
+              ? cast[i].firstPage
+              : cast[j].firstPage;
+          issues.add(
+            ScriptHealthIssue(
+              kind: ScriptHealthKind.castSimilarity,
+              page: firstPg,
+              message: 'Check cast names: "$shorter" / "$longer"',
+            ),
+          );
+        }
+      }
+    }
+
+    return issues;
+  }
+
   static final RegExp _timeOfDayRegex = RegExp(
     r"^(?:(?:EARLY|LATE|NEXT|FOLLOWING|THE\s+NEXT|THAT\s+SAME|SAME|LATER\s+THAT|MOMENTS?|SECONDS?|MINUTES?|HOURS?|HALF\s+AN\s+HOUR|AN\s+HOUR|A\s+(?:MOMENT|FEW\s+(?:SECONDS?|MINUTES?|HOURS?|DAYS?|WEEKS?|MONTHS?|YEARS?))|(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|\d+)\s+(?:SECONDS?|MINUTES?|HOURS?|DAYS?|WEEKS?|MONTHS?|YEARS?))\s+){0,2}"
     r"(?:DAY|NIGHT|DAYTIME|NIGHTTIME|MORNING|AFTERNOON|EVENING|DAWN|DUSK|MIDNIGHT|NOON|HIGH\s+NOON|SUNRISE|SUNSET|TWILIGHT|MAGIC\s+HOUR|PRE[\s\-]?DAWN|CONTINUOUS|CONT(?:'|\u2019)?D|LATER|EARLIER|SAME(?:\s+TIME)?|SIMULTANEOUS(?:LY)?|FLASHBACK|FLASH[\s\-]?FORWARD|PRESENT|NOW|THEN|DREAM(?:\s+SEQUENCE)?|UNSPECIFIED|UNKNOWN)"
@@ -900,4 +1124,25 @@ class ProductionToolsService {
     }
     return anchors;
   }
+}
+
+enum ScriptHealthKind {
+  headingTypo,
+  headingDash,
+  emptyScene,
+  castSimilarity,
+}
+
+class ScriptHealthIssue {
+  const ScriptHealthIssue({
+    required this.kind,
+    required this.page,
+    required this.message,
+    this.detail,
+  });
+
+  final ScriptHealthKind kind;
+  final int page;
+  final String message;
+  final String? detail;
 }

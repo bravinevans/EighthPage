@@ -772,8 +772,123 @@ class _RightInspectorState extends State<RightInspector> {
             onTap: widget.onExportBreakdownCsv!,
           ),
         ],
+        const SizedBox(height: 16),
+        ..._buildScriptHealthSection(breakdown),
       ],
     );
+  }
+
+  List<Widget> _buildScriptHealthSection(ScriptBreakdownReport breakdown) {
+    final issues = ProductionToolsService.auditScriptHealth(
+      widget.document.elements,
+      widget.pagination,
+      breakdown: breakdown,
+    );
+    return [
+      Row(
+        children: [
+          const Text(
+            'SCRIPT HEALTH',
+            style: TextStyle(
+              color: EighthPageColors.secondaryText,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            issues.isEmpty
+                ? 'CLEAN'
+                : '${issues.length} ${issues.length == 1 ? 'note' : 'notes'}',
+            style: TextStyle(
+              color: issues.isEmpty
+                  ? EighthPageColors.mutedText
+                  : EighthPageColors.primaryText,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: EighthPageColors.elevatedSurface,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: EighthPageColors.border, width: 1),
+        ),
+        child: issues.isEmpty
+            ? const Text(
+                'No heading or cast issues found.',
+                style: TextStyle(
+                  color: EighthPageColors.mutedText,
+                  fontSize: 11,
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final issue in issues.take(8))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  issue.message,
+                                  style: const TextStyle(
+                                    color: EighthPageColors.primaryText,
+                                    fontSize: 10.5,
+                                    height: 1.25,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'p. ${widget.pagination.labelForPageNumber(issue.page)}',
+                                style: const TextStyle(
+                                  color: EighthPageColors.mutedText,
+                                  fontSize: 9.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (issue.detail != null) ...[
+                            const SizedBox(height: 1),
+                            Text(
+                              issue.detail!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: EighthPageColors.mutedText,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  if (issues.length > 8)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        '+${issues.length - 8} more notes',
+                        style: const TextStyle(
+                          color: EighthPageColors.mutedText,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    ];
   }
 
   Widget _buildExportTab(bool canUsePro) {

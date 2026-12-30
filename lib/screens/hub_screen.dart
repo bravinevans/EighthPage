@@ -852,7 +852,7 @@ class _HubScreenState extends State<HubScreen> {
                   ),
                   const SizedBox(width: 8),
                   const Text(
-                    '0.2.0',
+                    '1.0.0',
                     style: TextStyle(
                       color: EighthPageColors.mutedText,
                       fontSize: 11.5,

@@ -22,6 +22,11 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.0.0" date="2026-12-30">
+      <description>
+        <p>First stable 1.0 release: Fountain, Final Draft (.fdx), Word (.docx), and shooting-script PDF import; US Letter and A4 pagination; CSV scene, cast, and location breakdowns; 15-color revision tracking; locked A-pages; draft snapshot diffing; and live Script Health auditing.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-16" />
   </releases>
 </component>

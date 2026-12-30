@@ -470,6 +470,7 @@ class SmartTextImporter {
               final peek = _peekNextNonEmpty(rawLines, i + 1);
               if (peek != null &&
                   !_isNoiseOrHeaderLine(peek.text) &&
+                  !_isEndOrTransitionLine(peek.text) &&
                   _isSceneHeadingLine(peek.text) == null &&
                   !_isShotOrDirectiveLine(peek.text) &&
                   !(_looksLikeAllCapsCue(peek.text) &&
@@ -491,6 +492,9 @@ class SmartTextImporter {
               recordHeaderRevision(nextLine);
               i++;
               continue;
+            }
+            if (_isEndOrTransitionLine(nextLine)) {
+              break;
             }
             if (_isSceneHeadingLine(nextLine) != null) {
               break;
@@ -1094,6 +1098,21 @@ class SmartTextImporter {
 
   static String _cleanLine(String rawLine) =>
       _stripLineAndDetectRevision(rawLine).text;
+
+  static bool _isEndOrTransitionLine(String line) {
+    final lower = line.toLowerCase();
+    if (lower == 'the end' ||
+        lower == 'the end.' ||
+        lower == 'fade in' ||
+        lower == 'fade in:' ||
+        lower == 'fade out' ||
+        lower == 'fade out.' ||
+        lower == 'fade to black' ||
+        lower == 'fade to black.') {
+      return true;
+    }
+    return _transitionRegex.hasMatch(line);
+  }
 
   static bool _isShotOrDirectiveLine(String line) =>
       _shotOrDirectivePrefixRegex.hasMatch(line.trimLeft());

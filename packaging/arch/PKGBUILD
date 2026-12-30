@@ -1,10 +1,10 @@
 # Maintainer: Bravin Evans Kiplagat <bravinevans1@gmail.com>
 pkgname=eighthpage
 pkgver=1.0.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Native WGA-compliant screenwriting studio for Linux (Fountain, Final Draft .fdx, Hollywood PDF)"
 arch=('x86_64')
-url="https://eighthpage.app"
+url="https://www.eighthpage.app"
 license=('MIT')
 depends=('gtk3' 'xz')
 conflicts=('draftline-desktop' 'draftline')
@@ -24,7 +24,7 @@ build() {
 
   cd "$repo_root"
   "$flutter_bin" pub get
-  "$flutter_bin" build linux --release
+  "$flutter_bin" build linux --release --dart-define=APP_VERSION="$pkgver"
 }
 
 package() {

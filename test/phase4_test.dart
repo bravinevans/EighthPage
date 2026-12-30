@@ -11,6 +11,7 @@ import 'package:eighthpage/services/production_tools_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('WgaRevisionColor covers full 15-color Hollywood cycle', () {
     expect(WgaRevisionColor.values.length, 15);
     expect(WgaRevisionColor.blue.headerTag, 'BLUE REV.');

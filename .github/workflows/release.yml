@@ -34,9 +34,6 @@ jobs:
           dart analyze --fatal-infos --fatal-warnings
           flutter test
 
-      - name: Build Linux release bundle
-        run: flutter build linux --release
-
       - name: Resolve release version
         id: ver
         run: |
@@ -48,6 +45,9 @@ jobs:
           echo "pkg_ver=${RAW%-*}" >> "$GITHUB_OUTPUT"
           echo "pkg_rel=${RAW#*-}" >> "$GITHUB_OUTPUT"
           echo "full_ver=${RAW}" >> "$GITHUB_OUTPUT"
+
+      - name: Build Linux release bundle
+        run: flutter build linux --release "--dart-define=APP_VERSION=${{ steps.ver.outputs.pkg_ver }}"
 
       - name: Package .deb and .rpm via nFPM
         env:
@@ -115,8 +115,21 @@ jobs:
           dart analyze --fatal-infos --fatal-warnings
           flutter test
 
+      - name: Resolve release version
+        id: ver
+        shell: pwsh
+        run: |
+          $raw = "$env:GITHUB_REF_NAME" -replace '^v', ''
+          if ($raw -notmatch '^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$') {
+            $pubLine = (Get-Content pubspec.yaml | Select-String '^version:' | Select-Object -First 1).Line
+            $pubVer = ($pubLine -split '\s+')[1]
+            $raw = $pubVer -replace '\+', '-'
+          }
+          $pkgVer = ($raw -split '-')[0]
+          "pkg_ver=$pkgVer" >> $env:GITHUB_OUTPUT
+
       - name: Build Windows release
-        run: flutter build windows --release
+        run: flutter build windows --release "--dart-define=APP_VERSION=${{ steps.ver.outputs.pkg_ver }}"
 
       - name: Verify Windows release bundle
         shell: pwsh
@@ -166,8 +179,18 @@ jobs:
           dart analyze --fatal-infos --fatal-warnings
           flutter test
 
+      - name: Resolve release version
+        id: ver
+        run: |
+          RAW="${GITHUB_REF_NAME#v}"
+          if [[ ! "$RAW" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+            PUB_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+            RAW="${PUB_VER/+/-}"
+          fi
+          echo "pkg_ver=${RAW%-*}" >> "$GITHUB_OUTPUT"
+
       - name: Build macOS release
-        run: flutter build macos --release
+        run: flutter build macos --release "--dart-define=APP_VERSION=${{ steps.ver.outputs.pkg_ver }}"
 
       - name: Package macOS DMG
         run: |

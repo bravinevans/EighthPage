@@ -14,6 +14,7 @@ import 'package:eighthpage/widgets/scene_navigator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('SceneNavigator scene extraction & block reordering', () {
     test('extracts scenes with page numbers and reorders full scene blocks', () {
       const elements = [

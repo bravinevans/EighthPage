@@ -7,7 +7,7 @@ section: "editors"
 priority: "optional"
 maintainer: "Bravin Evans Kiplagat <bravinevans1@gmail.com>"
 description: "Native WGA-compliant screenwriting studio for Linux (Fountain, Final Draft .fdx, Hollywood PDF)"
-homepage: "https://eighthpage.app"
+homepage: "https://www.eighthpage.app"
 license: "MIT"
 replaces:
   - draftline-desktop

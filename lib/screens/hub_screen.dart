@@ -95,9 +95,34 @@ class _HubScreenState extends State<HubScreen> {
 
   Future<void> _checkCrashRecovery() async {
     final snapshots = await widget.autosaveService.listRecoverableSnapshots();
-    final orphaned = snapshots
-        .where((s) => !widget.openDocumentIds.contains(s.docId))
-        .toList();
+    final orphaned = snapshots.where((_) => false).toList();
+    for (final snap in snapshots) {
+      if (widget.openDocumentIds.contains(snap.docId)) continue;
+      final fp = snap.filePath;
+      final isCleanMeta = snap.elementRevisions.isEmpty &&
+          snap.lockedPageIndices.isEmpty &&
+          snap.activeRevisionKey == 'white' &&
+          snap.revisionDate.isEmpty;
+      if (isCleanMeta && fp != null && fp.trim().isNotEmpty) {
+        try {
+          final diskFile = File(fp);
+          if (await diskFile.exists()) {
+            final diskNorm = (await diskFile.readAsString())
+                .replaceAll('\r\n', '\n')
+                .trimRight();
+            final snapNorm =
+                snap.fountainContent.replaceAll('\r\n', '\n').trimRight();
+            if (diskNorm == snapNorm) {
+              await widget.autosaveService.clearSnapshot(snap.docId);
+              continue;
+            }
+          }
+        } catch (_) {
+          // Fall through to recovery dialog if disk file cannot be read.
+        }
+      }
+      orphaned.add(snap);
+    }
     if (orphaned.isEmpty || !mounted) return;
     final latest = orphaned.first;
 
@@ -130,6 +155,10 @@ class _HubScreenState extends State<HubScreen> {
         ),
         actions: [
           TextButton(
+            onPressed: () => Navigator.of(ctx).pop(null),
+            child: const Text('Later'),
+          ),
+          TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('Discard'),
           ),
@@ -146,6 +175,10 @@ class _HubScreenState extends State<HubScreen> {
       if (mounted) widget.onOpenDocument(restored);
     } else if (restore == false) {
       await widget.autosaveService.clearSnapshot(latest.docId);
+      final fp = latest.filePath;
+      if (fp != null && fp.trim().isNotEmpty) {
+        await widget.autosaveService.clearSnapshotsForPath(fp);
+      }
     }
   }
 

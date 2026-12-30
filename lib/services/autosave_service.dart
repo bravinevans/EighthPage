@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -34,17 +35,17 @@ class RecoverySnapshot {
   final List<JsonMap> elementRevisions;
 
   String get displayTitle {
-    if (filePath != null && filePath!.trim().isNotEmpty) {
-      return p.basenameWithoutExtension(filePath!);
-    }
     final titleMatch = RegExp(
-      r'^title\s*:\s*(.+)$',
+      r'^title[ \t]*:[ \t]*(.+)$',
       caseSensitive: false,
       multiLine: true,
     ).firstMatch(fountainContent);
     final parsedTitle = titleMatch?.group(1)?.trim() ?? '';
     if (parsedTitle.isNotEmpty) {
       return parsedTitle;
+    }
+    if (filePath != null && filePath!.trim().isNotEmpty) {
+      return p.basenameWithoutExtension(filePath!);
     }
     return 'Recovered Draft';
   }
@@ -54,6 +55,29 @@ class AutosaveService {
   AutosaveService({this.overrideDirectory});
 
   final Directory? overrideDirectory;
+  final Map<String, int> _docGeneration = <String, int>{};
+  final Map<String, int> _pathGeneration = <String, int>{};
+  Future<void> _opQueue = Future<void>.value();
+
+  Future<void> _enqueue(Future<void> Function() task) {
+    final completer = Completer<void>();
+    _opQueue = _opQueue.then((_) async {
+      try {
+        await task();
+        completer.complete();
+      } catch (err, st) {
+        completer.completeError(err, st);
+      }
+    });
+    return completer.future;
+  }
+
+  String? _normalizePath(String? path) {
+    if (path == null) return null;
+    final trimmed = path.trim();
+    if (trimmed.isEmpty) return null;
+    return p.normalize(trimmed);
+  }
 
   Future<Directory> _getRecoveryDir() async {
     final override = overrideDirectory;
@@ -76,10 +100,10 @@ class AutosaveService {
     return '$sanitized.recovery.json';
   }
 
-  Future<void> writeSnapshot(ScreenplayDocument doc) async {
-    final dir = await _getRecoveryDir();
-    final targetPath = p.join(dir.path, _safeFileName(doc.id));
-    final tmpFile = File('$targetPath.tmp');
+  Future<void> writeSnapshot(ScreenplayDocument doc) {
+    final docGen = _docGeneration[doc.id] ?? 0;
+    final normPath = _normalizePath(doc.filePath);
+    final pathGen = normPath == null ? 0 : (_pathGeneration[normPath] ?? 0);
 
     final lockedPageIndices = <String, String>{};
     final elementRevisions = <JsonMap>[];
@@ -111,20 +135,79 @@ class AutosaveService {
       if (doc.revisionDate.isNotEmpty) 'revisionDate': doc.revisionDate,
       if (elementRevisions.isNotEmpty) 'elementRevisions': elementRevisions,
     };
+    final encoded = jsonEncode(payload);
 
-    await tmpFile.writeAsString(jsonEncode(payload), flush: true);
-    await tmpFile.rename(targetPath);
+    return _enqueue(() async {
+      if ((_docGeneration[doc.id] ?? 0) != docGen) return;
+      if (normPath != null && (_pathGeneration[normPath] ?? 0) != pathGen) {
+        return;
+      }
+      final dir = await _getRecoveryDir();
+      final targetPath = p.join(dir.path, _safeFileName(doc.id));
+      final tmpFile = File('$targetPath.tmp');
+      await tmpFile.writeAsString(encoded, flush: true);
+      if ((_docGeneration[doc.id] ?? 0) != docGen ||
+          (normPath != null && (_pathGeneration[normPath] ?? 0) != pathGen)) {
+        if (await tmpFile.exists()) {
+          await tmpFile.delete();
+        }
+        return;
+      }
+      await tmpFile.rename(targetPath);
+    });
   }
 
-  Future<void> clearSnapshot(String docId) async {
-    final dir = await _getRecoveryDir();
-    final targetFile = File(p.join(dir.path, _safeFileName(docId)));
-    if (await targetFile.exists()) {
-      await targetFile.delete();
-    }
+  Future<void> clearSnapshot(String docId) {
+    _docGeneration[docId] = (_docGeneration[docId] ?? 0) + 1;
+    return _enqueue(() async {
+      final dir = await _getRecoveryDir();
+      final targetPath = p.join(dir.path, _safeFileName(docId));
+      final targetFile = File(targetPath);
+      if (await targetFile.exists()) {
+        await targetFile.delete();
+      }
+      final tmpFile = File('$targetPath.tmp');
+      if (await tmpFile.exists()) {
+        await tmpFile.delete();
+      }
+    });
+  }
+
+  Future<void> clearSnapshotsForPath(String filePath) {
+    final normTarget = _normalizePath(filePath);
+    if (normTarget == null) return Future<void>.value();
+    _pathGeneration[normTarget] = (_pathGeneration[normTarget] ?? 0) + 1;
+    return _enqueue(() async {
+      final dir = await _getRecoveryDir();
+      if (!await dir.exists()) return;
+      await for (final entity in dir.list()) {
+        if (entity is! File || !entity.path.endsWith('.recovery.json')) {
+          continue;
+        }
+        try {
+          final decoded = jsonDecode(await entity.readAsString());
+          if (decoded is! JsonMap) continue;
+          final snapPath = _normalizePath(decoded['filePath'] as String?);
+          if (snapPath == normTarget) {
+            final docId = decoded['docId'] as String?;
+            if (docId != null && docId.isNotEmpty) {
+              _docGeneration[docId] = (_docGeneration[docId] ?? 0) + 1;
+            }
+            await entity.delete();
+            final tmpFile = File('${entity.path}.tmp');
+            if (await tmpFile.exists()) {
+              await tmpFile.delete();
+            }
+          }
+        } catch (_) {
+          // Ignore corrupt partial files
+        }
+      }
+    });
   }
 
   Future<List<RecoverySnapshot>> listRecoverableSnapshots() async {
+    await _opQueue;
     final dir = await _getRecoveryDir();
     if (!await dir.exists()) return const [];
 

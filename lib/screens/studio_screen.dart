@@ -475,10 +475,18 @@ class _StudioScreenState extends State<StudioScreen> {
       } else {
         if (index == _activeIndex) _autosaveTimer?.cancel();
         await widget.autosaveService.clearSnapshot(closing.id);
+        final closePath = closing.filePath;
+        if (closePath != null && closePath.trim().isNotEmpty) {
+          await widget.autosaveService.clearSnapshotsForPath(closePath);
+        }
       }
     } else {
       if (index == _activeIndex) _autosaveTimer?.cancel();
       await widget.autosaveService.clearSnapshot(closing.id);
+      final closePath = closing.filePath;
+      if (closePath != null && closePath.trim().isNotEmpty) {
+        await widget.autosaveService.clearSnapshotsForPath(closePath);
+      }
     }
 
     if (!mounted) return;
@@ -931,6 +939,10 @@ class _StudioScreenState extends State<StudioScreen> {
     }
 
     await widget.autosaveService.clearSnapshot(doc.id);
+    final savedPath = path;
+    if (savedPath.isNotEmpty) {
+      await widget.autosaveService.clearSnapshotsForPath(savedPath);
+    }
     final saved = doc.copyWith(
       isDirty: false,
       lastModified: DateTime.now(),

@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'licensing/license_service.dart';
@@ -23,7 +25,9 @@ class EighthPageApp extends StatefulWidget {
   State<EighthPageApp> createState() => _EighthPageAppState();
 }
 
-class _EighthPageAppState extends State<EighthPageApp> {
+class _EighthPageAppState extends State<EighthPageApp>
+    with WidgetsBindingObserver {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final RecentProjectsStore _recentProjectsStore = RecentProjectsStore();
   final LicenseService _licenseService = LicenseService();
   final AutosaveService _autosaveService = AutosaveService();
@@ -31,6 +35,98 @@ class _EighthPageAppState extends State<EighthPageApp> {
   final List<ScreenplayDocument> _openDocuments = <ScreenplayDocument>[];
   int _activeIndex = 0;
   bool _showingHub = true;
+  bool _exitPromptOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    final dirtyDocs = _openDocuments.where((d) => d.isDirty).toList();
+    if (dirtyDocs.isEmpty) {
+      for (final doc in _openDocuments) {
+        await _autosaveService.clearSnapshot(doc.id);
+        final fp = doc.filePath;
+        if (fp != null && fp.trim().isNotEmpty) {
+          await _autosaveService.clearSnapshotsForPath(fp);
+        }
+      }
+      return AppExitResponse.exit;
+    }
+
+    final ctx = _navigatorKey.currentContext;
+    if (ctx == null || _exitPromptOpen) {
+      return AppExitResponse.cancel;
+    }
+    _exitPromptOpen = true;
+    try {
+      final count = dirtyDocs.length;
+      final label = count == 1
+          ? '"${dirtyDocs.first.displayTitle}" has unsaved changes.'
+          : '$count open scripts have unsaved changes.';
+      final exitWithoutSaving = await showDialog<bool>(
+        context: ctx,
+        barrierDismissible: false,
+        builder: (dialogCtx) => AlertDialog(
+          backgroundColor: EighthPageColors.panelSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(4),
+            side: const BorderSide(color: EighthPageColors.border, width: 1),
+          ),
+          title: const Text(
+            'Unsaved Changes',
+            style: TextStyle(
+              color: EighthPageColors.primaryText,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: SizedBox(
+            width: 380,
+            child: Text(
+              '$label Exit and discard unsaved changes, or cancel to return and save?',
+              style: const TextStyle(
+                color: EighthPageColors.secondaryText,
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Exit Without Saving'),
+            ),
+          ],
+        ),
+      );
+      if (exitWithoutSaving != true) {
+        return AppExitResponse.cancel;
+      }
+      for (final doc in _openDocuments) {
+        await _autosaveService.clearSnapshot(doc.id);
+        final fp = doc.filePath;
+        if (fp != null && fp.trim().isNotEmpty) {
+          await _autosaveService.clearSnapshotsForPath(fp);
+        }
+      }
+      return AppExitResponse.exit;
+    } finally {
+      _exitPromptOpen = false;
+    }
+  }
 
   void _handleOpenDocument(ScreenplayDocument doc) {
     final existingIdx = _openDocuments.indexWhere(
@@ -103,6 +199,7 @@ class _EighthPageAppState extends State<EighthPageApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'EighthPage',
       debugShowCheckedModeBanner: false,
       theme: EighthPageTheme.darkTheme,

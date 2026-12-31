@@ -1191,6 +1191,7 @@ class _StudioScreenState extends State<StudioScreen> {
         ),
       ),
     );
+    Future<void>.delayed(const Duration(milliseconds: 400), keyCtrl.dispose);
   }
 
   void _setFocusedElementType(ScreenplayElementType type) {

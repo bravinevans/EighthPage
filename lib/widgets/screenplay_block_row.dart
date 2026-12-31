@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,9 +24,6 @@ class ScreenplayBlockRow extends StatelessWidget {
     this.paperSize = ScreenplayPaperSize.usLetter,
     this.suggestions = const [],
     this.selectedSuggestionIndex = 0,
-    this.searchQuery = '',
-    this.searchMatchCase = false,
-    this.activeMatch,
     this.onRequestFindFocus,
     required this.onChanged,
     required this.onEnterPressed,
@@ -41,6 +39,7 @@ class ScreenplayBlockRow extends StatelessWidget {
     required this.onMoveSuggestion,
     required this.onDismissSuggestions,
     this.onToggleRevision,
+    this.onTapElement,
   });
 
   final ScreenplayElement element;
@@ -56,9 +55,6 @@ class ScreenplayBlockRow extends StatelessWidget {
   final ScreenplayPaperSize paperSize;
   final List<String> suggestions;
   final int selectedSuggestionIndex;
-  final String searchQuery;
-  final bool searchMatchCase;
-  final FindMatch? activeMatch;
   final VoidCallback? onRequestFindFocus;
   final ValueChanged<String> onChanged;
   final void Function(int selectionStart, int selectionEnd) onEnterPressed;
@@ -74,6 +70,7 @@ class ScreenplayBlockRow extends StatelessWidget {
   final ValueChanged<int> onMoveSuggestion;
   final VoidCallback onDismissSuggestions;
   final VoidCallback? onToggleRevision;
+  final void Function(int baseOffset, int extentOffset)? onTapElement;
 
   static int offsetForVisualLine({
     required String text,
@@ -398,52 +395,51 @@ class ScreenplayBlockRow extends StatelessWidget {
                   left: geom.leftPt * zoom,
                   right: geom.rightPt * zoom,
                 ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final maxWidth = constraints.maxWidth;
-                    onLayoutWidth?.call(element.id, maxWidth);
-                    focusNode.onKeyEvent = (node, event) => _handleKeyEvent(
-                          node,
-                          event,
-                          maxWidth: maxWidth,
-                          textStyle: textStyle,
-                          textAlign: geom.textAlign,
-                        );
-                    return Theme(
-                      data: Theme.of(context).copyWith(
-                        textSelectionTheme: TextSelectionThemeData(
-                          cursorColor: inkColor,
-                          selectionColor: nightPaperMode
-                              ? const Color(0xFF3B82F6).withValues(alpha: 0.42)
-                              : const Color(0xFF93C5FD),
-                          selectionHandleColor: const Color(0xFF2563EB),
-                        ),
-                      ),
-                      child: TextField(
+                child: isFocused
+                    ? LayoutBuilder(
+                        builder: (context, constraints) {
+                          final maxWidth = constraints.maxWidth;
+                          onLayoutWidth?.call(element.id, maxWidth);
+                          focusNode.onKeyEvent = (node, event) => _handleKeyEvent(
+                                node,
+                                event,
+                                maxWidth: maxWidth,
+                                textStyle: textStyle,
+                                textAlign: geom.textAlign,
+                              );
+                          return TextField(
+                            controller: controller,
+                            focusNode: focusNode,
+                            maxLines: null,
+                            textAlign: geom.textAlign,
+                            cursorColor: inkColor,
+                            cursorWidth: 1.5,
+                            style: textStyle,
+                            onChanged: onChanged,
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              isCollapsed: true,
+                              contentPadding: EdgeInsets.zero,
+                              hintText: _hintFor(element.type),
+                              hintStyle: textStyle.copyWith(
+                                color: inkColor.withValues(alpha: 0.25),
+                              ),
+                            ),
+                          );
+                        },
+                      )
+                    : _UnfocusedBlockTapSurface(
                         controller: controller,
-                        focusNode: focusNode,
-                        maxLines: null,
+                        textStyle: textStyle,
                         textAlign: geom.textAlign,
-                        cursorColor: inkColor,
-                        cursorWidth: 1.5,
-                        style: textStyle,
-                        onChanged: onChanged,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          filled: false,
-                          isCollapsed: true,
-                          contentPadding: EdgeInsets.zero,
-                          hintText: isFocused ? _hintFor(element.type) : null,
-                          hintStyle: textStyle.copyWith(
-                            color: inkColor.withValues(alpha: 0.25),
-                          ),
-                        ),
+                        selectionColor: nightPaperMode
+                            ? const Color(0xFF3B82F6).withValues(alpha: 0.42)
+                            : const Color(0xFF93C5FD),
+                        onSelectRange: onTapElement,
                       ),
-                    );
-                  },
-                ),
               ),
             ],
           ),
@@ -570,4 +566,201 @@ class BlockGeometry {
         );
     }
   }
+}
+
+
+class _UnfocusedBlockTapSurface extends StatefulWidget {
+  const _UnfocusedBlockTapSurface({
+    required this.controller,
+    required this.textStyle,
+    required this.textAlign,
+    required this.selectionColor,
+    this.onSelectRange,
+  });
+
+  final TextEditingController controller;
+  final TextStyle textStyle;
+  final TextAlign textAlign;
+  final Color selectionColor;
+  final void Function(int baseOffset, int extentOffset)? onSelectRange;
+
+  @override
+  State<_UnfocusedBlockTapSurface> createState() =>
+      _UnfocusedBlockTapSurfaceState();
+}
+
+class _UnfocusedBlockTapSurfaceState extends State<_UnfocusedBlockTapSurface> {
+  int? _activePointer;
+  Offset? _downPos;
+  int _anchorOffset = 0;
+  int _extentOffset = 0;
+  bool _isMouse = false;
+  bool _canceledByScroll = false;
+  List<TextBox> _selectionBoxes = const <TextBox>[];
+
+  int _offsetAt(Offset localPos, double width) {
+    final raw = widget.controller.text;
+    if (raw.isEmpty || width <= 0) return 0;
+    final painter = TextPainter(
+      text: TextSpan(text: raw, style: widget.textStyle),
+      textAlign: widget.textAlign,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width);
+    try {
+      return painter.getPositionForOffset(localPos).offset.clamp(0, raw.length);
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  List<TextBox> _computeBoxes(int base, int extent, double width) {
+    final raw = widget.controller.text;
+    if (raw.isEmpty || width <= 0 || base == extent) {
+      return const <TextBox>[];
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: raw, style: widget.textStyle),
+      textAlign: widget.textAlign,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width);
+    try {
+      final start = base < extent ? base : extent;
+      final end = base < extent ? extent : base;
+      return painter.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: end),
+      );
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  double _currentWidth() {
+    final box = context.findRenderObject() as RenderBox?;
+    return box?.size.width ?? 0;
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (widget.onSelectRange == null || _activePointer != null) return;
+    final isMouse = event.kind == PointerDeviceKind.mouse;
+    if (isMouse &&
+        event.buttons != 0 &&
+        (event.buttons & kPrimaryMouseButton) == 0) {
+      return;
+    }
+    final width = _currentWidth();
+    _activePointer = event.pointer;
+    _downPos = event.localPosition;
+    _isMouse = isMouse;
+    _canceledByScroll = false;
+    _anchorOffset = _offsetAt(event.localPosition, width);
+    _extentOffset = _anchorOffset;
+    if (_selectionBoxes.isNotEmpty) {
+      setState(() => _selectionBoxes = const <TextBox>[]);
+    }
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (event.pointer != _activePointer || _downPos == null) return;
+    if (!_isMouse) {
+      if ((event.localPosition - _downPos!).distance > 12.0) {
+        _canceledByScroll = true;
+      }
+      return;
+    }
+    final width = _currentWidth();
+    final nextExtent = _offsetAt(event.localPosition, width);
+    if (nextExtent == _extentOffset) return;
+    _extentOffset = nextExtent;
+    final boxes = _computeBoxes(_anchorOffset, _extentOffset, width);
+    setState(() => _selectionBoxes = boxes);
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    if (event.pointer != _activePointer) return;
+    final width = _currentWidth();
+    final wasCanceled = _canceledByScroll;
+    final isMouse = _isMouse;
+    final anchor = _anchorOffset;
+    final extent = isMouse ? _offsetAt(event.localPosition, width) : anchor;
+    _activePointer = null;
+    _downPos = null;
+    _canceledByScroll = false;
+    if (_selectionBoxes.isNotEmpty) {
+      setState(() => _selectionBoxes = const <TextBox>[]);
+    }
+    if (!wasCanceled) {
+      widget.onSelectRange?.call(anchor, extent);
+    }
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _activePointer) return;
+    _activePointer = null;
+    _downPos = null;
+    _canceledByScroll = false;
+    if (_selectionBoxes.isNotEmpty) {
+      setState(() => _selectionBoxes = const <TextBox>[]);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textWidget = SizedBox(
+      width: double.infinity,
+      child: Text.rich(
+        widget.controller.text.isEmpty
+            ? TextSpan(text: ' ', style: widget.textStyle)
+            : widget.controller.buildTextSpan(
+                context: context,
+                style: widget.textStyle,
+                withComposing: false,
+              ),
+        textAlign: widget.textAlign,
+        style: widget.textStyle,
+      ),
+    );
+    return MouseRegion(
+      cursor: SystemMouseCursors.text,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _handlePointerDown,
+        onPointerMove: _handlePointerMove,
+        onPointerUp: _handlePointerUp,
+        onPointerCancel: _handlePointerCancel,
+        child: _selectionBoxes.isEmpty
+            ? textWidget
+            : CustomPaint(
+                painter: _SelectionBoxesPainter(
+                  boxes: _selectionBoxes,
+                  color: widget.selectionColor,
+                ),
+                child: textWidget,
+              ),
+      ),
+    );
+  }
+}
+
+class _SelectionBoxesPainter extends CustomPainter {
+  const _SelectionBoxesPainter({
+    required this.boxes,
+    required this.color,
+  });
+
+  final List<TextBox> boxes;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (final box in boxes) {
+      canvas.drawRect(box.toRect(), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SelectionBoxesPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.boxes != boxes;
 }

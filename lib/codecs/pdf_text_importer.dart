@@ -29,12 +29,58 @@ class PdfTextImporter {
     );
   }
 
+  static bool _looksGarbled(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return true;
+    int bad = 0;
+    for (int i = 0; i < trimmed.length; i++) {
+      final c = trimmed.codeUnitAt(i);
+      if (c == 0xFFFD || c < 0x09 || (c > 0x0D && c < 0x20)) {
+        bad++;
+      }
+    }
+    return bad > math.max(5, trimmed.length ~/ 100);
+  }
+
+  static Map<String, Object?> _resolvePageExtGStates(
+    _PdfDocument doc,
+    Map<String, Object?> pageDict,
+  ) {
+    final Map<String, Object?> out = {};
+    final List<Map<String, Object?>> chain = [];
+    Map<String, Object?>? cur = pageDict;
+    final Set<int> seen = {};
+    while (cur != null && seen.add(identityHashCode(cur))) {
+      chain.add(cur);
+      final parentRef = cur['Parent'];
+      cur = parentRef != null ? doc.resolveDict(parentRef) : null;
+    }
+    for (int i = chain.length - 1; i >= 0; i--) {
+      final res = doc.resolveDict(chain[i]['Resources']);
+      if (res == null) continue;
+      final gs = doc.resolveDict(res['ExtGState']);
+      if (gs != null) out.addAll(gs);
+    }
+    return out;
+  }
+
   static Future<String> extractTextFromFile(String filePath) async {
+    final bytes = await File(filePath).readAsBytes();
+    final stats = extractTextWithStats(bytes);
+
+    // Prefer Dart's graphics-state-filtered output when live watermarks or
+    // rotated margin stamps are detected, since pdftotext splices them in.
+    if (!stats.isEncrypted &&
+        stats.filteredWatermarkCount > 0 &&
+        !_looksGarbled(stats.text)) {
+      return stats.text;
+    }
+
     if (!Platform.isWindows) {
       try {
         final result = await Process.run(
           'pdftotext',
-          ['-layout', filePath, '-'],
+          ['-layout', '-enc', 'UTF-8', filePath, '-'],
         );
         if (result.exitCode == 0 && result.stdout is String) {
           final text = result.stdout as String;
@@ -47,26 +93,37 @@ class PdfTextImporter {
       }
     }
 
-    final bytes = await File(filePath).readAsBytes();
-    return extractTextFromBytes(bytes);
+    return stats.text;
   }
 
-  static String extractTextFromBytes(Uint8List bytes) {
+  static String extractTextFromBytes(Uint8List bytes) =>
+      extractTextWithStats(bytes).text;
+
+  static ({String text, int filteredWatermarkCount, bool isEncrypted})
+      extractTextWithStats(Uint8List bytes) {
     final doc = _PdfDocument.parse(bytes);
     final pages = doc.collectPages();
     final pageOutputs = <String>[];
+    int filteredWatermarkCount = 0;
 
     if (pages.isNotEmpty) {
-      for (final page in pages) {
+      for (int pageIdx = 0; pageIdx < pages.length; pageIdx++) {
+        final page = pages[pageIdx];
         final contentBytes = doc.readPageContentBytes(page.dict);
         if (contentBytes.isEmpty) continue;
 
         final fragments = <_TextFragment>[];
-        final renderer = _PageContentExtractor(doc: doc, fragments: fragments);
+        final renderer = _PageContentExtractor(
+          doc: doc,
+          fragments: fragments,
+          onFilteredWatermark: () => filteredWatermarkCount++,
+        );
         renderer.processStream(
           contentBytes,
           fontResources: page.fonts,
           xObjectResources: page.xObjects,
+          extGStateResources: _resolvePageExtGStates(doc, page.dict),
+          pageIndex: pageIdx,
           depth: 0,
         );
         final pageText = _layoutFragments(fragments);
@@ -75,15 +132,21 @@ class PdfTextImporter {
         }
       }
     } else {
+      int fallbackIdx = 0;
       for (final id in doc.fallbackContentStreamIds()) {
         final streamBytes = doc.getDecodedStream(id);
         if (streamBytes == null || streamBytes.isEmpty) continue;
         final fragments = <_TextFragment>[];
-        final renderer = _PageContentExtractor(doc: doc, fragments: fragments);
+        final renderer = _PageContentExtractor(
+          doc: doc,
+          fragments: fragments,
+          onFilteredWatermark: () => filteredWatermarkCount++,
+        );
         renderer.processStream(
           streamBytes,
           fontResources: const <String, Object?>{},
           xObjectResources: const <String, Object?>{},
+          pageIndex: fallbackIdx++,
           depth: 0,
         );
         final pageText = _layoutFragments(fragments);
@@ -94,18 +157,32 @@ class PdfTextImporter {
     }
 
     final joined = pageOutputs.join('\n\f\n').trim();
-    if (joined.isNotEmpty) return joined;
+    if (joined.isNotEmpty) {
+      return (
+        text: joined,
+        filteredWatermarkCount: filteredWatermarkCount,
+        isEncrypted: doc.isEncrypted,
+      );
+    }
 
     // Last-resort fallback for minimal uncompressed PDFs with bare BT..ET blocks.
     final fragments = <_TextFragment>[];
-    final renderer = _PageContentExtractor(doc: doc, fragments: fragments);
+    final renderer = _PageContentExtractor(
+      doc: doc,
+      fragments: fragments,
+      onFilteredWatermark: () => filteredWatermarkCount++,
+    );
     renderer.processStream(
       bytes,
       fontResources: const <String, Object?>{},
       xObjectResources: const <String, Object?>{},
       depth: 0,
     );
-    return _layoutFragments(fragments).trim();
+    return (
+      text: _layoutFragments(fragments).trim(),
+      filteredWatermarkCount: filteredWatermarkCount,
+      isEncrypted: doc.isEncrypted,
+    );
   }
 
   static String _layoutFragments(List<_TextFragment> rawFragments) {
@@ -265,6 +342,8 @@ class _PdfDocument {
   final Set<int> _resolvingObjs = <int>{};
   int? _rootObjId;
   bool _usedXRef = false;
+  bool _isEncrypted = false;
+  bool get isEncrypted => _isEncrypted;
 
   static _PdfDocument parse(Uint8List bytes) {
     final doc = _PdfDocument._(bytes);
@@ -333,6 +412,7 @@ class _PdfDocument {
         final trailerVal = reader.readValue();
         if (trailerVal is Map<String, Object?>) {
           _rootObjId ??= _asRefId(trailerVal['Root']);
+          if (trailerVal['Encrypt'] != null) _isEncrypted = true;
           final xrefStmOffset = _asInt(trailerVal['XRefStm']);
           if (xrefStmOffset != null &&
               xrefStmOffset >= 0 &&
@@ -382,7 +462,9 @@ class _PdfDocument {
     final w2 = _asInt(wRaw[1]) ?? 0;
     final w3 = _asInt(wRaw[2]) ?? 0;
     final entrySize = w1 + w2 + w3;
-    if (entrySize <= 0) return _asInt(dict['Prev']);
+    if (w1 < 0 || w2 < 0 || w3 < 0 || entrySize <= 0) {
+      return _asInt(dict['Prev']);
+    }
 
     final decoded = _decodeStreamBytes(dict, raw);
     final size = _asInt(dict['Size']) ?? 0;
@@ -1299,7 +1381,7 @@ class _PdfFontInfo {
         while (idx < raw.length) {
           bool matched = false;
           for (final r in parsedCmap.codeSpaceRanges) {
-            if (idx + r.byteLen > raw.length) continue;
+            if (r.byteLen <= 0 || r.byteLen > 8 || idx + r.byteLen > raw.length) continue;
             final code = _readBeInt(raw, idx, r.byteLen);
             if (code >= r.start && code <= r.end) {
               out.add((
@@ -1390,6 +1472,9 @@ class _GraphicsState {
     required this.wordSpace,
     required this.horizScale,
     required this.rise,
+    this.fillAlpha = 1.0,
+    this.fillGray = 0.0,
+    this.fillColorSpace = 'DeviceGray',
   });
 
   _Matrix2D ctm;
@@ -1400,6 +1485,9 @@ class _GraphicsState {
   double wordSpace;
   double horizScale;
   double rise;
+  double fillAlpha;
+  double fillGray;
+  String fillColorSpace;
 
   _GraphicsState clone() => _GraphicsState(
         ctm: ctm,
@@ -1410,6 +1498,9 @@ class _GraphicsState {
         wordSpace: wordSpace,
         horizScale: horizScale,
         rise: rise,
+        fillAlpha: fillAlpha,
+        fillGray: fillGray,
+        fillColorSpace: fillColorSpace,
       );
 }
 
@@ -1469,32 +1560,45 @@ class _VisualLine {
 }
 
 class _PageContentExtractor {
-  _PageContentExtractor({required this.doc, required this.fragments});
+  _PageContentExtractor({
+    required this.doc,
+    required this.fragments,
+    this.onFilteredWatermark,
+  });
 
   final _PdfDocument doc;
   final List<_TextFragment> fragments;
+  final void Function()? onFilteredWatermark;
 
   void processStream(
     Uint8List streamBytes, {
     required Map<String, Object?> fontResources,
     required Map<String, Object?> xObjectResources,
+    Map<String, Object?> extGStateResources = const <String, Object?>{},
+    int pageIndex = 0,
+    int initialWatermarkDepth = 0,
+    _GraphicsState? initialState,
     required int depth,
   }) {
     if (depth > 8 || streamBytes.isEmpty) return;
 
     final tokens = _tokenizeContentStream(streamBytes);
     final stateStack = <_GraphicsState>[];
-    var gs = _GraphicsState(
-      ctm: _Matrix2D.identity,
-      fontInfo: null,
-      fontSize: 12.0,
-      leading: 12.0,
-      charSpace: 0.0,
-      wordSpace: 0.0,
-      horizScale: 100.0,
-      rise: 0.0,
-    );
+    var gs = initialState != null
+        ? initialState.clone()
+        : _GraphicsState(
+            ctm: _Matrix2D.identity,
+            fontInfo: null,
+            fontSize: 12.0,
+            leading: 12.0,
+            charSpace: 0.0,
+            wordSpace: 0.0,
+            horizScale: 100.0,
+            rise: 0.0,
+          );
 
+    final artifactStack = <bool>[];
+    int watermarkDepth = initialWatermarkDepth;
     bool inText = false;
     _Matrix2D tm = _Matrix2D.identity;
     _Matrix2D tlm = _Matrix2D.identity;
@@ -1505,11 +1609,23 @@ class _PageContentExtractor {
       final effScaleX = math.sqrt(fullM.a * fullM.a + fullM.b * fullM.b);
       final effScaleY = math.sqrt(fullM.c * fullM.c + fullM.d * fullM.d);
       if (effScaleX <= 0.0001 || effScaleY <= 0.0001) return;
-      if (fullM.b.abs() / effScaleX > 0.12) return;
 
       final th = gs.horizScale / 100.0;
       final font = gs.fontInfo;
       final effFontSize = gs.fontSize.abs() * effScaleY;
+      final isRotatedOrSkewed = fullM.b.abs() / effScaleX > 0.12 ||
+          fullM.c.abs() / effScaleY > 0.12;
+      final isWatermarkArtifact = watermarkDepth > 0;
+      final isTranslucent = gs.fillAlpha < 0.60;
+      final isFaintGray = gs.fillGray > 0.68 && gs.fillGray < 0.995;
+      final isOversizedStamp = effFontSize > (pageIndex == 0 ? 32.0 : 24.0) &&
+          (pageIndex > 0 || gs.fillAlpha < 0.85 || gs.fillGray > 0.45);
+      final skipEmit = isWatermarkArtifact ||
+          isRotatedOrSkewed ||
+          isTranslucent ||
+          isFaintGray ||
+          isOversizedStamp;
+
       final isCourier = font?.isCourier ?? false;
       final spaceThreshold = effFontSize * (isCourier ? 0.25 : 0.18);
       final splitThreshold = effFontSize * 1.8;
@@ -1522,13 +1638,18 @@ class _PageContentExtractor {
 
       void flushFrag() {
         if (buf.isNotEmpty) {
-          fragments.add(_TextFragment(
-            x: fragStartX,
-            y: fragStartY,
-            endX: fragEndX,
-            height: effFontSize,
-            text: buf.toString(),
-          ));
+          final str = buf.toString();
+          if (skipEmit) {
+            if (str.trim().isNotEmpty) onFilteredWatermark?.call();
+          } else {
+            fragments.add(_TextFragment(
+              x: fragStartX,
+              y: fragStartY,
+              endX: fragEndX,
+              height: effFontSize,
+              text: str,
+            ));
+          }
           buf.clear();
         }
         pendingSpace = false;
@@ -1610,6 +1731,107 @@ class _PageContentExtractor {
           break;
         case 'Q':
           if (stateStack.isNotEmpty) gs = stateStack.removeLast();
+          break;
+        case 'gs':
+          if (operandStack.isNotEmpty &&
+              operandStack.last.kind == _CTokenKind.name) {
+            final gsDict = doc.resolveDict(
+              extGStateResources[operandStack.last.text],
+            );
+            if (gsDict != null) {
+              final ca = _asDouble(gsDict['ca']);
+              if (ca != null) gs.fillAlpha = ca.clamp(0.0, 1.0);
+            }
+          }
+          break;
+        case 'g':
+          if (operandStack.isNotEmpty && operandStack.last.numVal != null) {
+            gs.fillColorSpace = 'DeviceGray';
+            gs.fillGray = operandStack.last.numVal!.clamp(0.0, 1.0);
+          }
+          break;
+        case 'rg':
+          if (operandStack.length >= 3) {
+            final n = operandStack.length;
+            final r = (operandStack[n - 3].numVal ?? 0.0).clamp(0.0, 1.0);
+            final g = (operandStack[n - 2].numVal ?? 0.0).clamp(0.0, 1.0);
+            final b = (operandStack[n - 1].numVal ?? 0.0).clamp(0.0, 1.0);
+            gs.fillColorSpace = 'DeviceRGB';
+            gs.fillGray = (0.299 * r + 0.587 * g + 0.114 * b).clamp(0.0, 1.0);
+          }
+          break;
+        case 'k':
+          if (operandStack.length >= 4) {
+            final n = operandStack.length;
+            final c = (operandStack[n - 4].numVal ?? 0.0).clamp(0.0, 1.0);
+            final m = (operandStack[n - 3].numVal ?? 0.0).clamp(0.0, 1.0);
+            final y = (operandStack[n - 2].numVal ?? 0.0).clamp(0.0, 1.0);
+            final k = (operandStack[n - 1].numVal ?? 0.0).clamp(0.0, 1.0);
+            final r = (1.0 - c) * (1.0 - k);
+            final g = (1.0 - m) * (1.0 - k);
+            final b = (1.0 - y) * (1.0 - k);
+            gs.fillColorSpace = 'DeviceCMYK';
+            gs.fillGray = (0.299 * r + 0.587 * g + 0.114 * b).clamp(0.0, 1.0);
+          }
+          break;
+        case 'cs':
+          if (operandStack.isNotEmpty &&
+              operandStack.last.kind == _CTokenKind.name) {
+            gs.fillColorSpace = operandStack.last.text;
+          }
+          break;
+        case 'sc':
+        case 'scn':
+          final nums = operandStack
+              .where((t) => t.numVal != null)
+              .map((t) => t.numVal!.clamp(0.0, 1.0))
+              .toList();
+          if ((gs.fillColorSpace == 'DeviceGray' ||
+                  gs.fillColorSpace == 'CalGray') &&
+              nums.length == 1) {
+            gs.fillGray = nums[0];
+          } else if ((gs.fillColorSpace == 'DeviceRGB' ||
+                  gs.fillColorSpace == 'CalRGB') &&
+              nums.length == 3) {
+            gs.fillGray = 0.299 * nums[0] + 0.587 * nums[1] + 0.114 * nums[2];
+          } else if (gs.fillColorSpace == 'DeviceCMYK' && nums.length == 4) {
+            final r = (1.0 - nums[0]) * (1.0 - nums[3]);
+            final g = (1.0 - nums[1]) * (1.0 - nums[3]);
+            final b = (1.0 - nums[2]) * (1.0 - nums[3]);
+            gs.fillGray = 0.299 * r + 0.587 * g + 0.114 * b;
+          }
+          break;
+        case 'BMC':
+          bool isWm = false;
+          if (operandStack.isNotEmpty &&
+              operandStack.last.kind == _CTokenKind.name) {
+            final tag = operandStack.last.text.toLowerCase();
+            isWm = tag == 'watermark' || tag == 'background';
+          }
+          artifactStack.add(isWm);
+          if (isWm) watermarkDepth++;
+          break;
+        case 'BDC':
+          bool isWm = false;
+          for (final t in operandStack) {
+            final low = t.text.toLowerCase();
+            if (t.kind == _CTokenKind.name &&
+                (low == 'watermark' || low == 'background')) {
+              isWm = true;
+              break;
+            }
+            if (low.contains('watermark') || low.contains('/background')) {
+              isWm = true;
+              break;
+            }
+          }
+          artifactStack.add(isWm);
+          if (isWm) watermarkDepth++;
+          break;
+        case 'EMC':
+          if (artifactStack.isNotEmpty && artifactStack.removeLast()) {
+            if (watermarkDepth > 0) watermarkDepth--;
+          }
           break;
         case 'cm':
           if (operandStack.length >= 6) {
@@ -1766,17 +1988,24 @@ class _PageContentExtractor {
                   }
                   final formFonts = <String, Object?>{...fontResources};
                   final formXObjs = <String, Object?>{...xObjectResources};
+                  final formExtGStates = <String, Object?>{...extGStateResources};
                   final res = doc.resolveDict(xObjDict['Resources']);
                   if (res != null) {
                     final rf = doc.resolveDict(res['Font']);
                     if (rf != null) formFonts.addAll(rf);
                     final rx = doc.resolveDict(res['XObject']);
                     if (rx != null) formXObjs.addAll(rx);
+                    final rgs = doc.resolveDict(res['ExtGState']);
+                    if (rgs != null) formExtGStates.addAll(rgs);
                   }
                   processStream(
                     formBytes,
                     fontResources: formFonts,
                     xObjectResources: formXObjs,
+                    extGStateResources: formExtGStates,
+                    pageIndex: pageIndex,
+                    initialWatermarkDepth: watermarkDepth,
+                    initialState: gs,
                     depth: depth + 1,
                   );
                   gs = saved;
@@ -2259,6 +2488,9 @@ int _hexVal(int c) {
 }
 
 int _readBeInt(Uint8List data, int offset, int byteCount) {
+  if (byteCount <= 0 || offset < 0 || offset + byteCount > data.length) {
+    return 0;
+  }
   int val = 0;
   for (int i = 0; i < byteCount; i++) {
     val = (val << 8) | data[offset + i];

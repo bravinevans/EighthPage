@@ -2,6 +2,10 @@ import '../models/screenplay_document.dart';
 import '../models/screenplay_element.dart';
 
 class FountainSerializer {
+  static final RegExp _upperAsciiRegex = RegExp(r'[A-Z]');
+  static final RegExp _toBlackWhiteTransitionRegex = RegExp(
+    r'^(?:[A-Z][A-Z0-9 \-]{0,28}\s+)?TO\s+(?:BLACK|WHITE)[.:]$',
+  );
   static final RegExp _standardScenePrefix = RegExp(
     r'^(INT\.\/EXT\.|INT\/EXT\.|I\/E\.|INT\.|EXT\.|EST\.|INT\s|EXT\s|EST\s|I\/E\s)',
     caseSensitive: false,
@@ -59,7 +63,7 @@ class FountainSerializer {
         final upper = text.toUpperCase();
         final looksLikeScene = _standardScenePrefix.hasMatch(text);
         final looksLikeTransition =
-            text == upper && RegExp(r'[A-Z]').hasMatch(text) && upper.endsWith('TO:');
+            text == upper && _upperAsciiRegex.hasMatch(text) && upper.endsWith('TO:');
         if (looksLikeScene || looksLikeTransition) {
           return '!$text';
         }
@@ -67,7 +71,7 @@ class FountainSerializer {
 
       case ScreenplayElementType.character:
         final upper = text.toUpperCase();
-        final hasLetters = RegExp(r'[A-Z]').hasMatch(upper);
+        final hasLetters = _upperAsciiRegex.hasMatch(upper);
         final prefix = hasLetters ? '' : '@';
         final dual = el.isDualDialogue ? ' ^' : '';
         return '$prefix$upper$dual';
@@ -89,9 +93,7 @@ class FountainSerializer {
             upper == 'FADE OUT:' ||
             upper == 'FADE TO BLACK.' ||
             upper.endsWith('TO:') ||
-            RegExp(
-              r'^(?:[A-Z][A-Z0-9 \-]{0,28}\s+)?TO\s+(?:BLACK|WHITE)[.:]$',
-            ).hasMatch(upper)) {
+            _toBlackWhiteTransitionRegex.hasMatch(upper)) {
           return upper;
         }
         return '> $upper';

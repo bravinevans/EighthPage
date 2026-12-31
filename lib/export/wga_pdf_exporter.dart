@@ -1,5 +1,8 @@
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -76,6 +79,9 @@ class WgaPdfExporter {
 
     final watermark = options.watermarkText?.trim();
     final hasWatermark = watermark != null && watermark.isNotEmpty;
+    final watermarkLayer = hasWatermark
+        ? await _buildWatermarkLayer(watermark, pageFormat)
+        : null;
     final docRevColor = WgaRevisionColor.fromStorageKey(doc.activeRevisionKey);
     final revDate = doc.revisionDate.trim();
 
@@ -84,24 +90,11 @@ class WgaPdfExporter {
       PdfColor? paperTint,
     }) {
       pw.Widget current = child;
-      if (hasWatermark) {
+      if (watermarkLayer != null) {
         current = pw.Stack(
           children: [
             pw.Positioned.fill(
-              child: pw.Center(
-                child: pw.Transform.rotate(
-                  angle: 0.65,
-                  child: pw.Text(
-                    watermark.toUpperCase(),
-                    textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(
-                      fontSize: 44,
-                      fontWeight: pw.FontWeight.normal,
-                      color: const PdfColorGrey(0.90),
-                    ),
-                  ),
-                ),
-              ),
+              child: pw.Center(child: watermarkLayer),
             ),
             current,
           ],
@@ -396,6 +389,129 @@ class WgaPdfExporter {
     }
 
     return pdf.save();
+  }
+
+  static const String _watermarkFontFamily = '__EighthPageWatermarkFont';
+  static bool _watermarkFontReady = false;
+
+  static Future<bool> _ensureWatermarkFont() async {
+    if (_watermarkFontReady) return true;
+    try {
+      final data = await rootBundle.load('assets/fonts/CourierPrime-Regular.ttf');
+      await ui.loadFontFromList(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        fontFamily: _watermarkFontFamily,
+      );
+      _watermarkFontReady = true;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<pw.Widget> _buildWatermarkLayer(
+    String rawWatermark,
+    PdfPageFormat pageFormat,
+  ) async {
+    final text = rawWatermark.toUpperCase();
+    const angle = 0.65;
+    final maxBoxW = pageFormat.width * 0.86;
+    final maxBoxH = pageFormat.height * 0.86;
+    final cosA = math.cos(angle).abs();
+    final sinA = math.sin(angle).abs();
+
+    try {
+      final hasCustomFont = await _ensureWatermarkFont();
+      double fontSize = 44.0;
+      TextPainter makePainter(double size) => TextPainter(
+            text: TextSpan(
+              text: text,
+              style: TextStyle(
+                fontFamily: hasCustomFont ? _watermarkFontFamily : null,
+                fontSize: size,
+                fontWeight: FontWeight.normal,
+                color: const Color(0x1C000000),
+              ),
+            ),
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.ltr,
+          );
+
+      var painter = makePainter(fontSize)..layout();
+      var rotW = painter.width * cosA + painter.height * sinA;
+      var rotH = painter.width * sinA + painter.height * cosA;
+      if (rotW > maxBoxW || rotH > maxBoxH) {
+        final factor = math.min(maxBoxW / rotW, maxBoxH / rotH);
+        fontSize = (fontSize * factor).clamp(16.0, 44.0);
+        painter.dispose();
+        painter = makePainter(fontSize)..layout(maxWidth: pageFormat.width * 0.92);
+        rotW = painter.width * cosA + painter.height * sinA;
+        rotH = painter.width * sinA + painter.height * cosA;
+        if (rotW > maxBoxW || rotH > maxBoxH) {
+          final f2 = math.min(maxBoxW / rotW, maxBoxH / rotH);
+          fontSize = (fontSize * f2).clamp(10.0, 44.0);
+          painter.dispose();
+          painter = makePainter(fontSize)..layout(maxWidth: pageFormat.width * 0.92);
+          rotW = painter.width * cosA + painter.height * sinA;
+          rotH = painter.width * sinA + painter.height * cosA;
+        }
+      }
+
+      const pad = 12.0;
+      final logicalW = rotW + pad * 2;
+      final logicalH = rotH + pad * 2;
+      const pixelScale = 2.0;
+      final pxW = (logicalW * pixelScale).ceil().clamp(16, 2048);
+      final pxH = (logicalH * pixelScale).ceil().clamp(16, 2048);
+
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(
+        recorder,
+        Rect.fromLTWH(0, 0, pxW.toDouble(), pxH.toDouble()),
+      );
+      canvas.scale(pixelScale);
+      canvas.translate(logicalW / 2.0, logicalH / 2.0);
+      canvas.rotate(-angle);
+      painter.paint(canvas, Offset(-painter.width / 2.0, -painter.height / 2.0));
+      painter.dispose();
+
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(pxW, pxH);
+      try {
+        final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (byteData != null) {
+          final pngBytes = byteData.buffer.asUint8List();
+          return pw.Image(
+            pw.MemoryImage(pngBytes),
+            width: logicalW,
+            height: logicalH,
+            fit: pw.BoxFit.contain,
+          );
+        }
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    } catch (_) {
+      // Fallback only when rasterization is unavailable in headless environments.
+    }
+
+    final fallbackSize = text.length > 28 ? 28.0 : 44.0;
+    return pw.Opacity(
+      opacity: 0.11,
+      child: pw.Transform.rotate(
+        angle: angle,
+        child: pw.Text(
+          text,
+          textAlign: pw.TextAlign.center,
+          style: pw.TextStyle(
+            fontSize: fallbackSize,
+            fontWeight: pw.FontWeight.normal,
+            color: PdfColors.black,
+          ),
+        ),
+      ),
+    );
   }
 
   static int _countScenesBeforePage(

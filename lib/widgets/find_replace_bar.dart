@@ -74,6 +74,11 @@ class FindReplaceBarState extends State<FindReplaceBar> {
   bool _matchCase = false;
   List<FindMatch> _matches = const [];
   int _activeMatchIndex = 0;
+  String _lastQuery = '';
+  bool _lastMatchCase = false;
+
+  bool get _searchIsStale =>
+      _lastQuery != _findCtrl.text || _lastMatchCase != _matchCase;
 
   @override
   void initState() {
@@ -113,7 +118,22 @@ class FindReplaceBarState extends State<FindReplaceBar> {
     }
     if (oldWidget.documentVersion != widget.documentVersion ||
         oldWidget.elements.length != widget.elements.length) {
-      _recomputeMatches(jumpToActive: false, notifyParent: false);
+      final previousActive =
+          _matches.isEmpty ? null : _matches[_activeMatchIndex];
+      _recomputeMatches(
+        jumpToActive: false,
+        notifyParent: false,
+        useSetState: false,
+      );
+      final nextActive =
+          _matches.isEmpty ? null : _matches[_activeMatchIndex];
+      if (previousActive?.elementId != nextActive?.elementId ||
+          previousActive?.startOffset != nextActive?.startOffset ||
+          previousActive?.endOffset != nextActive?.endOffset) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _notifySearchState();
+        });
+      }
     }
   }
 
@@ -141,20 +161,32 @@ class FindReplaceBarState extends State<FindReplaceBar> {
   void _recomputeMatches({
     bool jumpToActive = true,
     bool notifyParent = true,
+    bool useSetState = true,
   }) {
+    final query = _findCtrl.text;
+    final matchCase = _matchCase;
+    final queryChanged = query != _lastQuery || matchCase != _lastMatchCase;
     final found = ProductionToolsService.findMatches(
       widget.elements,
-      _findCtrl.text,
-      matchCase: _matchCase,
+      query,
+      matchCase: matchCase,
     );
     int nextIdx = 0;
-    if (found.isNotEmpty) {
+    if (found.isNotEmpty && !queryChanged) {
       nextIdx = _activeMatchIndex.clamp(0, found.length - 1);
     }
-    setState(() {
+    void apply() {
       _matches = found;
       _activeMatchIndex = nextIdx;
-    });
+      _lastQuery = query;
+      _lastMatchCase = matchCase;
+    }
+
+    if (useSetState) {
+      setState(apply);
+    } else {
+      apply();
+    }
     if (notifyParent) {
       _notifySearchState();
     }
@@ -164,6 +196,11 @@ class FindReplaceBarState extends State<FindReplaceBar> {
   }
 
   void _stepMatch(int delta) {
+    _searchDebounce?.cancel();
+    if (_searchIsStale) {
+      _recomputeMatches(jumpToActive: true);
+      return;
+    }
     if (_matches.isEmpty) return;
     final nextIdx = (_activeMatchIndex + delta) % _matches.length;
     final wrapped = nextIdx < 0 ? nextIdx + _matches.length : nextIdx;
@@ -173,6 +210,11 @@ class FindReplaceBarState extends State<FindReplaceBar> {
   }
 
   void _replaceCurrent() {
+    _searchDebounce?.cancel();
+    if (_searchIsStale) {
+      _recomputeMatches(jumpToActive: true);
+      return;
+    }
     if (_matches.isEmpty) return;
     final target = _matches[_activeMatchIndex];
     final nextElements = ProductionToolsService.replaceSingle(
@@ -184,6 +226,10 @@ class FindReplaceBarState extends State<FindReplaceBar> {
   }
 
   void _replaceAll() {
+    _searchDebounce?.cancel();
+    if (_searchIsStale) {
+      _recomputeMatches(jumpToActive: false);
+    }
     if (_findCtrl.text.isEmpty || _matches.isEmpty) return;
     final nextElements = ProductionToolsService.replaceAll(
       widget.elements,
@@ -276,7 +322,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                     },
                     onSubmitted: (_) {
                       _searchDebounce?.cancel();
-                      if (_matches.isEmpty) {
+                      if (_searchIsStale || _matches.isEmpty) {
                         _recomputeMatches(jumpToActive: true);
                       } else {
                         _stepMatch(1);
@@ -296,6 +342,7 @@ class FindReplaceBarState extends State<FindReplaceBar> {
                   tooltip: 'Match Case',
                   active: _matchCase,
                   onTap: () {
+                    _searchDebounce?.cancel();
                     setState(() => _matchCase = !_matchCase);
                     _recomputeMatches(jumpToActive: true);
                     _findFocus.requestFocus();

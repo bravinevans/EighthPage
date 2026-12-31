@@ -65,14 +65,27 @@ class _HighlightTextController extends TextEditingController {
     if (searchQuery.isNotEmpty) {
       final haystack = searchMatchCase ? text : text.toLowerCase();
       final needle = searchMatchCase ? searchQuery : searchQuery.toLowerCase();
-      int cursor = 0;
-      while (cursor < text.length) {
-        final idx = haystack.indexOf(needle, cursor);
-        if (idx < 0) break;
-        final end = idx + searchQuery.length;
-        final isCurrent = activeStartOffset == idx;
-        tags.add((start: idx, end: end, flags: isCurrent ? 32 : 16));
-        cursor = end;
+      if (needle.isNotEmpty) {
+        if (!searchMatchCase &&
+            (haystack.length != text.length ||
+                needle.length != searchQuery.length)) {
+          final rx = RegExp(RegExp.escape(searchQuery), caseSensitive: false);
+          for (final m in rx.allMatches(text)) {
+            if (m.end <= m.start) continue;
+            final isCurrent = activeStartOffset == m.start;
+            tags.add((start: m.start, end: m.end, flags: isCurrent ? 32 : 16));
+          }
+        } else {
+          int cursor = 0;
+          while (cursor <= haystack.length - needle.length) {
+            final idx = haystack.indexOf(needle, cursor);
+            if (idx < 0) break;
+            final end = idx + searchQuery.length;
+            final isCurrent = activeStartOffset == idx;
+            tags.add((start: idx, end: end, flags: isCurrent ? 32 : 16));
+            cursor = idx + needle.length;
+          }
+        }
       }
     }
 
@@ -273,6 +286,9 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       _syncControllers();
       _lastStructureVersion = widget.controller.structureVersion;
       _lastFocusedIndex = widget.controller.focusedIndex;
+      _anchorEntryIndex = 0;
+      _anchorEpoch++;
+      _cachedEntries = null;
     }
   }
 
@@ -419,6 +435,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
   void _scheduleFocusAndSelection(
     String elementId, {
     int? cursorOffset,
+    int? extentOffset,
     bool keepVisible = false,
   }) {
     final fgen = ++_focusGeneration;
@@ -427,8 +444,13 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       final ctrl = _textControllers[elementId];
       final node = _focusNodes[elementId];
       if (ctrl != null && cursorOffset != null) {
-        final safeOffset = cursorOffset.clamp(0, ctrl.text.length);
-        ctrl.selection = TextSelection.collapsed(offset: safeOffset);
+        final safeBase = cursorOffset.clamp(0, ctrl.text.length);
+        final safeExtent =
+            (extentOffset ?? safeBase).clamp(0, ctrl.text.length);
+        ctrl.selection = TextSelection(
+          baseOffset: safeBase,
+          extentOffset: safeExtent,
+        );
       }
       node?.requestFocus();
       if (keepVisible || widget.typewriterMode) {
@@ -460,6 +482,17 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     );
   }
 
+  List<_CanvasEntry>? _cachedEntries;
+  Object? _cachedController;
+  int _cachedStructVer = -1;
+  Object? _cachedPagination;
+  String _cachedRevDate = '';
+  String _cachedActiveRevKey = '';
+  int _cachedElementsLen = -1;
+  String? _cachedFirstId;
+  String? _cachedLastId;
+  int _anchorEntryIndex = 0;
+  int _anchorEpoch = 0;
   int _scrollGeneration = 0;
 
   Future<void> scrollToElement(
@@ -518,8 +551,7 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
       return;
     }
 
-    final sc = _activeScrollController;
-    if (sc.hasClients && _latestEntries.isNotEmpty) {
+    if (_latestEntries.isNotEmpty) {
       final entryIdx = _latestEntries.indexWhere((entry) {
         if (entry is _SingleElementEntry) return entry.elementIndex == idx;
         if (entry is _DualDialogueEntry) {
@@ -528,90 +560,25 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         return false;
       });
 
-      if (entryIdx >= 0 && sc.position.maxScrollExtent > sc.position.minScrollExtent) {
-        double lowPx = sc.position.minScrollExtent;
-        double highPx = sc.position.maxScrollExtent;
-        bool seenUpperBound = false;
-        double nextPx = (lowPx + (entryIdx / _latestEntries.length) * (highPx - lowPx))
-            .clamp(lowPx, highPx);
-
-        for (int attempt = 0; attempt < 24; attempt++) {
-          if (!mounted || gen != _scrollGeneration || !sc.hasClients) return;
-          if (_itemKeys[elementId]?.currentContext != null) break;
-
-          final minExt = sc.position.minScrollExtent;
-          final maxExt = sc.position.maxScrollExtent;
-          if (lowPx < minExt) lowPx = minExt;
-          if (!seenUpperBound || highPx > maxExt) {
-            highPx = maxExt;
+      if (entryIdx >= 0) {
+        final sc = _activeScrollController;
+        if (sc.hasClients) {
+          final clamped = 0.0.clamp(
+            sc.position.minScrollExtent,
+            sc.position.maxScrollExtent,
+          );
+          if ((sc.position.pixels - clamped).abs() >= 1.0) {
+            sc.jumpTo(clamped);
           }
-          if (highPx < lowPx) highPx = lowPx;
-
-          final targetOffset = nextPx.clamp(minExt, maxExt);
-          final moved = (targetOffset - sc.position.pixels).abs() >= 0.5;
-          if (moved) {
-            sc.jumpTo(targetOffset);
-            await WidgetsBinding.instance.endOfFrame;
-          } else if (attempt > 0) {
-            break;
-          }
-          if (!mounted || gen != _scrollGeneration || !sc.hasClients) return;
-          if (_itemKeys[elementId]?.currentContext != null) break;
-
-          final currentEls = widget.controller.elements;
-          int? minMounted;
-          int? maxMounted;
-          for (int i = 0; i < _latestEntries.length; i++) {
-            final entry = _latestEntries[i];
-            bool isMounted = false;
-            if (entry is _SingleElementEntry) {
-              final elemIdx = entry.elementIndex;
-              if (elemIdx >= 0 && elemIdx < currentEls.length) {
-                isMounted = _itemKeys[currentEls[elemIdx].id]?.currentContext != null;
-              }
-            } else if (entry is _DualDialogueEntry) {
-              for (int elemIdx = entry.leftStart;
-                  elemIdx < entry.rightEnd && elemIdx < currentEls.length;
-                  elemIdx++) {
-                if (elemIdx >= 0 &&
-                    _itemKeys[currentEls[elemIdx].id]?.currentContext != null) {
-                  isMounted = true;
-                  break;
-                }
-              }
-            }
-            if (isMounted) {
-              if (minMounted == null || i < minMounted) minMounted = i;
-              if (maxMounted == null || i > maxMounted) maxMounted = i;
-            }
-          }
-
-          final updatedMaxExt = sc.position.maxScrollExtent;
-          if (!seenUpperBound && updatedMaxExt > highPx) {
-            highPx = updatedMaxExt;
-          }
-
-          if (minMounted == null || maxMounted == null) {
-            nextPx = (lowPx + highPx) * 0.5;
-          } else if (maxMounted < entryIdx) {
-            lowPx = (targetOffset + 1.0).clamp(minExt, updatedMaxExt);
-            if (!seenUpperBound) highPx = updatedMaxExt;
-            final span = (maxMounted - minMounted).clamp(1, _latestEntries.length);
-            final est = targetOffset +
-                ((entryIdx - maxMounted) / span) * (sc.position.viewportDimension * 0.85);
-            nextPx = (est > lowPx && est < highPx) ? est : (lowPx + highPx) * 0.5;
-          } else if (minMounted > entryIdx) {
-            seenUpperBound = true;
-            highPx = (targetOffset - 1.0).clamp(lowPx, updatedMaxExt);
-            final span = (maxMounted - minMounted).clamp(1, _latestEntries.length);
-            final est = targetOffset -
-                ((minMounted - entryIdx) / span) * (sc.position.viewportDimension * 0.85);
-            nextPx = (est > lowPx && est < highPx) ? est : (lowPx + highPx) * 0.5;
-          } else {
-            break;
-          }
-          if (seenUpperBound && (highPx - lowPx).abs() < 1.0) break;
         }
+        if (mounted) {
+          setState(() {
+            _anchorEntryIndex = entryIdx;
+            _anchorEpoch++;
+          });
+        }
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || gen != _scrollGeneration) return;
       }
     }
 
@@ -776,9 +743,6 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         paperSize: widget.paperSize,
         suggestions: isAutoTarget ? _suggestions : const [],
         selectedSuggestionIndex: isAutoTarget ? _selectedSuggestion : 0,
-        searchQuery: widget.searchQuery,
-        searchMatchCase: widget.searchMatchCase,
-        activeMatch: widget.activeMatch,
         onChanged: (val) {
           final curSel = _textControllers[el.id]?.selection;
           final curOff =
@@ -877,6 +841,29 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         },
         onDismissSuggestions: _clearAutocomplete,
         onToggleRevision: () => widget.controller.toggleElementRevision(i),
+        onTapElement: (baseOffset, extentOffset) {
+          final ctrl = _textControllers[el.id];
+          if (ctrl != null) {
+            final safeBase = baseOffset.clamp(0, ctrl.text.length);
+            final safeExtent = extentOffset.clamp(0, ctrl.text.length);
+            ctrl.selection = TextSelection(
+              baseOffset: safeBase,
+              extentOffset: safeExtent,
+            );
+          }
+          _suppressAutoFocusSync = true;
+          try {
+            widget.controller.setFocusedIndex(i);
+          } finally {
+            _suppressAutoFocusSync = false;
+          }
+          if (mounted) setState(() {});
+          _scheduleFocusAndSelection(
+            el.id,
+            cursorOffset: baseOffset,
+            extentOffset: extentOffset,
+          );
+        },
         onSelectSuggestion: (chosen) {
           final outcome = widget.controller.onTextChanged(i, chosen);
           _clearAutocomplete();
@@ -969,6 +956,90 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
     return entries;
   }
 
+  Widget _buildEntryItem(
+    int entryIdx,
+    List<_CanvasEntry> entries,
+    List<ScreenplayElement> elements,
+    int focusedIndex,
+    double zoom,
+  ) {
+    final entry = entries[entryIdx];
+    Widget child;
+    if (entry is _PageBreakEntry) {
+      child = WgaPageBreakMarker(
+        nextPageNumber: entry.nextPageNumber,
+        nextPageLabel: entry.nextPageLabel,
+        revisionBanner: entry.revisionBanner,
+        zoom: zoom,
+        nightPaperMode: widget.nightPaperMode,
+        continuedCharacter: entry.continuedCharacter,
+      );
+    } else if (entry is _DualDialogueEntry) {
+      child = Padding(
+        padding: EdgeInsets.only(
+          top: (entry.leftStart == 0 ? 0.0 : 12.0) * zoom,
+          left: 108.0 * zoom,
+          right: widget.paperSize.rightMarginPt * zoom,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int k = entry.leftStart; k < entry.leftEnd; k++)
+                    _buildRowWidget(
+                      k,
+                      elements,
+                      focusedIndex,
+                      zoom,
+                      compactColumn: true,
+                    ),
+                ],
+              ),
+            ),
+            SizedBox(width: 18.0 * zoom),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int k = entry.rightStart; k < entry.rightEnd; k++)
+                    _buildRowWidget(
+                      k,
+                      elements,
+                      focusedIndex,
+                      zoom,
+                      compactColumn: true,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      final single = entry as _SingleElementEntry;
+      child = _buildRowWidget(
+        single.elementIndex,
+        elements,
+        focusedIndex,
+        zoom,
+        sceneLabel: single.sceneLabel,
+      );
+    }
+
+    final topPad = entryIdx == 0 ? 72.0 * zoom : 0.0;
+    final bottomPad = entryIdx == entries.length - 1 ? 240.0 : 0.0;
+    if (topPad > 0 || bottomPad > 0) {
+      return Padding(
+        padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
+        child: child,
+      );
+    }
+    return child;
+  }
+
   @override
   Widget build(BuildContext context) {
     final double pageWidthPt = widget.paperSize.pageWidthPt;
@@ -980,8 +1051,46 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
         ? EighthPageColors.paperNight
         : EighthPageColors.paperLight;
 
-    final entries = _buildEntries(elements);
+    final structVer = widget.controller.structureVersion;
+    final firstId = elements.isEmpty ? null : elements.first.id;
+    final lastId = elements.isEmpty ? null : elements.last.id;
+    if (_cachedEntries == null ||
+        !identical(_cachedController, widget.controller) ||
+        _cachedStructVer != structVer ||
+        !identical(_cachedPagination, widget.pagination) ||
+        _cachedRevDate != widget.revisionDate ||
+        _cachedActiveRevKey != widget.controller.activeRevisionKey ||
+        _cachedElementsLen != elements.length ||
+        _cachedFirstId != firstId ||
+        _cachedLastId != lastId) {
+      _cachedEntries = _buildEntries(elements);
+      _cachedController = widget.controller;
+      _cachedStructVer = structVer;
+      _cachedPagination = widget.pagination;
+      _cachedRevDate = widget.revisionDate;
+      _cachedActiveRevKey = widget.controller.activeRevisionKey;
+      _cachedElementsLen = elements.length;
+      _cachedFirstId = firstId;
+      _cachedLastId = lastId;
+    }
+    final entries = _cachedEntries!;
     _latestEntries = entries;
+
+    final safeAnchor =
+        _anchorEntryIndex.clamp(0, entries.isEmpty ? 0 : entries.length - 1);
+    final centerKey = ValueKey<String>('canvas_center_$_anchorEpoch');
+    final inkColor = widget.nightPaperMode
+        ? EighthPageColors.inkNight
+        : EighthPageColors.inkLight;
+    final selectionTheme = Theme.of(context).copyWith(
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: inkColor,
+        selectionColor: widget.nightPaperMode
+            ? const Color(0xFF3B82F6).withValues(alpha: 0.42)
+            : const Color(0xFF93C5FD),
+        selectionHandleColor: const Color(0xFF2563EB),
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -994,79 +1103,47 @@ class ScreenplayCanvasState extends State<ScreenplayCanvas> {
               vertical: BorderSide(color: EighthPageColors.border, width: 1),
             ),
           ),
-          child: ListView.builder(
-            controller: _activeScrollController,
-            padding: EdgeInsets.only(
-              top: 72.0 * zoom,
-              bottom: 240.0,
+          child: Theme(
+            data: selectionTheme,
+            child: CustomScrollView(
+              controller: _activeScrollController,
+              center: centerKey,
+              slivers: [
+                if (safeAnchor > 0)
+                  SliverList(
+                    key: ValueKey<String>('canvas_before_$_anchorEpoch'),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, revIdx) {
+                        final entryIdx = safeAnchor - 1 - revIdx;
+                        return _buildEntryItem(
+                          entryIdx,
+                          entries,
+                          elements,
+                          focusedIndex,
+                          zoom,
+                        );
+                      },
+                      childCount: safeAnchor,
+                    ),
+                  ),
+                SliverList(
+                  key: centerKey,
+                  delegate: SliverChildBuilderDelegate(
+                    (context, fwdIdx) {
+                      final entryIdx = safeAnchor + fwdIdx;
+                      return _buildEntryItem(
+                        entryIdx,
+                        entries,
+                        elements,
+                        focusedIndex,
+                        zoom,
+                      );
+                    },
+                    childCount: entries.length - safeAnchor,
+                  ),
+                ),
+              ],
             ),
-            itemCount: entries.length,
-            itemBuilder: (context, index) {
-              final entry = entries[index];
-              if (entry is _PageBreakEntry) {
-                return WgaPageBreakMarker(
-                  nextPageNumber: entry.nextPageNumber,
-                  nextPageLabel: entry.nextPageLabel,
-                  revisionBanner: entry.revisionBanner,
-                  zoom: zoom,
-                  nightPaperMode: widget.nightPaperMode,
-                  continuedCharacter: entry.continuedCharacter,
-                );
-              }
-              if (entry is _DualDialogueEntry) {
-                return Padding(
-                  padding: EdgeInsets.only(
-                    top: (entry.leftStart == 0 ? 0.0 : 12.0) * zoom,
-                    left: 108.0 * zoom,
-                    right: widget.paperSize.rightMarginPt * zoom,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (int k = entry.leftStart; k < entry.leftEnd; k++)
-                              _buildRowWidget(
-                                k,
-                                elements,
-                                focusedIndex,
-                                zoom,
-                                compactColumn: true,
-                              ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(width: 18.0 * zoom),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (int k = entry.rightStart; k < entry.rightEnd; k++)
-                              _buildRowWidget(
-                                k,
-                                elements,
-                                focusedIndex,
-                                zoom,
-                                compactColumn: true,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }
-              final single = entry as _SingleElementEntry;
-              return _buildRowWidget(
-                single.elementIndex,
-                elements,
-                focusedIndex,
-                zoom,
-                sceneLabel: single.sceneLabel,
-              );
-            },
           ),
         ),
       ),

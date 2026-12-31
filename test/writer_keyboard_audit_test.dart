@@ -307,7 +307,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(ctrl.focusedIndex, 1);
 
-      final firstRect = tester.getRect(find.byType(TextField).first);
+      final firstRect = tester.getRect(
+        find.text(
+          'The rain pours down steadily across the street.',
+          findRichText: true,
+        ),
+      );
       await tester.tapAt(Offset(firstRect.left + 48, firstRect.center.dy));
       await tester.pumpAndSettle();
 

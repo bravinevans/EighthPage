@@ -155,12 +155,31 @@ class ProductionToolsService {
   }) {
     if (query.isEmpty) return const [];
     final needle = matchCase ? query : query.toLowerCase();
+    if (needle.isEmpty) return const [];
     final matches = <FindMatch>[];
+    RegExp? fallbackRegex;
 
     for (int i = 0; i < elements.length; i++) {
       final rawText = elements[i].text;
       if (rawText.isEmpty) continue;
       final haystack = matchCase ? rawText : rawText.toLowerCase();
+      if (!matchCase &&
+          (haystack.length != rawText.length ||
+              needle.length != query.length)) {
+        fallbackRegex ??= RegExp(RegExp.escape(query), caseSensitive: false);
+        for (final m in fallbackRegex.allMatches(rawText)) {
+          if (m.end <= m.start) continue;
+          matches.add(
+            FindMatch(
+              elementIndex: i,
+              elementId: elements[i].id,
+              startOffset: m.start,
+              endOffset: m.end,
+            ),
+          );
+        }
+        continue;
+      }
       int searchFrom = 0;
       while (searchFrom <= haystack.length - needle.length) {
         final idx = haystack.indexOf(needle, searchFrom);
@@ -173,7 +192,7 @@ class ProductionToolsService {
             endOffset: idx + query.length,
           ),
         );
-        searchFrom = idx + (query.isEmpty ? 1 : query.length);
+        searchFrom = idx + needle.length;
       }
     }
     return matches;

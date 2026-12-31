@@ -15,6 +15,7 @@ import '../models/recent_project.dart';
 import '../models/screenplay_document.dart';
 import '../pagination/wga_paginator.dart';
 import '../parser/fountain_parser.dart';
+import '../parser/fountain_serializer.dart';
 import '../services/autosave_service.dart';
 import '../services/snapshot_service.dart';
 import '../storage/recent_projects_store.dart';
@@ -103,16 +104,43 @@ class _HubScreenState extends State<HubScreen> {
           snap.lockedPageIndices.isEmpty &&
           snap.activeRevisionKey == 'white' &&
           snap.revisionDate.isEmpty;
+      final snapContent = snap.fountainContent;
+      if (snapContent.trim().isEmpty) {
+        await widget.autosaveService.clearSnapshot(snap.docId);
+        continue;
+      }
       if (isCleanMeta && fp != null && fp.trim().isNotEmpty) {
         try {
           final diskFile = File(fp);
-          if (await diskFile.exists()) {
-            final diskNorm = (await diskFile.readAsString())
-                .replaceAll('\r\n', '\n')
-                .trimRight();
-            final snapNorm =
-                snap.fountainContent.replaceAll('\r\n', '\n').trimRight();
-            if (diskNorm == snapNorm) {
+          if (await diskFile.exists() &&
+              p.extension(fp).toLowerCase() == '.fountain') {
+            final diskRaw = await diskFile.readAsString();
+            final matchesDisk = await Isolate.run(() {
+              final diskNorm = diskRaw.replaceAll('\r\n', '\n').trimRight();
+              final snapNorm = snapContent.replaceAll('\r\n', '\n').trimRight();
+              if (diskNorm == snapNorm) return true;
+              final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+              final diskParsed = FountainParser.parseDocument(
+                id: '__cmp_disk__',
+                rawText: diskRaw,
+                filePath: fp,
+                lastModified: epoch,
+              );
+              final snapParsed = FountainParser.parseDocument(
+                id: '__cmp_snap__',
+                rawText: snapContent,
+                filePath: fp,
+                lastModified: epoch,
+              );
+              final diskCanon = FountainSerializer.serialize(diskParsed)
+                  .replaceAll('\r\n', '\n')
+                  .trimRight();
+              final snapCanon = FountainSerializer.serialize(snapParsed)
+                  .replaceAll('\r\n', '\n')
+                  .trimRight();
+              return diskCanon == snapCanon;
+            });
+            if (matchesDisk) {
               await widget.autosaveService.clearSnapshot(snap.docId);
               continue;
             }
@@ -289,6 +317,32 @@ class _HubScreenState extends State<HubScreen> {
     });
   }
 
+  static String _safeImportBaseName(String rawTitle) {
+    final slug = rawTitle
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return slug.isEmpty ? 'imported_script' : slug;
+  }
+
+  static Future<String> _allocateFountainCopyPath(
+    Directory dir,
+    String rawTitle,
+  ) async {
+    final base = _safeImportBaseName(rawTitle);
+    var candidate = p.join(dir.path, '$base.fountain');
+    if (!await File(candidate).exists()) return candidate;
+    for (int n = 2; n < 10000; n++) {
+      candidate = p.join(dir.path, '${base}_$n.fountain');
+      if (!await File(candidate).exists()) return candidate;
+    }
+    return p.join(
+      dir.path,
+      '${base}_${DateTime.now().microsecondsSinceEpoch}.fountain',
+    );
+  }
+
   Future<void> _openFileAtPath(String path) async {
     if (_isImporting) return;
     final file = File(path);
@@ -316,17 +370,53 @@ class _HubScreenState extends State<HubScreen> {
         fallbackTitle: fallbackTitle,
       );
 
+      ScreenplayDocument openedDoc = result.doc;
+      String targetPath = path;
+      var convertedToFountain = false;
+      if (ext != '.fountain') {
+        final projectsDir =
+            await widget.recentProjectsStore.defaultProjectsDirectory();
+        final rawTitle = openedDoc.displayTitle.trim();
+        final preferredName = (rawTitle.isEmpty ||
+                rawTitle.toLowerCase() == 'untitled' ||
+                rawTitle.toLowerCase() == 'untitled screenplay')
+            ? fallbackTitle
+            : rawTitle;
+        targetPath = await _allocateFountainCopyPath(projectsDir, preferredName);
+        final fountainText = FountainSerializer.serialize(openedDoc);
+        final tmpFile = File('$targetPath.tmp');
+        await tmpFile.writeAsString(fountainText, flush: true);
+        await tmpFile.rename(targetPath);
+        openedDoc = openedDoc.copyWith(
+          filePath: targetPath,
+          isDirty: false,
+          lastModified: DateTime.now(),
+        );
+        convertedToFountain = true;
+      }
+
       final updatedRecents = await widget.recentProjectsStore.upsert(
         RecentProject(
-          filePath: path,
-          title: result.doc.displayTitle,
+          filePath: targetPath,
+          title: openedDoc.displayTitle,
           lastOpenedAt: DateTime.now(),
           pageCount: result.pageCount,
         ),
       );
       if (!mounted) return;
       setState(() => _recentProjects = updatedRecents);
-      widget.onOpenDocument(result.doc);
+      if (convertedToFountain) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: EighthPageColors.elevatedSurface,
+            content: Text(
+              'Imported copy saved as ${p.basename(targetPath)} in Documents/EighthPage.',
+              style: const TextStyle(color: EighthPageColors.primaryText),
+            ),
+          ),
+        );
+      }
+      widget.onOpenDocument(openedDoc);
     } catch (e) {
       _showImportError('Could not import ${p.basename(path)}: $e');
     } finally {
@@ -799,7 +889,10 @@ class _HubScreenState extends State<HubScreen> {
         );
       },
     );
-    keyController.dispose();
+    Future<void>.delayed(
+      const Duration(milliseconds: 400),
+      keyController.dispose,
+    );
   }
 
   String _abbreviatePath(String fullPath) {
@@ -841,6 +934,7 @@ class _HubScreenState extends State<HubScreen> {
   @override
   Widget build(BuildContext context) {
     final filtered = _recentProjects.where((item) {
+      if (p.extension(item.filePath).toLowerCase() != '.fountain') return false;
       if (_searchQuery.isEmpty) return true;
       final q = _searchQuery.toLowerCase();
       return item.title.toLowerCase().contains(q) ||

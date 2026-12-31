@@ -100,6 +100,7 @@ class SmartTextImporter {
     String? fallbackTitle,
     DateTime? lastModified,
   }) {
+    rawText = _stripRepeatedWatermarkLines(rawText);
     final normalizedLineEndings = rawText
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n');
@@ -1215,6 +1216,65 @@ class SmartTextImporter {
       dialogueMinIndent: hasIndentedLayout ? baseIndent + 8 : 16,
       cueMinIndent: hasIndentedLayout ? baseIndent + 18 : 22,
     );
+  }
+
+  static final RegExp _watermarkKeywordRegex = RegExp(
+    r'\b(?:watermark|confidential|do\s+not\s+(?:distribute|copy|share|circulate)|not\s+for\s+distribution|property\s+of|unauthorized|proprietary|draft\s+copy|script\s+copy|evaluation\s+copy|internal\s+use\s+only|sample\s+only|all\s+rights\s+reserved)\b|©|\b[\w.+-]+@[\w.-]+\.\w{2,}\b',
+    caseSensitive: false,
+  );
+
+  static String _stripRepeatedWatermarkLines(String rawText) {
+    if (!rawText.contains('\f')) return rawText;
+    final pages = rawText
+        .split('\f')
+        .where((pg) => pg.trim().isNotEmpty)
+        .toList();
+    if (pages.length < 4) return rawText;
+
+    final pageCounts = <String, int>{};
+    for (final page in pages) {
+      final seen = <String>{};
+      for (final rawLine in page.replaceAll('\r\n', '\n').split('\n')) {
+        final norm = rawLine.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
+        if (norm.length < 4 || norm.length > 140) continue;
+        seen.add(norm);
+      }
+      for (final line in seen) {
+        pageCounts[line] = (pageCounts[line] ?? 0) + 1;
+      }
+    }
+
+    final dropLines = <String>{};
+    final total = pages.length;
+    for (final entry in pageCounts.entries) {
+      final line = entry.key;
+      final count = entry.value;
+      if (count < 3) continue;
+      if (_sceneStartRegex.hasMatch(line) ||
+          _numberedSceneRegex.hasMatch(line) ||
+          _transitionRegex.hasMatch(line)) {
+        continue;
+      }
+      final ratio = count / total;
+      final hasKw = _watermarkKeywordRegex.hasMatch(line);
+      final looksLikeRunningStamp = total >= 6 &&
+          ratio >= 0.80 &&
+          (line.length >= 22 ||
+              RegExp(r'[\d/\-]').hasMatch(line));
+      if ((hasKw && ratio >= 0.45) || looksLikeRunningStamp) {
+        dropLines.add(line);
+      }
+    }
+
+    if (dropLines.isEmpty) return rawText;
+
+    final kept = <String>[];
+    for (final rawLine in rawText.replaceAll('\r\n', '\n').split('\n')) {
+      final norm = rawLine.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
+      if (dropLines.contains(norm)) continue;
+      kept.add(rawLine);
+    }
+    return kept.join('\n');
   }
 
   static bool _isNoiseOrHeaderLine(String line) {

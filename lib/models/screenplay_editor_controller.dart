@@ -20,6 +20,11 @@ class EditorStepOutcome {
 }
 
 class ScreenplayEditorController extends ChangeNotifier {
+  static final RegExp _upperAsciiRegex = RegExp(r'[A-Z]');
+  static final RegExp _lowerAsciiRegex = RegExp(r'[a-z]');
+  static final RegExp _trailingCaretRegex = RegExp(r'\s*\^\s*$');
+  static final RegExp _outerParensRegex = RegExp(r'^\(|\)$');
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
   ScreenplayEditorController({
     required List<ScreenplayElement> elements,
     this.autoContdEnabled = true,
@@ -301,7 +306,7 @@ class ScreenplayEditorController extends ChangeNotifier {
           upper == 'FADE OUT.' ||
           upper == 'FADE TO BLACK.' ||
           (trimmedLeft == upper &&
-              RegExp(r'[A-Z]').hasMatch(trimmedLeft) &&
+              _upperAsciiRegex.hasMatch(trimmedLeft) &&
               upper.endsWith('TO:'))) {
         nextType = ScreenplayElementType.transition;
         nextText = rawText.toUpperCase();
@@ -316,7 +321,7 @@ class ScreenplayEditorController extends ChangeNotifier {
     } else if (current.type == ScreenplayElementType.character &&
         rawText.trimRight().endsWith('^')) {
       final cleaned =
-          rawText.replaceFirst(RegExp(r'\s*\^\s*$'), '').toUpperCase();
+          rawText.replaceFirst(_trailingCaretRegex, '').toUpperCase();
       _pushUndoSnapshot();
       _elements[index] = _applyRevisionDiff(
         current,
@@ -465,7 +470,7 @@ class ScreenplayEditorController extends ChangeNotifier {
         return EditorStepOutcome(focusedIndex: index);
 
       case ScreenplayElementType.parenthetical:
-        final inner = current.text.trim().replaceAll(RegExp(r'^\(|\)$'), '');
+        final inner = current.text.trim().replaceAll(_outerParensRegex, '');
         _elements[index] = _markWholeElementRevised(
           current.copyWith(
             type: ScreenplayElementType.dialogue,
@@ -515,7 +520,7 @@ class ScreenplayEditorController extends ChangeNotifier {
 
       case ScreenplayElementType.parenthetical:
         _pushUndoSnapshot();
-        final inner = current.text.trim().replaceAll(RegExp(r'^\(|\)$'), '');
+        final inner = current.text.trim().replaceAll(_outerParensRegex, '');
         _elements[index] = _markWholeElementRevised(
           current.copyWith(
             type: ScreenplayElementType.dialogue,
@@ -583,7 +588,7 @@ class ScreenplayEditorController extends ChangeNotifier {
         if (current.type == ScreenplayElementType.parenthetical) {
           final rawHead = headText.trim();
           if (!rawHead.startsWith('(') || !rawHead.endsWith(')')) {
-            headText = '(${rawHead.replaceAll(RegExp(r'^\(|\)$'), '')})';
+            headText = '(${rawHead.replaceAll(_outerParensRegex, '')})';
           }
         }
         _elements[index] = _applyRevisionDiff(
@@ -645,7 +650,7 @@ class ScreenplayEditorController extends ChangeNotifier {
       case ScreenplayElementType.parenthetical:
         final raw = current.text.trim();
         if (!raw.startsWith('(') || !raw.endsWith(')')) {
-          final cleaned = raw.replaceAll(RegExp(r'^\(|\)$'), '');
+          final cleaned = raw.replaceAll(_outerParensRegex, '');
           _elements[index] = current.copyWith(text: '($cleaned)');
         }
         return _insertAfter(index, ScreenplayElementType.dialogue);
@@ -827,9 +832,9 @@ class ScreenplayEditorController extends ChangeNotifier {
     if (line.endsWith('TO:') || line == 'FADE IN:' || line == 'FADE OUT.') {
       return false;
     }
-    final hasUpper = RegExp(r'[A-Z]').hasMatch(line);
-    final hasLower = RegExp(r'[a-z]').hasMatch(line);
-    final wordCount = line.split(RegExp(r'\s+')).length;
+    final hasUpper = _upperAsciiRegex.hasMatch(line);
+    final hasLower = _lowerAsciiRegex.hasMatch(line);
+    final wordCount = line.split(_whitespaceRegex).length;
     return hasUpper && !hasLower && wordCount <= 3 && line.length <= 28;
   }
 

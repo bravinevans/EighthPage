@@ -13,6 +13,9 @@ class FountainParseResult {
 }
 
 class FountainParser {
+  static final RegExp _pageBreakRegex = RegExp(r'^={3,}$');
+  static final RegExp _upperAsciiRegex = RegExp(r'[A-Z]');
+  static final RegExp _lowerAsciiRegex = RegExp(r'[a-z]');
   static final RegExp _titleKeyRegex = RegExp(
     r'^(Title|Credit|Author|Authors|Source|Draft date|Date|Contact|Copyright|Notes)\s*:\s*(.*)$',
     caseSensitive: false,
@@ -199,7 +202,7 @@ class FountainParser {
       }
 
       // Page break ===
-      if (RegExp(r'^={3,}$').hasMatch(trimmed)) {
+      if (_pageBreakRegex.hasMatch(trimmed)) {
         flushAction();
         elements.add(
           ScreenplayElement(
@@ -364,7 +367,7 @@ class FountainParser {
         upper == 'FADE TO BLACK.') {
       return true;
     }
-    if (line != upper || !RegExp(r'[A-Z]').hasMatch(line)) return false;
+    if (line != upper || !_upperAsciiRegex.hasMatch(line)) return false;
     return upper.endsWith('TO:') || _toBlackWhiteTransitionRegex.hasMatch(upper);
   }
 
@@ -377,8 +380,8 @@ class FountainParser {
         line.endsWith('^') ? line.substring(0, line.length - 1).trim() : line;
     if (withoutDual.isEmpty || withoutDual.length > 48) return false;
     if (withoutDual.contains(':')) return false;
-    final hasUpper = RegExp(r'[A-Z]').hasMatch(withoutDual);
-    final hasLower = RegExp(r'[a-z]').hasMatch(withoutDual);
+    final hasUpper = _upperAsciiRegex.hasMatch(withoutDual);
+    final hasLower = _lowerAsciiRegex.hasMatch(withoutDual);
     return hasUpper && !hasLower;
   }
 }

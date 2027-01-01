@@ -2,10 +2,12 @@
 
 Offline-first, native WGA-compliant screenwriting studio by **Eighth Tech** for Linux, Windows x64, and macOS Universal — built in Flutter with native desktop integration.
 
+[![EighthPage | AlternativeTo](https://alternativeto.net/static/badges/badge-compact-dark.svg)](https://alternativeto.net/software/eighthpage/about/?utm_source=badge&utm_medium=referral)
+
 - **Website:** [www.eighthpage.app](https://www.eighthpage.app)
 - **Downloads & Checksums:** [www.eighthpage.app/download](https://www.eighthpage.app/download) • [GitHub Releases](https://github.com/bravinevans/EighthPage/releases/latest)
 - **Changelog:** [www.eighthpage.app/changelog](https://www.eighthpage.app/changelog)
-- **Format Interoperability:** Plain-text Fountain 1.1 and Final Draft (`.fdx`) compatible with **DraftLine** on Android.
+- **Format Interoperability:** Plain-text Fountain 1.1 and Final Draft (`.fdx`) compatible with **EighthPage** on Android.
 - **Linux Binary / Package:** `eighthpage` (AppImage, `.deb`, `.rpm`, Arch `.pkg.tar.zst`; replaces `draftline-desktop` and `draftline`).
 
 ## Core Features
